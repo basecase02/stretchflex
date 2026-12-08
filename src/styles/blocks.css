@@ -1707,11 +1707,6 @@
   color: var(--white);
 }
 
-/* The offer's own page already sells it. */
-body:has(.io) .quick__offer {
-  display: none;
-}
-
 .quick svg {
   width: 17px;
   height: 17px;
@@ -1758,9 +1753,9 @@ body:has(.bookbar[data-shown]) .quick,
     font-size: 0.68rem;
   }
 
-  /* Phones: Call and the $45 offer only; Book is in the header. The Book
-     button comes back on the offer's own page, where the pill is hidden. */
-  body:not(:has(.io)) .quick__book {
+  /* Phones: Call and the $45 offer only; Book is in the header. On the
+     offer's own page there is no pill, and Book stays (quick-actions.tsx). */
+  .quick__book--desktop {
     display: none;
   }
 
