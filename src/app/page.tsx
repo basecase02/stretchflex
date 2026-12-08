@@ -8,7 +8,6 @@ import { ClientStories } from "@/components/pages/video/client-stories";
 import { hand, JsonLd } from "@/components/text";
 import { SeoTags } from "@/components/seo-tags";
 import { images } from "@/content/images";
-import { localBusiness } from "@/content/schema";
 import { pageMetadata, seoFor } from "@/lib/seo";
 import {
   BENEFITS,
@@ -44,7 +43,6 @@ export default function HomePage() {
     <>
       <SeoTags entry={seo} path="/" />
       {seo.schema ? <JsonLd data={seo.schema} /> : null}
-      <JsonLd data={localBusiness} />
 
       {/* ───────── Hero: the promise on a rose tile beside the team photo ───────── */}
       <section className="hero hero--home panel">

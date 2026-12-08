@@ -288,6 +288,44 @@
   text-underline-offset: 3px;
 }
 
+/* A row of round social profile links (a team member's accounts). */
+.social-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  padding-top: clamp(22px, 3vh, 32px);
+}
+
+.blk .social-row a {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
+}
+
+.blk .social-row a:hover {
+  background: var(--blue);
+  transform: translateY(-2px);
+}
+
+.on-dark .social-row a {
+  background: rgb(255 255 255 / 0.14);
+}
+
+/* On the svg itself: the panel's link colour (inherit) would otherwise paint it navy on navy. */
+.social-row svg {
+  width: 22px;
+  height: 22px;
+  color: #fff;
+}
+
 /* A plain list with round red ticks. */
 .ticks {
   display: grid;

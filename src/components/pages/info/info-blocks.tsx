@@ -317,7 +317,7 @@ export function HeadingCta({
 }) {
   return (
     <section className="cta panel on-dark">
-      <Image className="cta__photo" src={images.team} alt="" fill sizes="100vw" />
+      <Image className="cta__photo" src={images.team} alt="The StretchFLEX team at reception in Trinity Arcade, Perth CBD" fill sizes="100vw" />
       <div className="cta__inner">
         <h2 className="display cta__title">{hand(title, word)}</h2>
         {body.map((text) => (

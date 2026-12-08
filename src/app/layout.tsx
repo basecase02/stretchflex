@@ -6,6 +6,8 @@ import { SiteHeader } from "@/components/site-header";
 import { QuickActions } from "@/components/quick-actions";
 import { Reveal } from "@/components/reveal";
 import { ScrollReset } from "@/components/scroll-reset";
+import { JsonLd } from "@/components/text";
+import { sitewideSchema } from "@/content/schema";
 import { SITE_URL } from "@/content/site";
 import { FEEDS, ROBOTS_INDEX, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
@@ -59,6 +61,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-AU" className={`${sans.variable} ${display.variable} ${hand.variable}`}>
       <body>
         <AnalyticsNoScript />
+        {/* The business, its sessions and people, on every page (src/content/schema.ts). */}
+        <JsonLd data={sitewideSchema} />
         <a className="skip-link" href="#content">
           Skip to content
         </a>

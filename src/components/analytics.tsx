@@ -9,7 +9,8 @@ import Script from "next/script";
  */
 
 export const GTM_ID = "GTM-NT7HBXFJ";
-export const META_PIXEL_ID = "194257025689965";
+/** The client's launch pixel (email of 8 December 2026). */
+export const META_PIXEL_ID = "1297579229233758";
 
 /**
  * Microsoft Clarity (free heatmaps and session replays). Off until the

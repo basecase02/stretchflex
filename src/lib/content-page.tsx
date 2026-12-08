@@ -5,8 +5,8 @@ import { SeoTags } from "@/components/seo-tags";
 import { bookActions, bookOptions, withSessionButtons } from "@/lib/booking";
 import { JsonLd } from "@/components/text";
 import { PAGES } from "@/content/pages";
-import { localBusiness } from "@/content/schema";
-import { SESSION_GROUPS, SESSIONS, SITE_URL } from "@/content/site";
+import { serviceId } from "@/content/schema";
+import { SESSIONS } from "@/content/site";
 import { hasSeo, newPageEntry, pageMetadata, seoFor, type SeoEntry } from "@/lib/seo";
 import type { PageContent } from "@/content/pages/types";
 
@@ -42,36 +42,25 @@ export function contentPage(path: keyof typeof PAGES): { metadata: Metadata; Pag
   return { metadata: pageMetadata(entry, path), Page };
 }
 
-/** Service structured data for the sessions a page sells, from SESSIONS (the same names and prices as on the page). */
+/**
+ * The sessions a page sells, for search. Each session is described once in
+ * the sitewide graph (src/content/schema.ts: name, price, provider); the page
+ * adds its own one-line description to that same node, by its @id.
+ */
 function serviceData(ids: string[]) {
-  const provider = {
-    "@type": localBusiness["@type"],
-    "@id": localBusiness["@id"],
-    name: localBusiness.name,
-    url: localBusiness.url,
-    telephone: localBusiness.telephone,
-    address: localBusiness.address,
-  };
   return {
     "@context": "https://schema.org",
-    "@graph": ids.map((id) => {
-      const session = SESSIONS.find((s) => s.id === id)!;
-      const group = SESSION_GROUPS.find((g) => (g.sessionIds as readonly string[]).includes(id));
-      return {
-        "@type": "Service",
-        name: session.name,
-        ...(group ? { serviceType: group.title } : {}),
-        description: `${session.duration}. ${session.body ?? session.lead}.`.replace(/\.\.$/, "."),
-        url: `${SITE_URL}${session.learnHref}`,
-        provider,
-        areaServed: { "@type": "City", name: "Perth" },
-        offers: {
-          "@type": "Offer",
-          price: session.price.toFixed(2),
-          priceCurrency: "AUD",
-          url: `${SITE_URL}${session.bookHref ?? session.learnHref}`,
+    "@graph": ids.flatMap((id) => {
+      const session = SESSIONS.find((s) => s.id === id);
+      const sid = serviceId(id);
+      if (!session || !sid) return [];
+      return [
+        {
+          "@type": "Service",
+          "@id": sid,
+          description: `${session.duration}. ${session.body ?? session.lead}.`.replace(/\.\.$/, "."),
         },
-      };
+      ];
     }),
   };
 }

@@ -64,7 +64,14 @@ export const NAV: NavItem[] = [
       { label: "View all sessions", href: "/our-packages" },
     ],
   },
-  { label: "First Time Visitors", href: "/first-time-visitors" },
+  {
+    label: "First Time Visitors",
+    href: "/first-time-visitors",
+    children: [
+      { label: "Your first session", href: "/first-time-visitors" },
+      { label: "$45 Intro Offer", href: "/first-time-visitors/intro-offer" },
+    ],
+  },
   { label: "Membership", href: "/membership" },
   { label: "Gift Certificates", href: "/gift-certificates" },
   {
@@ -73,7 +80,7 @@ export const NAV: NavItem[] = [
     children: [
       { label: "About StretchFLEX", href: "/about" },
       { label: "Biljana Mancini", href: "/biljana-mancini" },
-      { label: "Dr Joe Kosterich", href: "/dr-joe-kosterich" },
+      { label: "Ray Mancini", href: "/ray-mancini" },
     ],
   },
   { label: "FAQs", href: "/faqs" },
@@ -230,6 +237,34 @@ export const SESSIONS: Session[] = [
   },
 ];
 
+/** The intro offer's page (listed under First Time Visitors). */
+export const INTRO_OFFER_URL = "/first-time-visitors/intro-offer";
+
+/**
+ * The first-visit offer: The Revive Stretch for $45 instead of $65. Kept out
+ * of SESSIONS so it never shows among the regular sessions (homepage,
+ * session finder, gift certificates); only its own page books it.
+ *
+ * acuityId: create a $45, 30-minute appointment type in Acuity
+ * (Appointment Types → New, e.g. "First Visit: The Revive Stretch") and put
+ * its number here. Until then the booking page cannot open on the offer and
+ * shows every session at its regular price.
+ */
+export const INTRO_SESSION: Session = {
+  id: "revive-intro",
+  name: "The Revive Stretch: first visit",
+  short: "first stretch",
+  price: 45,
+  duration: "30 minutes",
+  lead: "Your first 30-minute, one-on-one assisted stretch",
+  learnHref: INTRO_OFFER_URL,
+  bookHref: book("revive-intro"),
+  acuityId: undefined,
+};
+
+/** Every session that can be booked on the site: the regular sessions and the first-visit offer. */
+export const BOOKABLE: Session[] = [...SESSIONS, INTRO_SESSION];
+
 /**
  * The sessions shown in the tabbed carousel. The tab shows the range of
  * session lengths; the title names the kind of session.
@@ -298,7 +333,7 @@ export const BENEFITS = {
     {
       icon: "shield",
       title: "Expert guidance",
-      body: "Our team is led by co-founder Biljana Mancini, with GP Dr Joe Kosterich on our advisory board.",
+      body: "Our team is led by co-founder Biljana Mancini.",
     },
     {
       icon: "performance",
@@ -374,6 +409,7 @@ export const QUICK_FAQS = {
 
 /* ───────────────────────── Google reviews ───────────────────────── */
 
+/** Google reviews, word for word (Michelle Evans and Ben Kosterich swapped for Angie L and Gina Rakovich, 8 December 2026). */
 export const REVIEWS = {
   title: "What our clients say",
   business: "StretchFLEX",
@@ -391,16 +427,16 @@ export const REVIEWS = {
       text: "I have had assisted stretch sessions with Biljana for the past couple of months. I feel taller and more flexible after each session. My posture has improved and I feel stretching weekly like this has improved my overall health. Biljana is a knowledgeable professional and always checks in to make sure I’m comfortable with each stretch. I highly recommend.",
     },
     {
-      id: "michelle",
-      name: "Michelle Evans",
-      avatar: "/images/reviews/michelle-evans.png",
-      text: "I have been receiving assistive stretching at StretchFlex with Biljana, and I can confidently say that her care has made a meaningful difference in my wellbeing and daily function while managing MS. From the moment I walk in, Biljana treats me with genuine warmth, attentiveness, and professionalism. She takes the time to understand my symptoms, limitations, and goals, and adapts every session specifically for my needs. Her knowledge of muscular balance, mobility, and activation is exceptional. Biljana explains every step, checks in throughout each session, and ensures I feel supported and safe. I leave each appointment with reduced tension, better mobility, and a noticeable improvement in how my body feels and functions. I cannot recommend StretchFlex and Biljana highly enough. She has become an essential part of my week and I am truly grateful for the difference her treatment has made. Did I mention how calming and tranquil the treatment rooms are?",
+      id: "angie",
+      name: "Angie L",
+      avatar: "/images/reviews/angie-l.png",
+      text: "I'm not sure where to start. What has become a wellness journey for me - from regular chiro to regular massage, a stint with Pilates - assisted stretch has redefined my routine and is what works for me. My work lifestyle doesn't allow for a lot of physical activity, particularly when I'm travelling regularly by plane or spending hours driving to regional areas. As a result, tight muscles and restricted movement had become something I almost accepted as trying to treat myself by stretching at home. But, gosh, how good it feels to have someone to assist to stretch my glutes, hamstrings, hip rotation, hip flexors (new to me!) makes even walking feel different. I usually take a stretch band with my on my work-related travels and although every little bit helps, there is nothing like the relief and results of having assisted stretch. I believe in this so much that i tell anyone who cares to listen. What makes me want to continue is not only the difference i feel in my body, but that i am supported by someone so professional, generous and caring. Her name is Biljana. Thank you, StretchFlex and my sincerest thank you to Biljana.",
     },
     {
-      id: "ben",
-      name: "Ben Kosterich",
-      avatar: "/images/reviews/ben-kosterich.png",
-      text: "Wonderful experience and great staff. Will be back again!",
+      id: "gina",
+      name: "Gina Rakovich",
+      avatar: "/images/reviews/gina-rakovich.png",
+      text: "Biljana was exceptional and very thorough during my session. I cannot recommend StretchFlex highly enough!",
     },
     {
       id: "rastko",
@@ -481,4 +517,5 @@ export const FOOTER = {
 export const CLIENT_VIDEOS = [
   { id: "wCuBT7hnRRA", title: "Real people, real experiences, real results" },
   { id: "3coj8g2Tuo0", title: "Discover the StretchFLEX difference" },
+  { id: "o71_dzKmwqM", title: "How Ljubica finally relieved her shoulder and neck pain" },
 ];

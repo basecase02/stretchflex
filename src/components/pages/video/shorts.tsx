@@ -95,7 +95,7 @@ export function Shorts({ id, kicker, title, handWord, lead, items, tone = "navy"
               <li className="story-card" key={item.id + i}>
                 <button type="button" className="story-card__play" onClick={() => open(i)} aria-label={`Play video: ${item.title}`} aria-haspopup="dialog">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" />
+                  <img src={`https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`} alt={`${item.title}: StretchFLEX client story video`} loading="lazy" decoding="async" />
                   <span className="short__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24">
                       <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
@@ -135,7 +135,7 @@ export function Shorts({ id, kicker, title, handWord, lead, items, tone = "navy"
             <li className="short" key={item.id}>
               <button type="button" className="short__play" onClick={() => open(i)} aria-label={`Play video: ${item.title}`} aria-haspopup="dialog">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`} alt="" loading="lazy" decoding="async" />
+                <img src={`https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`} alt={`${item.title}: StretchFLEX client story video`} loading="lazy" decoding="async" />
                 <span className="short__icon" aria-hidden="true">
                   <svg viewBox="0 0 24 24">
                     <path d="M8 5.5v13l11-6.5z" fill="currentColor" />

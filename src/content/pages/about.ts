@@ -27,7 +27,7 @@ export const page: PageContent = {
       image: { src: "/images/stretch/stretch-hip-extension.jpg", alt: "A StretchFLEX therapist guiding a client through an assisted hip stretch", position: "45% 50%" },
       tone: "navy",
       body: [
-        "StretchFLEX was founded by [Biljana Mancini](/biljana-mancini) and Ray Mancini on a simple idea. Plenty of people work hard, train hard and look after themselves, yet still feel tight and stiff. Often what they need is not more effort, but someone to help them move.",
+        "StretchFLEX was founded by [Biljana Mancini](/biljana-mancini) and [Ray Mancini](/ray-mancini) on a simple idea. Plenty of people work hard, train hard and look after themselves, yet still feel tight and stiff. Often what they need is not more effort, but someone to help them move.",
         "So we built a studio around that idea. Private rooms. One-on-one sessions with the therapist of your choice. Hands-on assisted stretching, paired with the best recovery technology we could find. All inside Trinity Arcade, so it fits into a working day.",
       ],
     },
@@ -68,7 +68,7 @@ export const page: PageContent = {
       items: [
         { title: "Your comfort, your privacy", body: "Every session is one-on-one in a private room, with the therapist of your choice." },
         { title: "Personalised care", body: "Every session starts with a check-in and is tailored to what your body needs that day." },
-        { title: "Expert guidance", body: "Led by experienced practitioners, with a GP on our advisory board." },
+        { title: "Expert guidance", body: "Led by experienced practitioners." },
         { title: "A complete approach", body: "Stretching, light technology and recovery tools under one roof." },
       ],
     },
@@ -87,16 +87,10 @@ export const page: PageContent = {
         },
         {
           name: "Ray Mancini",
-          role: "Co-founder and Director",
-          image: { src: "/images/team/ray-mancini.jpg", alt: "Ray Mancini, co-founder and director of StretchFLEX", position: "50% 25%" },
-          body: "An AUSactive Level 3 Registered Professional since 2008, Ray brings more than 25 years of experience in strength, conditioning and performance training, including for law enforcement and special forces teams across six continents. He designs the recovery and performance programs behind StretchFLEX.",
-        },
-        {
-          name: "Dr Joe Kosterich",
-          role: "Advisory Board",
-          href: "/dr-joe-kosterich",
-          image: { src: u("2026/03/DrJoeKosterich.webp"), alt: "Dr Joe Kosterich, member of the StretchFLEX advisory board" },
-          body: "A GP with more than 20 years in clinical practice and medical education, Dr Joe advises StretchFLEX on clinical and strategic matters.",
+          role: "Co-founder | Lead Performance and Recovery Specialist",
+          href: "/ray-mancini",
+          image: { src: "/images/team/ray-mancini.jpg", alt: "Ray Mancini, co-founder and Lead Performance and Recovery Specialist at StretchFLEX", position: "50% 25%" },
+          body: "Ray has spent more than 25 years helping people move better, recover faster and perform under pressure. An AUSactive registered professional since 2008, now at Level 3, he designed the studio's signature programs to bring that level of recovery to everyone.",
         },
       ],
     },

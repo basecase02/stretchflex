@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
+import { FacebookIcon, InstagramIcon, LinkedInIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
 import { Marquee } from "@/components/marquee";
 import { ContactPanel, CtaBand, ReviewsPanel } from "@/components/sections";
 import { SessionTabs } from "@/components/session-tabs";
@@ -17,6 +18,7 @@ import type {
   OffersBlock,
   PeopleBlock,
   ProseBlock,
+  SocialNetwork,
   SplitBlock,
   TableBlock,
   TextBlock,
@@ -454,10 +456,32 @@ function Text({ block }: { block: TextBlock }) {
           </p>
         ))}
         <Actions actions={block.actions} className="blk__actions--center" />
+        {block.social?.length ? (
+          <ul className="social-row">
+            {block.social.map(({ network, href }) => {
+              const { label, Icon } = SOCIAL_ICONS[network];
+              return (
+                <li key={href}>
+                  <a href={href} target="_blank" rel="noopener" aria-label={label}>
+                    <Icon />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </div>
     </Panel>
   );
 }
+
+const SOCIAL_ICONS = {
+  instagram: { label: "Instagram", Icon: InstagramIcon },
+  tiktok: { label: "TikTok", Icon: TikTokIcon },
+  youtube: { label: "YouTube", Icon: YouTubeIcon },
+  linkedin: { label: "LinkedIn", Icon: LinkedInIcon },
+  facebook: { label: "Facebook", Icon: FacebookIcon },
+} satisfies Record<SocialNetwork, { label: string; Icon: (props: object) => React.JSX.Element }>;
 
 /* ───────── Prose: long-form HTML (blog posts, policies) ───────── */
 
@@ -472,7 +496,7 @@ function Prose({ block }: { block: ProseBlock }) {
 
 /* ───────── People: the team ───────── */
 
-/** "Biljana Mancini" → "Biljana", "Dr Joe Kosterich" → "Dr Joe". */
+/** "Biljana Mancini" → "Biljana", "Dr Jane Smith" → "Dr Jane". */
 const shortName = (name: string) => {
   const words = name.split(" ");
   return /^(dr|prof)\.?$/i.test(words[0]) ? words.slice(0, 2).join(" ") : words[0];

@@ -1,6 +1,6 @@
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import type { Action, Block } from "@/content/blocks";
-import { SESSIONS } from "@/content/site";
+import { BOOKABLE } from "@/content/site";
 
 /**
  * Booking on service pages: instead of a general "Book Appointment" that
@@ -26,7 +26,7 @@ function shortLength(duration: string) {
 
 export function bookOptions(ids: string[]): BookOption[] {
   return ids.map((id) => {
-    const session = SESSIONS.find((s) => s.id === id);
+    const session = BOOKABLE.find((s) => s.id === id);
     if (!session?.bookHref) throw new Error(`No booking link for session "${id}"`);
     return {
       id,

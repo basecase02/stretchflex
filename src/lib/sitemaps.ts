@@ -1,6 +1,6 @@
 import { PAGES } from "@/content/pages";
 import { SITE_URL } from "@/content/site";
-import posts from "@/content/wp/posts.json";
+import { POSTS } from "@/components/blog/posts";
 import { hasSeo, seoFor, type SeoEntry } from "@/lib/seo";
 
 /**
@@ -39,7 +39,7 @@ export function pageUrls(): Url[] {
 }
 
 export function postUrls(): Url[] {
-  return (posts as { path: string }[]).map((post) => url(post.path, seoFor(post.path))).sort(byDate);
+  return POSTS.map((post) => url(post.path, seoFor(post.path))).sort(byDate);
 }
 
 export function urlset(urls: Url[]): Response {

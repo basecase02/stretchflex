@@ -33,9 +33,10 @@ export const page: PageContent = {
         "Three recovery tools in one 20-minute session in Perth CBD: pneumatic compression for your legs, non-invasive vagus nerve stimulation and guided mindfulness. Lie back, breathe and let the technology do the work.",
       note: "[Save up to $201 with a pack](#packs)",
       image: {
-        src: u("2026/03/StretchFlex-47.jpg"),
-        alt: "Client relaxing in pneumatic compression boots during a De-Compression Recovery Stack session",
-        position: "50% 55%",
+        // The Recovery Lounge, photographed at the studio (client's email of 8 December 2026).
+        src: "/images/recovery-lounge.jpg",
+        alt: "Client relaxing in pneumatic compression boots with a vagus nerve stimulator and headphones in the StretchFLEX Recovery Lounge, Perth CBD",
+        position: "70% 55%",
       },
     },
     {

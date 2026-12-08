@@ -3,7 +3,7 @@
 import "@/styles/booking.css";
 import Script from "next/script";
 import { useEffect, useState } from "react";
-import { ACUITY_URL, PHONE, SESSIONS } from "@/content/site";
+import { ACUITY_URL, BOOKABLE, PHONE } from "@/content/site";
 
 /**
  * The Acuity scheduler, inside the site. Its look (fonts, colours, buttons)
@@ -28,7 +28,7 @@ export function BookingEmbed() {
     return () => window.removeEventListener("popstate", read);
   }, []);
 
-  const session = SESSIONS.find((s) => s.id === sessionId && s.acuityId);
+  const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
   const src = `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}` : ""}&ref=embedded_csp`;
 
   const showAll = () => {

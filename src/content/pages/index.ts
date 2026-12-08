@@ -10,10 +10,11 @@ import { page as deCompressionRecoveryStack } from "./de-compression-recovery-st
 import { page as photobioticAssistedStretching } from "./photobiotic-assisted-stretching";
 import { page as redLightTherapyPerth } from "./red-light-therapy-perth";
 import { page as firstTimeVisitors } from "./first-time-visitors";
+import { page as introOffer } from "./intro-offer";
 import { page as assistedStretchingPerth } from "./assisted-stretching-perth";
 import { page as about } from "./about";
 import { page as biljanaMancini } from "./biljana-mancini";
-import { page as drJoeKosterich } from "./dr-joe-kosterich";
+import { page as rayMancini } from "./ray-mancini";
 import { page as membership } from "./membership";
 import { page as faqs } from "./faqs";
 import { page as contactUs } from "./contact-us";
@@ -40,10 +41,11 @@ export const PAGES = {
   "/our-packages/photobiotic-assisted-stretching": photobioticAssistedStretching,
   "/our-packages/red-light-therapy-perth": redLightTherapyPerth,
   "/first-time-visitors": firstTimeVisitors,
+  "/first-time-visitors/intro-offer": introOffer,
   "/assisted-stretching-perth": assistedStretchingPerth,
   "/about": about,
   "/biljana-mancini": biljanaMancini,
-  "/dr-joe-kosterich": drJoeKosterich,
+  "/ray-mancini": rayMancini,
   "/membership": membership,
   "/faqs": faqs,
   "/contact-us": contactUs,

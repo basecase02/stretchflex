@@ -14,6 +14,7 @@ export const page: PageContent = {
       accent: "StretchFLEX",
       intro:
         "You don't need to be flexible. You just need to be ready. Here is exactly what to expect from your first assisted stretching session in Perth CBD, from the moment you arrive to the moment you walk out lighter.",
+      note: "[New here? Your first Revive Stretch is just $45](/first-time-visitors/intro-offer)",
       image: { src: "/images/team/stretchflex-team-reception.jpg", alt: "The StretchFLEX team ready to welcome first-time clients at reception in Trinity Arcade", position: "52% 50%" },
     },
     {

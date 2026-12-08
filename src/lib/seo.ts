@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import seo from "@/content/wp/seo.json";
 import posts from "@/content/wp/posts.json";
 import dims from "@/content/image-dims.json";
+import { DESCRIPTIONS } from "@/content/meta";
+import { brand } from "@/lib/brand";
+import { seo as deCompressionStackSeo } from "@/content/posts/de-compression-recovery-stack";
 import { SITE_URL, SOCIAL } from "@/content/site";
 
 /**
@@ -51,7 +54,11 @@ export const FEEDS = {
 
 export const ROBOTS_INDEX = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 
-const entries = seo as unknown as Record<string, SeoEntry>;
+/** The live snapshot, plus the SEO of posts written for the new site. */
+const entries: Record<string, SeoEntry> = {
+  ...(seo as unknown as Record<string, SeoEntry>),
+  "/blogs/de-compression-recovery-stack-20-minutes-to-switch-off": deCompressionStackSeo,
+};
 
 /* ───────── Real photos in place of the AI images ─────────
    A few live share images are AI-generated pictures that the rebuild has
@@ -125,6 +132,30 @@ function withAuthor(entry: SeoEntry): SeoEntry {
   };
 }
 
+/* ───────── Brand spelling ─────────
+   "StretchFLEX" in every title, description, Open Graph tag and schema name
+   (src/lib/brand.ts); addresses and ids are left alone. */
+
+function withBrand(node: unknown): unknown {
+  if (typeof node === "string") return /^(https?:|\/)/.test(node) ? node : brand(node);
+  if (Array.isArray(node)) return node.map(withBrand);
+  if (node && typeof node === "object") {
+    return Object.fromEntries(
+      Object.entries(node as Record<string, unknown>).map(([key, value]) => [key, /^(url|@id|contentUrl|thumbnailUrl|item)$/.test(key) ? value : withBrand(value)]),
+    );
+  }
+  return node;
+}
+
+/* ───────── One WebSite node ─────────
+   The sitewide graph (src/content/schema.ts) describes the website as
+   #website on every page, so the copy in each page's Yoast graph goes. */
+
+function withoutWebsite(schema: object | null): object | null {
+  const graph = (schema as { "@graph"?: Record<string, unknown>[] } | null)?.["@graph"];
+  return graph ? { ...schema, "@graph": graph.filter((node) => node["@type"] !== "WebSite") } : schema;
+}
+
 /** Whether a live URL has an SEO snapshot. */
 export function hasSeo(path: string): boolean {
   return path in entries;
@@ -145,10 +176,16 @@ export function seoFor(path: string, rename: [string, string][] = []): SeoEntry 
   const renamed = withAuthor(
     rename.length ? JSON.parse(rename.reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(entry))) : entry,
   );
+  const description = DESCRIPTIONS[path];
   return {
     ...renamed,
+    title: brand(renamed.title),
+    description: description ?? (renamed.description && brand(renamed.description)),
+    ogTitle: renamed.ogTitle && brand(renamed.ogTitle),
+    ogDescription: description ?? (renamed.ogDescription && brand(renamed.ogDescription)),
+    ogSiteName: renamed.ogSiteName && brand(renamed.ogSiteName),
     ogImage: renamed.ogImage ? (replacement(renamed.ogImage.url) ?? renamed.ogImage) : null,
-    schema: renamed.schema ? (withRealImages(renamed.schema) as object) : null,
+    schema: renamed.schema ? (withBrand(withoutWebsite(withRealImages(renamed.schema) as object)) as object) : null,
   };
 }
 

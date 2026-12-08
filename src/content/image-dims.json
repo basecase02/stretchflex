@@ -1,12 +1,4 @@
 {
-"/images/reviews/ben-kosterich.png": [
-96,
-96
-],
-"/images/reviews/michelle-evans.png": [
-96,
-96
-],
 "/images/reviews/rastko-stojanvic.png": [
 96,
 96
@@ -218,10 +210,6 @@
 "/wp-content/uploads/2026/02/openart-image_y9_WCiNg_1770268048492_raw.webp": [
 1200,
 896
-],
-"/wp-content/uploads/2026/03/DrJoeKosterich.webp": [
-1367,
-910
 ],
 "/wp-content/uploads/2026/03/StretchFLEX-01.jpg": [
 1408,
@@ -578,5 +566,41 @@
 "/images/team/ray-mancini.jpg": [
 922,
 1153
+],
+"/images/reviews/angie-l.png": [
+96,
+96
+],
+"/images/reviews/gina-rakovich.png": [
+96,
+96
+],
+"/images/recovery-lounge.jpg": [
+1920,
+1080
+],
+"/images/intro/hip.jpg": [
+1600,
+992
+],
+"/images/intro/neck.jpg": [
+874,
+1000
+],
+"/images/intro/perform.jpg": [
+827,
+1000
+],
+"/images/intro/restore.jpg": [
+747,
+1000
+],
+"/images/intro/tension.jpg": [
+973,
+1000
+],
+"/images/intro/welcome.jpg": [
+1600,
+757
 ]
 }
