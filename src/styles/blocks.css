@@ -1758,6 +1758,12 @@ body:has(.bookbar[data-shown]) .quick,
     font-size: 0.68rem;
   }
 
+  /* Phones: Call and the $45 offer only; Book is in the header. The Book
+     button comes back on the offer's own page, where the pill is hidden. */
+  body:not(:has(.io)) .quick__book {
+    display: none;
+  }
+
   .quick__offer strong {
     font-size: 0.86rem;
   }
