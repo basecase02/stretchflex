@@ -167,6 +167,7 @@ export const sitewideSchema = {
         RAY_SOCIAL.instagram,
         RAY_SOCIAL.tiktok,
         RAY_SOCIAL.youtube,
+        RAY_SOCIAL.linkedin,
       ],
     },
     {

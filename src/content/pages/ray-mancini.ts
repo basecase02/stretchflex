@@ -7,6 +7,7 @@ export const RAY_SOCIAL = {
   instagram: "https://www.instagram.com/raymancini.com.au/",
   tiktok: "https://www.tiktok.com/@raymancini.au",
   youtube: "https://www.youtube.com/@TheSymbioticShift",
+  linkedin: "https://www.linkedin.com/in/raymancini/",
 };
 
 /**
@@ -55,6 +56,7 @@ export const page: PageContent = {
         { network: "instagram", href: RAY_SOCIAL.instagram },
         { network: "tiktok", href: RAY_SOCIAL.tiktok },
         { network: "youtube", href: RAY_SOCIAL.youtube },
+        { network: "linkedin", href: RAY_SOCIAL.linkedin },
       ],
     },
     { type: "cta", title: CTA_BAND.title, hand: CTA_BAND.hand, body: CTA_BAND.body },

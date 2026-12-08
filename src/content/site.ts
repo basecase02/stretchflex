@@ -245,10 +245,10 @@ export const INTRO_OFFER_URL = "/first-time-visitors/intro-offer";
  * of SESSIONS so it never shows among the regular sessions (homepage,
  * session finder, gift certificates); only its own page books it.
  *
- * acuityId: create a $45, 30-minute appointment type in Acuity
- * (Appointment Types → New, e.g. "First Visit: The Revive Stretch") and put
- * its number here. Until then the booking page cannot open on the offer and
- * shows every session at its regular price.
+ * acuityId: the private Acuity type "First Visit: The Revive Stretch ($45)",
+ * 30 minutes at A$45, same calendar and intake form as The Revive Stretch.
+ * Private means it is not listed in Acuity's own scheduler; only this link
+ * books it.
  */
 export const INTRO_SESSION: Session = {
   id: "revive-intro",
@@ -259,7 +259,7 @@ export const INTRO_SESSION: Session = {
   lead: "Your first 30-minute, one-on-one assisted stretch",
   learnHref: INTRO_OFFER_URL,
   bookHref: book("revive-intro"),
-  acuityId: undefined,
+  acuityId: 101324648,
 };
 
 /** Every session that can be booked on the site: the regular sessions and the first-visit offer. */
