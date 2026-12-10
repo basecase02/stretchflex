@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { PAGES } from "@/content/pages";
 import { SITE_URL } from "@/content/site";
 import { POSTS } from "@/components/blog/posts";
@@ -6,25 +7,49 @@ import { hasSeo, seoFor, type SeoEntry } from "@/lib/seo";
 /**
  * The sitemaps, at the addresses Yoast uses on the live site (Google already
  * knows them): /sitemap_index.xml lists /post-sitemap.xml and
- * /page-sitemap.xml. Dates are the live ones; pages the live site doesn't
- * have use the date the new content went in. Pages kept out of search are
- * left out, as Yoast does.
+ * /page-sitemap.xml. A post's date is its own; a page's is the day its content
+ * was last committed (Developer Brief, C3: real dates), or its live date if
+ * that is later. Pages kept out of search are left out, as Yoast does.
  */
 
 type Url = { path: string; lastmod: string; image: string | null };
 
-/** When the client's new content went in (pages the live site doesn't have). */
+/** Used only when neither the live site nor git knows: the day the client's new content went in. */
 const NEW_CONTENT = "2026-11-14T00:00:00+08:00";
+
+/** Where a page's words are, when not (only) in src/content/pages/<last part of its path>. */
+const SOURCES: Record<string, string[]> = {
+  "/": ["src/app/page.tsx", "src/components/sections.tsx"],
+  "/blog": ["src/components/blog/blog-listing.tsx"],
+  "/our-packages": ["src/content/pages/our-packages.tsx", "src/components/pages/packages"],
+  "/first-time-visitors/intro-offer": ["src/content/pages/intro-offer.tsx", "src/components/pages/intro"],
+  "/gift-certificates": ["src/content/pages/gift-certificates.tsx", "src/components/gift/gift-sections.tsx"],
+};
+
+/** When a page's content was last committed, in Perth time; null outside a git checkout. */
+function committed(path: string): string | null {
+  const name = path.split("/").pop();
+  const files = SOURCES[path] ?? [`src/content/pages/${name}.ts`, `src/content/pages/${name}.tsx`];
+  try {
+    const seconds = execFileSync("git", ["log", "-1", "--format=%ct", "--", ...files], { encoding: "utf8" }).trim();
+    return seconds ? new Date(Number(seconds) * 1000 + 8 * 3_600_000).toISOString().replace(/\.\d+Z$/, "+08:00") : null;
+  } catch {
+    return null;
+  }
+}
+
+const later = (a: string, b: string) => (Date.parse(b) > Date.parse(a) ? b : a);
 
 const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const lastmod = (entry: SeoEntry | null) => entry?.sitemap?.lastmod ?? entry?.modified ?? NEW_CONTENT;
+const liveDate = (entry: SeoEntry | null) => entry?.sitemap?.lastmod ?? entry?.modified ?? null;
 
-function url(path: string, entry: SeoEntry | null): Url {
-  return { path, lastmod: lastmod(entry), image: entry?.ogImage?.url ?? null };
+function url(path: string, entry: SeoEntry | null, changed: string | null = null): Url {
+  const live = liveDate(entry);
+  return { path, lastmod: live && changed ? later(live, changed) : (changed ?? live ?? NEW_CONTENT), image: entry?.ogImage?.url ?? null };
 }
 
-const byDate = (a: Url, b: Url) => a.lastmod.localeCompare(b.lastmod);
+const byDate = (a: Url, b: Url) => Date.parse(a.lastmod) - Date.parse(b.lastmod);
 
 export function pageUrls(): Url[] {
   const pages = (Object.keys(PAGES) as (keyof typeof PAGES)[])
@@ -32,10 +57,14 @@ export function pageUrls(): Url[] {
     .map((path) => {
       const content = PAGES[path];
       const source = content.seoFrom ?? path;
-      return url(path, hasSeo(source) ? seoFor(source, content.seoRename) : null);
+      return url(path, hasSeo(source) ? seoFor(source, content.seoRename) : null, committed(path));
     });
   // The homepage first, as Yoast lists it; then the pages, oldest change first.
-  return [url("/", seoFor("/")), ...[...pages, url("/blog", seoFor("/blog"))].sort(byDate)];
+  // The blog changes when a post does.
+  const newestPost = postUrls().at(-1)?.lastmod ?? null;
+  const blogPage = committed("/blog");
+  const blog = url("/blog", seoFor("/blog"), newestPost && blogPage ? later(newestPost, blogPage) : newestPost);
+  return [url("/", seoFor("/"), committed("/")), ...[...pages, blog].sort(byDate)];
 }
 
 export function postUrls(): Url[] {
@@ -57,7 +86,7 @@ export function urlset(urls: Url[]): Response {
 }
 
 export function sitemapIndex(): Response {
-  const newest = (urls: Url[]) => urls.map((u) => u.lastmod).sort().at(-1);
+  const newest = (urls: Url[]) => urls.map((u) => u.lastmod).reduce(later);
   const entries = [
     ["/post-sitemap.xml", newest(postUrls())],
     ["/page-sitemap.xml", newest(pageUrls())],

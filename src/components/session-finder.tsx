@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PHONE } from "@/content/site";
+import { learnLabel, PHONE } from "@/content/site";
 
 /**
  * "Not sure which to book?" Two quick choices (time and goal) point to one
@@ -94,8 +94,8 @@ export function SessionFinder({ sessions }: { sessions: FinderSession[] }) {
                   Book this session
                 </a>
               ) : null}
-              <a className="btn btn--caps btn--light" href={pick.learnHref}>
-                Learn more<span className="sr-only"> about {pick.name}</span>
+              <a className="more-link" href={pick.learnHref}>
+                {learnLabel(pick)}
               </a>
             </div>
           </div>

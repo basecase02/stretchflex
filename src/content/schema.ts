@@ -9,7 +9,8 @@ import { ADDRESS, COMPANY, EMAIL, SESSIONS, SITE_URL, SOCIAL } from "@/content/s
  * - logo: the square logo the live site's schema already uses
  * - image: the team photo at reception
  * - geo and hasMap: the Google Business Profile pin (place CID 0x62fd38e6af06811a)
- * - sameAs: the Facebook page; no LinkedIn company page yet
+ * - sameAs: Instagram, Facebook, LinkedIn and YouTube (Developer Brief C5: no
+ *   aggregateRating for the Google reviews)
  * Dr Joe Kosterich's Person is left out: his profile was removed (8 December 2026).
  * Prices come from SESSIONS, so they always match the site.
  */
@@ -67,7 +68,7 @@ export const sitewideSchema = {
       url: `${SITE_URL}/`,
       logo: `${SITE_URL}/wp-content/uploads/2026/02/logo-square.jpg`,
       image: [`${SITE_URL}/images/team/stretchflex-team-reception.jpg`],
-      telephone: "+61432569077",
+      telephone: "+61 432 569 077",
       email: EMAIL.label,
       priceRange: "$49 to $165",
       currenciesAccepted: "AUD",
@@ -108,7 +109,7 @@ export const sitewideSchema = {
       ],
       founder: [{ "@id": id("biljana-mancini") }, { "@id": id("ray-mancini") }],
       employee: [{ "@id": id("biljana-mancini") }],
-      sameAs: [SOCIAL.instagram, SOCIAL.facebook, "https://gymny.io/au/listings/stretchflex/"],
+      sameAs: [SOCIAL.instagram, SOCIAL.facebook, SOCIAL.linkedin, SOCIAL.youtube, "https://gymny.io/au/listings/stretchflex/"],
       hasOfferCatalog: {
         "@type": "OfferCatalog",
         name: "StretchFLEX sessions",

@@ -4,7 +4,7 @@ import { Blocks } from "@/components/blocks";
 import { SeoTags } from "@/components/seo-tags";
 import { JsonLd } from "@/components/text";
 import { BOOK_URL } from "@/content/site";
-import { pageMetadata, seoFor, type SeoEntry } from "@/lib/seo";
+import { breadcrumbs, pageMetadata, seoFor, type SeoEntry } from "@/lib/seo";
 import type { Metadata } from "next";
 
 /** Posts per blog page; the newest post is shown large on page 1. */
@@ -22,7 +22,7 @@ function blogSeo(page: number): SeoEntry {
   const blog = seoFor("/blog");
   if (page === 1) return blog;
   const title = `Blog Page ${page} of ${PAGE_COUNT} - Assisted Stretching Perth | StretchFLEX`;
-  return { ...blog, title, ogTitle: title, canonical: pagePath(page), ogUrl: pagePath(page), schema: null };
+  return { ...blog, title, ogTitle: title, canonical: pagePath(page), ogUrl: pagePath(page), schema: breadcrumbs(pagePath(page), [{ label: "Blog", href: "/blog" }], `Page ${page}`) };
 }
 
 export function blogMetadata(page: number): Metadata {

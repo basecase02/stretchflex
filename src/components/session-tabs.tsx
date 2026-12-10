@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { Session } from "@/content/site";
+import { learnLabel, type Session } from "@/content/site";
 
 export type SessionGroupView = {
   id: string;
@@ -86,9 +86,9 @@ export function SessionTabs({ groups, maxPoints }: { groups: SessionGroupView[];
   return (
     <>
       <p className="picker__lead" id={`${base}-lead`}>
-        <span className="caps">Choose a session type</span>
+        <span className="caps">Choose a session type:</span>{" "}
         <span className="picker__total">
-          {groups.length} types · {all.length} sessions
+          {groups.length} types, {all.length} sessions
         </span>
       </p>
       <div className="tabs" role="group" aria-labelledby={`${base}-lead`}>
@@ -116,7 +116,7 @@ export function SessionTabs({ groups, maxPoints }: { groups: SessionGroupView[];
         {active === ALL ? "" : ` of ${activeFilter.title}`}
       </p>
 
-      <div className="carousel">
+      <div className={`carousel${edges.overflow ? " carousel--scrolls" : ""}`}>
         <button
           type="button"
           className="carousel__arrow carousel__arrow--prev"
@@ -155,8 +155,8 @@ export function SessionTabs({ groups, maxPoints }: { groups: SessionGroupView[];
                       Book Now<span className="sr-only"> {session.name}</span>
                     </a>
                   ) : null}
-                  <a className="btn btn--caps btn--line" href={session.learnHref}>
-                    Learn More<span className="sr-only"> about {session.name}</span>
+                  <a className="more-link" href={session.learnHref}>
+                    {learnLabel(session)}
                   </a>
                 </div>
               </li>

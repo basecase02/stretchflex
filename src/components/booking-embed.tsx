@@ -68,6 +68,7 @@ export function BookingEmbed() {
                 <strong>{session.name}</strong>
                 <span className="booking__meta">
                   {session.duration} · ${session.price}
+                  {session.bookNote ? ` · ${session.bookNote}` : ""}
                 </span>
               </p>
               <button type="button" className="booking__all" onClick={showAll}>

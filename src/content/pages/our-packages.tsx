@@ -37,7 +37,7 @@ export const page: PageContent = {
         "Recovery from $49",
       ],
       image: {
-        src: "/images/stretch/stretch-hip-logo.jpg",
+        src: "/images/stretch/assisted-hip-stretch-perth-cbd.jpg",
         alt: "A StretchFLEX therapist stretching a client’s leg on the treatment table",
         position: "45% 50%",
       },

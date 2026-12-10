@@ -13,11 +13,20 @@ import { FEEDS, ROBOTS_INDEX, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
 import "@/styles/blocks.css";
 
+/*
+ * adjustFontFallback is off so Next.js doesn't print its empty
+ * "next-size-adjust" meta tag (Developer Brief, C7). The size-matched
+ * fallbacks it would have made are in globals.css, so text still doesn't
+ * jump when the web fonts arrive.
+ */
+
 /** Chunky caps for every headline. */
 const display = Lilita_One({
   subsets: ["latin", "latin-ext"],
   weight: "400",
   display: "swap",
+  adjustFontFallback: false,
+  fallback: ["Lilita One Fallback"],
   variable: "--font-display",
 });
 
@@ -26,6 +35,8 @@ const hand = Qwitcher_Grypen({
   subsets: ["latin"],
   weight: "700",
   display: "swap",
+  adjustFontFallback: false,
+  fallback: ["Qwitcher Grypen Fallback"],
   variable: "--font-hand",
 });
 
@@ -33,6 +44,8 @@ const hand = Qwitcher_Grypen({
 const sans = Albert_Sans({
   subsets: ["latin", "latin-ext"],
   display: "swap",
+  adjustFontFallback: false,
+  fallback: ["Albert Sans Fallback"],
   variable: "--font-sans",
 });
 

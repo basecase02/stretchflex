@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ADDRESS, EMAIL, FOOTER, PHONE, SOCIAL, TAGLINE } from "@/content/site";
 import { images } from "@/content/images";
-import { FacebookIcon, InstagramIcon } from "./icons";
+import { FacebookIcon, InstagramIcon, LinkedInIcon, YouTubeIcon } from "./icons";
 
 export function SiteFooter() {
   return (
@@ -30,6 +30,16 @@ export function SiteFooter() {
             <li>
               <a href={SOCIAL.instagram} target="_blank" rel="noopener" aria-label="Instagram">
                 <InstagramIcon />
+              </a>
+            </li>
+            <li>
+              <a href={SOCIAL.linkedin} target="_blank" rel="noopener" aria-label="LinkedIn">
+                <LinkedInIcon />
+              </a>
+            </li>
+            <li>
+              <a href={SOCIAL.youtube} target="_blank" rel="noopener" aria-label="YouTube">
+                <YouTubeIcon />
               </a>
             </li>
           </ul>

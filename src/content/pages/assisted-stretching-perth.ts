@@ -17,7 +17,7 @@ const FAQS = [
   },
   {
     q: "Is it safe for older adults?",
-    a: "Yes. Every session is adjusted to your mobility and health. Tell us about any conditions when you book.",
+    a: "Yes, with screening. Your therapist checks your health history before your first session and adjusts every stretch to suit you. Every session is adjusted to your mobility and health. Tell us about any conditions when you book.",
   },
   {
     q: "Is it the same as yoga?",
@@ -38,7 +38,7 @@ export const page: PageContent = {
       accent: "how it works and who it helps",
       intro:
         "Assisted stretching is one-on-one stretching where a trained therapist moves your body through controlled stretches while you relax. Here is everything you need to know before you book.",
-      image: { src: "/images/stretch/stretch-hip-logo.jpg", alt: "Therapist supporting a client's leg during an assisted stretching session in Perth", position: "40% 50%" },
+      image: { src: "/images/stretch/assisted-hip-stretch-perth-cbd.jpg", alt: "Therapist supporting a client's leg during an assisted stretching session in Perth", position: "40% 50%" },
     },
     {
       type: "split",

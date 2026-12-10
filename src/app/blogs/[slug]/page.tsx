@@ -20,6 +20,16 @@ export function generateStaticParams() {
   return POSTS.map((post) => ({ slug: post.slug }));
 }
 
+/**
+ * The medical disclaimer in every post, after its first section (the opening
+ * paragraphs). Approved wording, Developer Brief A5: don't change it.
+ */
+const DISCLAIMER =
+  '<aside class="disclaimer" aria-label="Medical disclaimer"><p>This article is general information, not medical advice. If you have pain, an injury or a health condition, see a health professional before starting a new treatment.</p></aside>';
+
+const withDisclaimer = (html: string) =>
+  /<h[2-6][\s>]/.test(html) ? html.replace(/<h[2-6][\s>]/, (heading) => `${DISCLAIMER}\n${heading}`) : `${html}\n${DISCLAIMER}`;
+
 /** The live post's SEO, exactly as Yoast prints it. */
 export async function generateMetadata({ params }: Props) {
   const post = getPost((await params).slug);
@@ -73,7 +83,7 @@ export default async function PostPage({ params }: Props) {
               <Image src={post.image.src} alt={post.image.alt} fill priority sizes="(min-width: 900px) 860px, 100vw" />
             </figure>
           ) : null}
-          <div className="prose" dangerouslySetInnerHTML={{ __html: post.html }} />
+          <div className="prose" dangerouslySetInnerHTML={{ __html: withDisclaimer(post.html) }} />
           <div className="article__foot">
             <Link className="btn btn--caps btn--outline" href="/blog">
               ← Blog

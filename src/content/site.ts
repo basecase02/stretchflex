@@ -42,7 +42,17 @@ export const COMPANY = {
 export const SOCIAL = {
   facebook: "https://www.facebook.com/profile.php?id=61583797823853",
   instagram: "https://www.instagram.com/stretchflexperth/",
+  linkedin: "https://www.linkedin.com/company/stretchflexperth/",
+  /** The channel with our client stories. (@StretchFLEXPerth holds the red light expert videos.) */
+  youtube: "https://www.youtube.com/@StretchFLEXAU",
 };
+
+/**
+ * The LED panels' registration, in the wording the TGA accepts (Developer
+ * Brief, 9 December 2026). Word for word: no rewording without Ray's approval.
+ */
+export const ARTG_STATEMENT =
+  "Our LED panels are entered in the Australian Register of Therapeutic Goods as a Class IIa medical device (ARTG 452667), a red and infrared light phototherapy unit intended to relieve skin surface pain and muscle pain in adults. Always follow the directions for use.";
 
 /* ───────────────────────── Navigation ───────────────────────── */
 
@@ -94,8 +104,8 @@ export const BOOK_LABEL = "Book now";
 /* ───────────────────────── Hero ───────────────────────── */
 
 export const HERO = {
-  /** The page's H1, word for word from the live homepage. */
-  kicker: "Professional Assisted Stretching Perth",
+  /** The page's H1 (Developer Brief, 9 December 2026). */
+  kicker: "One-on-One Assisted Stretching & Recovery in Perth CBD",
   lines: ["Move better.", "Recover better.", "Live better."],
   body: "One-on-one assisted stretching and recovery with the therapist of your choice, right in the heart of Perth CBD. Walk in tight. Walk out moving freely.",
   cta: { label: "Book your session", href: BOOK_URL },
@@ -131,6 +141,8 @@ export type Session = {
   /** Paragraph instead of a checklist (Photobiotic sessions). */
   body?: string;
   learnHref: string;
+  /** Shown with the session while it is being booked, e.g. "For adults (18+)". */
+  bookNote?: string;
   /** Without one, the card shows only "Learn More". */
   bookHref?: string;
   /** The session's appointment type in Acuity (Appointment Types → Edit, the number in the URL). */
@@ -234,6 +246,7 @@ export const SESSIONS: Session[] = [
     learnHref: "/our-packages/red-light-therapy-perth",
     bookHref: book("led-red-light-therapy"),
     acuityId: 100598308,
+    bookNote: "For adults (18+)",
   },
 ];
 
@@ -261,6 +274,10 @@ export const INTRO_SESSION: Session = {
   bookHref: book("revive-intro"),
   acuityId: 101324648,
 };
+
+/** The text of a link to a session's own page: says where it goes, not "Learn more". */
+export const learnLabel = ({ id, name }: Pick<Session, "id" | "name">) =>
+  id === "led-red-light-therapy" ? "LED red light therapy in Perth CBD" : `Explore ${name}`;
 
 /** Every session that can be booked on the site: the regular sessions and the first-visit offer. */
 export const BOOKABLE: Session[] = [...SESSIONS, INTRO_SESSION];
@@ -409,11 +426,17 @@ export const QUICK_FAQS = {
 
 /* ───────────────────────── Google reviews ───────────────────────── */
 
-/** Google reviews, word for word (Michelle Evans and Ben Kosterich swapped for Angie L and Gina Rakovich, 8 December 2026). */
+/**
+ * Google reviews, word for word, only ones live on the Google profile. Ray's
+ * changes, December 2026: Angie L and Gina Rakovich in; Michelle Evans, Ben
+ * Kosterich and Rastko Stojanvic out.
+ */
 export const REVIEWS = {
   title: "What our clients say",
   business: "StretchFLEX",
   rating: 5,
+  /** The number of reviews on the Google profile. */
+  count: null as number | null,
   countLabel: "Google reviews",
   writeReview: {
     label: "Read our Google reviews",
@@ -442,6 +465,17 @@ export const REVIEWS = {
 };
 
 
+
+/**
+ * The Google rating, linked to the profile wherever it shows: "5.0 from 23
+ * Google reviews". `count` is the live number on the StretchFLEX Google
+ * profile; until it is filled in, the line leaves the number out.
+ */
+export const GOOGLE_RATING = [
+  REVIEWS.rating.toFixed(1),
+  REVIEWS.count ? `from ${REVIEWS.count} Google reviews` : "on Google",
+].join(" ");
+export const GOOGLE_RATING_LINK = `[${GOOGLE_RATING}](${REVIEWS.writeReview.href})`;
 
 /* ───────────────────────── Contact ───────────────────────── */
 

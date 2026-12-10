@@ -95,6 +95,8 @@ export type AccordionBlock = Head & {
   numbered?: boolean;
   /** The items are questions and answers: also described for search as FAQPage structured data. */
   faq?: boolean;
+  /** False: phones show every item too, with no "Show all" button. */
+  showAll?: boolean;
   items: { title: string; body: string | string[] }[];
   actions?: Action[];
   image?: Img;

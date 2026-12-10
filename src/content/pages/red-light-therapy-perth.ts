@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { Shorts } from "@/components/pages/video/shorts";
+import { ARTG_STATEMENT } from "@/content/site";
 import type { PageContent } from "./types";
 
 const u = (path: string) => `/wp-content/uploads/${path}`;
@@ -8,8 +9,9 @@ const u = (path: string) => `/wp-content/uploads/${path}`;
  * /our-packages/red-light-therapy-perth
  * (was /our-packages/red-light-therapy-benefits, which now redirects here)
  * Copy from the client's content document (StretchFLEX Website Content,
- * 14 November 2026). Booking buttons come from SESSIONS in
- * src/content/site.ts.
+ * 14 November 2026), and the approved compliance wording from Ray's
+ * Developer Brief (9 December 2026, part A1): don't reword it without his
+ * approval. Booking buttons come from SESSIONS in src/content/site.ts.
  */
 export const page: PageContent = {
   // The live page's SEO, at the new address.
@@ -23,9 +25,11 @@ export const page: PageContent = {
       crumbs: [{ label: "Our Packages", href: "/our-packages" }],
       kicker: "New in Perth CBD",
       title: "LED Red Light",
-      accent: "Therapy",
-      intro:
-        "Fourteen minutes between our professional-grade twin light panels. Nine wavelengths of red and near-infrared light, in a calm, private room in the heart of the city.",
+      accent: "Therapy in Perth CBD",
+      intro: [
+        "Stand between two full-length LED panels for 14 minutes in your own private room in Trinity Arcade. Red and near-infrared light reaches the front and back of your body at the same time.",
+        ARTG_STATEMENT,
+      ],
       image: {
         src: u("2026/06/Red-light-therapy-Perth.jpg"),
         alt: "StretchFLEX twin-panel LED red light therapy system in the Perth CBD studio",
@@ -95,13 +99,11 @@ export const page: PageContent = {
       }),
     },
     {
-      type: "checklist",
+      type: "text",
       title: "Who it is for",
       hand: "for",
-      items: [
-        { body: "Office workers wanting a midday reset" },
-        { body: "Athletes and active people building recovery into their week" },
-        { body: "Anyone curious about light therapy who wants a professional-grade system" },
+      body: [
+        "For adults looking for relief of muscle pain or skin surface pain, and for anyone who wants to pair light with an assisted stretch. Please tell us about any health conditions or medications before your session.",
       ],
     },
     {
@@ -119,6 +121,7 @@ export const page: PageContent = {
     {
       type: "accordion",
       faq: true,
+      showAll: false,
       tone: "rose",
       title: "Red light therapy questions, answered",
       hand: "answered",
@@ -133,7 +136,7 @@ export const page: PageContent = {
         },
         {
           title: "Does it feel hot?",
-          body: "No. Most people feel a gentle warmth.",
+          body: "Most people feel a gentle warmth. The panels do not heat the room, and you can step out at any time.",
         },
         {
           title: "What should I wear?",

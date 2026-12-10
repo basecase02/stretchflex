@@ -219,6 +219,17 @@
   object-fit: cover;
 }
 
+/* The medical disclaimer, after each post's opening paragraphs. */
+.prose .disclaimer {
+  margin-block: clamp(24px, 4vh, 36px);
+  padding: 18px 22px;
+  border-left: 4px solid var(--blue);
+  border-radius: 12px;
+  background: var(--white);
+  font-size: 0.95em;
+  color: var(--navy);
+}
+
 .article__foot {
   display: flex;
   flex-wrap: wrap;

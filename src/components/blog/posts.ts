@@ -23,11 +23,26 @@ export type PostCard = Pick<Post, "slug" | "path" | "title" | "date" | "excerpt"
 /** Old addresses that now redirect (redirects.mjs), e.g. the duplicate "-2" posts. */
 const moved = MOVED as Record<string, string>;
 
-/** A post's links to a redirected post go straight to where it redirects; its title spells the brand StretchFLEX. */
-const withCurrentLinks = (post: Post): Post => ({
+/** The page an old address ends up at, however many moves it took. */
+const current = (path: string): string => (moved[path] ? current(moved[path]) : path);
+
+/**
+ * A post as the site prints it: links to an old address go straight to the
+ * page it redirects to, and the brand is spelled StretchFLEX in the title,
+ * text, alt text and structured data (src/lib/brand.ts leaves addresses alone).
+ */
+const asPrinted = (post: Post): Post => ({
   ...post,
   title: brand(post.title),
-  html: post.html.replace(/href="(\/blogs\/[^"#?]+)/g, (match, path: string) => (moved[path] ? `href="${moved[path]}` : match)),
+  excerpt: brand(post.excerpt),
+  image: post.image && { ...post.image, alt: brand(post.image.alt) },
+  html: brand(
+    post.html.replace(
+      /href="(?:https:\/\/(?:www\.)?stretchflex\.au)?(\/[^"#?]*?)\/?(?=["#?])/g,
+      (match, path: string) => (moved[path] ? `href="${current(path)}` : match),
+    ),
+  ),
+  jsonLd: JSON.parse(brand(JSON.stringify(post.jsonLd))),
 });
 
 /** Posts written for the new site (not in the WordPress snapshot). */
@@ -36,7 +51,7 @@ const NEW_POSTS: Post[] = [deCompressionStack];
 /** Every post, newest first, without the ones that now redirect. */
 export const POSTS = [...(data as Post[]), ...NEW_POSTS]
   .filter((post) => !moved[post.path])
-  .map(withCurrentLinks)
+  .map(asPrinted)
   .sort((a, b) => b.date.localeCompare(a.date));
 
 export const getPost = (slug: string) => POSTS.find((post) => post.slug === slug);

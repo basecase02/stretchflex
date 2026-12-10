@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import seo from "@/content/wp/seo.json";
 import posts from "@/content/wp/posts.json";
 import dims from "@/content/image-dims.json";
-import { DESCRIPTIONS } from "@/content/meta";
+import { DESCRIPTIONS, PAGE_META } from "@/content/meta";
 import { brand } from "@/lib/brand";
 import { seo as deCompressionStackSeo } from "@/content/posts/de-compression-recovery-stack";
 import { SITE_URL, SOCIAL } from "@/content/site";
@@ -61,8 +61,8 @@ const entries: Record<string, SeoEntry> = {
 };
 
 /* ───────── Real photos in place of the AI images ─────────
-   A few live share images are AI-generated pictures that the rebuild has
-   replaced with real photos. Their tags and schema point to the photo now
+   A few live share images are AI-generated pictures (and one a table of
+   device claims) that the rebuild has replaced with real photos. Their tags and schema point to the photo now
    on the page; everything else is exactly as it is live. */
 
 /** WordPress serves "photo.jpg" and "photo-1024x765.jpg" as one picture. */
@@ -81,6 +81,9 @@ const REPLACED = new Map<string, SeoImage>([
   // Homepage and About: AI pictures, now the team photo at the front desk.
   [imageKey("/wp-content/uploads/2026/02/openart-image_-Cb-sXPh_1770269064583_raw.webp"), TEAM_PHOTO],
   [imageKey("/wp-content/uploads/2026/06/SF62.jpg"), TEAM_PHOTO],
+  // Photobiotic Assisted Stretching: a "Clinical Specifications" table with device claims the TGA doesn't allow
+  // ("Medical grade", "TGA Registered", "FDA Registered"), now the page's own photo (Developer Brief, A2).
+  [imageKey("/wp-content/uploads/2026/04/stretchflex_clinical_specs_table.webp"), localImage("/wp-content/uploads/2026/06/StretchFLEX-123.webp")],
 ]);
 // Blog posts whose AI cover was swapped for a real photo: the share image follows the cover.
 for (const post of posts as { path: string; image: { src: string } }[]) {
@@ -107,11 +110,13 @@ function withRealImages(node: unknown): unknown {
 
 /* ───────── Blog author ─────────
    WordPress credits every post to "iqadvertising", the previous agency's
-   login. The posts are credited to StretchFLEX instead: the author tag, the
-   "Written by" label and, in the schema, the business (its Organization). */
+   login. The posts are credited to a named person instead (Developer Brief,
+   C5): the author tag, the "Written by" label and, in the schema, Ray's Person
+   in the sitewide graph (src/content/schema.ts). */
 
 const OLD_AUTHOR = "iqadvertising";
-const AUTHOR = "StretchFLEX";
+const AUTHOR = "Ray Mancini";
+const AUTHOR_NODE = { "@type": "Person", "@id": `${SITE_URL}/#ray-mancini`, name: AUTHOR, url: `${SITE_URL}/ray-mancini` };
 
 function withAuthor(entry: SeoEntry): SeoEntry {
   if (entry.author !== OLD_AUTHOR) return entry;
@@ -121,7 +126,7 @@ function withAuthor(entry: SeoEntry): SeoEntry {
         ...entry.schema,
         "@graph": graph
           .filter((node) => !(node["@type"] === "Person" && node.name === OLD_AUTHOR))
-          .map((node) => (node["@type"] === "Article" ? { ...node, author: { "@id": `${SITE_URL}/#organization` } } : node)),
+          .map((node) => (node["@type"] === "Article" ? { ...node, author: AUTHOR_NODE } : node)),
       }
     : entry.schema;
   return {
@@ -156,6 +161,18 @@ function withoutWebsite(schema: object | null): object | null {
   return graph ? { ...schema, "@graph": graph.filter((node) => node["@type"] !== "WebSite") } : schema;
 }
 
+/* ───────── Approved titles and descriptions ─────────
+   The page's WebPage in the schema says the same as its tags (PAGE_META). */
+
+function withMeta(schema: object | null, meta: { title: string; description: string }): object | null {
+  const graph = (schema as { "@graph"?: Record<string, unknown>[] } | null)?.["@graph"];
+  if (!graph) return schema;
+  return {
+    ...schema,
+    "@graph": graph.map((node) => (node["@type"] === "WebPage" ? { ...node, name: meta.title, description: meta.description } : node)),
+  };
+}
+
 /** Whether a live URL has an SEO snapshot. */
 export function hasSeo(path: string): boolean {
   return path in entries;
@@ -176,16 +193,19 @@ export function seoFor(path: string, rename: [string, string][] = []): SeoEntry 
   const renamed = withAuthor(
     rename.length ? JSON.parse(rename.reduce((text, [from, to]) => text.replaceAll(from, to), JSON.stringify(entry))) : entry,
   );
-  const description = DESCRIPTIONS[path];
+  const meta = PAGE_META[path];
+  const description = meta?.description ?? DESCRIPTIONS[path];
+  const schema = renamed.schema ? (withBrand(withoutWebsite(withRealImages(renamed.schema) as object)) as object) : null;
   return {
     ...renamed,
-    title: brand(renamed.title),
+    title: meta?.title ?? brand(renamed.title),
     description: description ?? (renamed.description && brand(renamed.description)),
-    ogTitle: renamed.ogTitle && brand(renamed.ogTitle),
+    ogLocale: "en_AU",
+    ogTitle: meta?.title ?? (renamed.ogTitle && brand(renamed.ogTitle)),
     ogDescription: description ?? (renamed.ogDescription && brand(renamed.ogDescription)),
     ogSiteName: renamed.ogSiteName && brand(renamed.ogSiteName),
     ogImage: renamed.ogImage ? (replacement(renamed.ogImage.url) ?? renamed.ogImage) : null,
-    schema: renamed.schema ? (withBrand(withoutWebsite(withRealImages(renamed.schema) as object)) as object) : null,
+    schema: meta ? withMeta(schema, meta) : schema,
   };
 }
 
@@ -193,8 +213,8 @@ export function seoFor(path: string, rename: [string, string][] = []): SeoEntry 
  * Next.js metadata for the tags it prints well: title, description, robots,
  * author, canonical, the RSS links and Yoast's Twitter labels. The Open Graph
  * tags are printed by <SeoTags> in Yoast's order instead: given Open Graph
- * metadata, Next.js would also add twitter:title, twitter:description and
- * twitter:image, which the live site doesn't have.
+ * metadata, Next.js would also add twitter:title and twitter:image, which the
+ * live site doesn't have.
  */
 export function pageMetadata(entry: SeoEntry, path: string): Metadata {
   // Next.js drops the homepage's trailing slash ("https://stretchflex.au/"),
@@ -210,7 +230,32 @@ export function pageMetadata(entry: SeoEntry, path: string): Metadata {
     robots: entry.robots,
     authors: entry.author ? [{ name: entry.author }] : null,
     alternates: { ...(entry.canonical && !home ? { canonical: entry.canonical } : {}), types: FEEDS },
-    other: { "twitter:card": "summary_large_image", ...Object.fromEntries(labels) },
+    other: {
+      "twitter:card": "summary_large_image",
+      // The same words as the meta description (Developer Brief, part B).
+      ...(entry.description ? { "twitter:description": entry.description } : {}),
+      ...Object.fromEntries(labels),
+    },
+  };
+}
+
+/** A page's trail for search, e.g. Home > Our Packages > De-Compression Recovery Stack. */
+export function breadcrumbs(path: string, trail: { label: string; href: string }[], name: string) {
+  const items = [{ label: "Home", href: "/" }, ...trail].map(({ label, href }, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: label,
+    item: `${SITE_URL}${href}`,
+  }));
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${SITE_URL}${path}#breadcrumb`,
+        itemListElement: [...items, { "@type": "ListItem", position: items.length + 1, name }],
+      },
+    ],
   };
 }
 
@@ -225,7 +270,7 @@ export function newPageEntry(
     description: seo.description ?? null,
     robots: noindex ? "noindex, nofollow" : ROBOTS_INDEX,
     canonical: noindex ? null : path,
-    ogLocale: "en_US",
+    ogLocale: "en_AU",
     ogType: "article",
     ogTitle: seo.ogTitle ?? seo.title,
     ogDescription: seo.ogDescription ?? seo.description ?? null,

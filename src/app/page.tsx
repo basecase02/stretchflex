@@ -47,12 +47,12 @@ export default function HomePage() {
       {/* ───────── Hero: the promise on a rose tile beside the team photo ───────── */}
       <section className="hero hero--home panel">
         <div className="hero__card">
-          {/* The live page's main heading, so the homepage keeps ranking for it; the promise is the big line under it. */}
+          {/* The page's main heading, worded for search; the promise is the big line under it. */}
           <h1 className="kicker hero__kicker">{HERO.kicker}</h1>
           <p className="hero__title hero__title--lines">
             {HERO.lines.map((line, i) => (
               <span className={i === HERO.lines.length - 1 ? "hero__accent" : undefined} key={line}>
-                {line}
+                {line}{" "}
               </span>
             ))}
           </p>
@@ -133,13 +133,16 @@ export default function HomePage() {
       <section className="promise panel" aria-labelledby="promise-title">
         <div className="promise__inner wrap">
           <p className="kicker promise__kicker">{COMFORT.kicker}</p>
-          <h2 className="display promise__title" id="promise-title">
-            {COMFORT.lines.map((line) => (
-              <span className="promise__line" key={line.hand}>
-                {line.lead} <span className="hand">{line.hand}</span>
-              </span>
-            ))}
-          </h2>
+          <div className="display promise__title">
+            {COMFORT.lines.map((line, i) => {
+              const Line = i === 0 ? "h2" : "p";
+              return (
+                <Line className="promise__line" id={i === 0 ? "promise-title" : undefined} key={line.hand}>
+                  {line.lead} <span className="hand">{line.hand}</span>
+                </Line>
+              );
+            })}
+          </div>
           <p className="promise__body">{COMFORT.body}</p>
         </div>
       </section>

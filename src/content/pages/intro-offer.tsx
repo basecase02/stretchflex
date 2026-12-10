@@ -8,6 +8,7 @@ export const page: PageContent = {
     description:
       "New to StretchFLEX? Your first 30-minute, one-on-one assisted stretch is $45 (usually $65). Trinity Arcade, Perth CBD. Book online in 60 seconds.",
   },
+  crumbs: [{ label: "First Time Visitors", href: "/first-time-visitors" }],
   sessions: ["revive-intro"],
   bookingTitle: "$45 first stretch",
   blocks: [{ type: "node", node: <IntroOffer /> }],

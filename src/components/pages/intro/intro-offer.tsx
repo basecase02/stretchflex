@@ -1,7 +1,7 @@
 import "@/styles/intro.css";
 import Image from "next/image";
 import Link from "next/link";
-import { INTRO_SESSION, REVIEWS } from "@/content/site";
+import { GOOGLE_RATING, INTRO_SESSION, REVIEWS } from "@/content/site";
 import { AreaPicker } from "./area-picker";
 
 /**
@@ -49,9 +49,14 @@ export function IntroOffer() {
                 What’s included
               </a>
             </div>
+            <p className="io-note io-note--free">Free reschedule with 48 hours’ notice.</p>
             <p className="io-note">First visit only. No membership, no lock-in, nothing else to sign up for.</p>
             <ul className="io-dots">
-              <li>Rated 5.0 on Google</li>
+              <li>
+                <a href={REVIEWS.writeReview.href} target="_blank" rel="noopener">
+                  {GOOGLE_RATING}
+                </a>
+              </li>
               <li>Choose your therapist</li>
               <li>Fully clothed, private room</li>
               <li>No experience needed</li>
@@ -129,7 +134,7 @@ export function IntroOffer() {
         <div className="io-pn io-pn--lt io-card">
           <p className="io-pre">First-visit offer</p>
           <h2 className="display io-h2">
-            One session. <span className="hand">no</span> catch.
+            One session. <span className="hand">No</span> catch.
           </h2>
           <p className="display io-big">$45</p>
           <p className="io-was">
@@ -146,6 +151,7 @@ export function IntroOffer() {
           <Link className="btn btn--red btn--lg" href={BOOK}>
             {CLAIM} <Arrow />
           </Link>
+          <p className="io-note io-note--free">Free reschedule with 48 hours’ notice.</p>
           <p className="io-note">First visit only. One per person. Paid when you book, nothing extra on the day.</p>
         </div>
         <div className="io-pn io-pn--nv">
@@ -214,7 +220,10 @@ export function IntroOffer() {
           <div className="io-rating">
             <b className="display">{REVIEWS.rating.toFixed(1)}</b>
             <span>
-              <em aria-hidden="true">★★★★★</em>Rated 5.0 by our clients on Google
+              <em aria-hidden="true">★★★★★</em>
+              <a href={REVIEWS.writeReview.href} target="_blank" rel="noopener">
+                {GOOGLE_RATING}
+              </a>
             </span>
           </div>
         </div>
@@ -364,6 +373,7 @@ export function IntroOffer() {
               First time visitors guide
             </Link>
           </div>
+          <p className="io-note io-note--free">Free reschedule with 48 hours’ notice.</p>
           <div className="io-info">
             <span>111 Trinity Arcade, 72 St Georges Terrace, Perth WA 6000</span>
             <span>Mon to Fri 8:30am to 5:30pm · Sat by appointment</span>

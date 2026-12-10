@@ -1,4 +1,4 @@
-import { BOOK_URL } from "@/content/site";
+import { ARTG_STATEMENT, BOOK_URL } from "@/content/site";
 import type { PageContent } from "./types";
 
 const u = (path: string) => `/wp-content/uploads/${path}`;
@@ -18,7 +18,7 @@ export const page: PageContent = {
       crumbs: [{ label: "Our Packages", href: "/our-packages" }],
       kicker: "Our signature session",
       title: "Photobiotic Assisted",
-      accent: "Stretching™",
+      accent: "Stretching™ in Perth CBD",
       intro:
         "Assisted stretching paired with professional-grade red and near-infrared light. A 7-minute light prime before your stretch, a 7-minute light flush after, and nothing like it anywhere else in Perth CBD.",
       trust: ["Three session lengths", "14 minutes of light every session", "One-on-one", "Perth CBD"],
@@ -78,6 +78,7 @@ export const page: PageContent = {
       tone: "sky",
       title: "The technology",
       hand: "technology",
+      lead: ARTG_STATEMENT,
       items: [
         { body: "Twin-panel system with 432 dual-chip LEDs" },
         { body: "Nine wavelength bands across 480 to 1060 nm, including deep near-infrared" },
@@ -105,7 +106,7 @@ export const page: PageContent = {
       hand: "ready",
       items: [
         { body: "Wear light-coloured activewear. Denim and dark, heavy fabrics block the light." },
-        { body: "Bring a clean, unworn pair of socks (compulsory). Grip socks are $15 at reception." },
+        { body: "Clean socks are required at every session. Grip socks are available at reception for $15." },
         { body: "Drink water in the hour before your session." },
         { body: "Arrive 5 to 10 minutes early." },
       ],

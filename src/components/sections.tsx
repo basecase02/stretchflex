@@ -4,7 +4,7 @@ import { ReviewCarousel } from "@/components/review-carousel";
 import { hand, rich, SmartLink } from "@/components/text";
 import type { Action } from "@/content/blocks";
 import { images } from "@/content/images";
-import { BOOK_URL, CONTACT, CTA_BAND, EMAIL, PHONE, REVIEWS } from "@/content/site";
+import { BOOK_URL, CONTACT, CTA_BAND, EMAIL, GOOGLE_RATING, PHONE, REVIEWS } from "@/content/site";
 import { OpenStatus } from "@/components/open-status";
 
 /**
@@ -63,13 +63,18 @@ export function ReviewsPanel() {
     <section className="reviews panel on-dark" id="reviews" aria-label={REVIEWS.title}>
       <div className="reviews__grid wrap">
         <div className="reviews__intro">
-          <p className="kicker reviews__kicker">{REVIEWS.title}</p>
+          <h2 className="kicker reviews__kicker">{REVIEWS.title}</h2>
           <p className="reviews__business caps">
             <GoogleIcon className="reviews__g" />
             {REVIEWS.business}
           </p>
           <p className="display reviews__count">{hand(REVIEWS.countLabel, "reviews")}</p>
           <Stars className="stars stars--lg" />
+          <p className="reviews__rating">
+            <a href={REVIEWS.writeReview.href} target="_blank" rel="noopener">
+              {GOOGLE_RATING}
+            </a>
+          </p>
           <a
             className="btn btn--caps btn--light"
             href={REVIEWS.writeReview.href}

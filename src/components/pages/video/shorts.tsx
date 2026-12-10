@@ -8,7 +8,7 @@ import { SwipeDots } from "@/components/swipe-dots";
 export type Short = { id: string; title: string };
 
 /** The "Client stories" layout: words and a pull quote beside the framed videos. */
-export type Story = { rating: string };
+export type Story = { rating: string; href: string };
 
 /**
  * A row of YouTube Shorts (StretchFLEX's channel). Each shows its thumbnail;
@@ -78,7 +78,9 @@ export function Shorts({ id, kicker, title, handWord, lead, items, tone = "navy"
               <span className="stories__stars" aria-hidden="true">
                 ★★★★★
               </span>
-              {story.rating}
+              <a href={story.href} target="_blank" rel="noopener">
+                {story.rating}
+              </a>
             </p>
             <p className="stories__hint">
               <span className="stories__hint-icon" aria-hidden="true">

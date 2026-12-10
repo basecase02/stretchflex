@@ -13,12 +13,9 @@ const book = (id: string) => SESSIONS.find((s) => s.id === id)!.bookHref!;
  */
 export const page: PageContent = {
   seo: {
-    title: "Compression Recovery & Vagus Nerve Stimulation Perth | StretchFLEX",
+    title: "Compression & Recovery Lounge Perth CBD | StretchFLEX",
     description:
-      "20 minutes of pneumatic compression, non-invasive vagus nerve stimulation and guided mindfulness in Perth CBD. Relax, unwind and recover. $120.",
-    ogTitle: "The De-Compression Recovery Stack | StretchFLEX",
-    ogDescription:
-      "Compression, vagus nerve stimulation and guided mindfulness. Twenty minutes to switch off and recover.",
+      "20 minutes of compression, vagus nerve stimulation and guided mindfulness in our Perth CBD recovery lounge. $120 per session.",
   },
   sessions: ["de-compression-recovery-stack"],
   bookingTitle: "De-Compression Recovery Stack",

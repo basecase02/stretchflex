@@ -16,6 +16,8 @@ export type PageContent = {
   title?: string;
   /** SEO for a page the live site doesn't have. Pages that exist live always print the live SEO. */
   seo?: { title: string; description: string; ogTitle?: string; ogDescription?: string };
+  /** The pages above this one, for search, when it has no hero block to show them. */
+  crumbs?: { label: string; href: string }[];
   /**
    * The sessions this page sells (ids from SESSIONS in src/content/site.ts).
    * Every general booking button on the page becomes a button per session

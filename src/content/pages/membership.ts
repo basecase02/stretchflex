@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { Collection, SmallPrint } from "@/components/pages/membership/collection";
 import { PHOTOS } from "@/content/photos";
-import { PHONE } from "@/content/site";
+import { GOOGLE_RATING_LINK, PHONE } from "@/content/site";
 import type { PageContent } from "./types";
 
 const POLICY = "[Refund and Cancellation Policy](/refund-and-cancellation-policy)";
@@ -12,7 +12,7 @@ export const page: PageContent = {
     {
       type: "hero",
       kicker: "StretchFLEX membership",
-      heading: "Stretching memberships in Perth",
+      heading: "Stretching memberships in Perth CBD",
       title: "Your body is your greatest asset.",
       accent: "Invest in it.",
       intro: "Two professional sessions every week from $89, saving up to $120 a week compared with booking each session individually.",
@@ -20,7 +20,7 @@ export const page: PageContent = {
         { label: "Assisted Stretching · from $89/week", href: "#assisted-stretching" },
         { label: "Performance & Recovery · from $250/week", href: "#performance-recovery", tone: "line" },
       ],
-      trust: ["Two sessions every week", "Priority booking", "Billed weekly, GST included"],
+      trust: ["Two sessions every week", "Priority booking", "Billed weekly, GST included", GOOGLE_RATING_LINK],
       image: PHOTOS.shoulder,
     },
     {
@@ -222,6 +222,7 @@ export const page: PageContent = {
     {
       type: "accordion",
       faq: true,
+      showAll: false,
       id: "faqs",
       title: "Membership questions, answered",
       hand: "answered",

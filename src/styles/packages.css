@@ -217,9 +217,3 @@
   vertical-align: baseline;
 }
 
-@media (max-width: 599.98px) {
-  /* Keep the package name clear of the round sticker. */
-  .pk-offers .plan__name {
-    padding-inline: 44px;
-  }
-}

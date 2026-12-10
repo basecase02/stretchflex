@@ -146,7 +146,7 @@ function Hero({ block }: { block: HeroBlock }) {
         {block.trust?.length ? (
           <ul className="hero__trust">
             {block.trust.map((item) => (
-              <li key={item}>{item}</li>
+              <li key={item}>{rich(item)}</li>
             ))}
           </ul>
         ) : null}
@@ -324,7 +324,7 @@ function Accordion({ block, index }: { block: AccordionBlock; index: number }) {
             </div>
           ))}
         </div>
-        {block.numbered ? null : <ShowAll count={block.items.length} />}
+        {block.numbered || block.showAll === false ? null : <ShowAll count={block.items.length} />}
       </div>
     </Panel>
   );

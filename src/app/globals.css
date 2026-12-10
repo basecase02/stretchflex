@@ -58,6 +58,34 @@
   box-sizing: border-box;
 }
 
+/* Arial, stretched to each web font's proportions: shown until the font loads (see layout.tsx). */
+@font-face {
+  font-family: "Albert Sans Fallback";
+  src: local(Arial);
+  ascent-override: 91.47%;
+  descent-override: 24.07%;
+  line-gap-override: 0%;
+  size-adjust: 103.86%;
+}
+
+@font-face {
+  font-family: "Lilita One Fallback";
+  src: local(Arial);
+  ascent-override: 96.14%;
+  descent-override: 22.91%;
+  line-gap-override: 0%;
+  size-adjust: 96.01%;
+}
+
+@font-face {
+  font-family: "Qwitcher Grypen Fallback";
+  src: local(Arial);
+  ascent-override: 147.37%;
+  descent-override: 55.26%;
+  line-gap-override: 0%;
+  size-adjust: 54.28%;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -815,6 +843,7 @@ button {
 .hero__card {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: start;
   gap: clamp(16px, 3vh, 30px);
@@ -1335,7 +1364,8 @@ button {
 
 .tabs {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) repeat(3, minmax(0, 1fr));
+  /* Each tab as wide as its name needs. */
+  grid-template-columns: repeat(4, auto);
   gap: 6px;
   width: min(100%, 1120px);
   margin: 14px auto 0;
@@ -1435,15 +1465,16 @@ button {
 }
 
 .plans {
+  --cards: 3;
+  --card-gap: 22px;
   display: grid;
-  grid-auto-columns: 340px;
+  /* Whole cards only: the row always ends at a card's edge, never through one. */
+  grid-auto-columns: calc((100% - (var(--cards) - 1) * var(--card-gap)) / var(--cards));
   grid-auto-flow: column;
-  gap: clamp(14px, 1.6vw, 22px);
-  width: fit-content;
-  max-width: 100%;
-  margin-inline: auto;
-  /* Side padding leaves room for the tilted badge on the last card. */
-  padding: clamp(34px, 5vh, 48px) 20px 8px;
+  justify-content: safe center;
+  gap: var(--card-gap);
+  /* The top padding leaves room for the round stickers. */
+  padding: clamp(40px, 5vh, 48px) 20px 8px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -1513,10 +1544,13 @@ button {
   --f-accent: var(--blue);
   position: relative;
   display: grid;
+  /* One column that never grows past the card, however long a line is. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto 1fr auto;
   justify-items: center;
   gap: 9px;
-  padding: clamp(24px, 2.2vw, 32px) clamp(20px, 1.8vw, 26px) clamp(20px, 1.8vw, 26px);
+  /* The top padding starts the words below the round sticker. */
+  padding: 54px clamp(20px, 1.8vw, 26px) clamp(20px, 1.8vw, 26px);
   container-type: inline-size;
   scroll-snap-align: start;
   border-radius: var(--r-card);
@@ -1537,8 +1571,10 @@ button {
   --f-accent: var(--white);
 }
 
+/* White: a red sticker would vanish on the red card, a navy one into the navy panel behind it. */
 .plan--rose .plan__badge {
-  background: var(--navy);
+  background: var(--white);
+  color: var(--navy);
 }
 
 .plan--blue {
@@ -1552,14 +1588,15 @@ button {
   outline-color: var(--f-fg);
 }
 
-/* The session length on a round red sticker at the top corner. */
+/* The session length on a round red sticker at the top corner, always above
+   the first line of words (the card's top padding). */
 .plan__badge {
   position: absolute;
-  top: -22px;
-  right: -10px;
+  top: -30px;
+  right: 10px;
   display: grid;
   place-items: center;
-  width: 82px;
+  width: 80px;
   aspect-ratio: 1;
   padding: 10px;
   border-radius: 50%;
@@ -1635,7 +1672,38 @@ button {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+  max-width: 100%;
   padding-top: 6px;
+}
+
+/* A session card: the button, then a link to the session's page under it. */
+.plans .plan__actions {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* A link to a session's page, named after it ("Explore The Rapid Reset"):
+   plain underlined words, so a long name wraps instead of spilling out. */
+.more-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  max-width: 100%;
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+  text-wrap: balance;
+}
+
+.more-link:hover {
+  text-decoration-thickness: 2.5px;
 }
 
 .btn--ink {
@@ -1678,39 +1746,42 @@ button {
   }
 }
 
-/* Narrow screens: the row runs edge to edge and the arrows sit over the
-   card edges; the filters go two by two so none is hidden off-screen. */
+/* Small laptops: two whole cards at a time. */
+@media (max-width: 1199.98px) {
+  .plans {
+    --cards: 2;
+  }
+}
+
+/* Narrow screens: the row runs edge to edge with the arrows under it; the
+   filters go two by two so none is hidden off-screen. */
 @media (max-width: 999.98px) {
   .plans {
+    --card-gap: 14px;
     grid-auto-columns: min(78vw, 320px);
-    width: auto;
-    max-width: none;
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
     scroll-padding-inline: var(--gutter);
   }
 
-  .plan__badge {
-    right: 8px;
+  /* The arrows sit side by side under the row, clear of the words. */
+  .carousel--scrolls {
+    padding-bottom: 66px;
   }
 
   .carousel__arrow {
-    width: 44px;
+    top: auto;
+    bottom: 0;
+    width: 48px;
+    translate: none;
   }
 
   .carousel__arrow--prev {
-    left: calc(6px - var(--gutter));
-    translate: 0 -50%;
+    left: calc(50% - 53px);
   }
 
   .carousel__arrow--next {
-    right: calc(6px - var(--gutter));
-    translate: 0 -50%;
-  }
-
-  .carousel__arrow:disabled {
-    opacity: 0;
-    pointer-events: none;
+    right: calc(50% - 53px);
   }
 }
 

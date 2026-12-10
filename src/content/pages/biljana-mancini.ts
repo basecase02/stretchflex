@@ -11,6 +11,8 @@ export const page: PageContent = {
   seoRename: [
     ["biljana-stojanovic", "biljana-mancini"],
     ["Biljana Stojanović", "Biljana Mancini"],
+    // In the breadcrumb, with a non-breaking space.
+    ["Biljana\u00a0Stojanović", "Biljana Mancini"],
   ],
   blocks: [
     {
@@ -30,7 +32,7 @@ export const page: PageContent = {
     {
       type: "split",
       title: "Experience",
-      image: { src: "/images/stretch/stretch-hip-logo.jpg", alt: "Biljana Mancini guiding a client through an assisted hip stretch at StretchFLEX", position: "40% 50%" },
+      image: { src: "/images/stretch/assisted-hip-stretch-perth-cbd.jpg", alt: "Biljana Mancini guiding a client through an assisted hip stretch at StretchFLEX", position: "40% 50%" },
       tone: "navy",
       reverse: true,
       list: [

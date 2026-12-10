@@ -7,7 +7,7 @@ import { JsonLd } from "@/components/text";
 import { PAGES } from "@/content/pages";
 import { serviceId } from "@/content/schema";
 import { SESSIONS } from "@/content/site";
-import { hasSeo, newPageEntry, pageMetadata, seoFor, type SeoEntry } from "@/lib/seo";
+import { breadcrumbs, hasSeo, newPageEntry, pageMetadata, seoFor, type SeoEntry } from "@/lib/seo";
 import type { PageContent } from "@/content/pages/types";
 
 /**
@@ -71,5 +71,12 @@ function seoOf(path: string, content: PageContent): SeoEntry {
   if (hasSeo(source)) return seoFor(source, content.seoRename);
   const own = content.seo ?? (content.title ? { title: content.title } : null);
   if (!own) throw new Error(`${path} has no live SEO and no content.seo`);
-  return newPageEntry(path, own, content.noindex);
+  return { ...newPageEntry(path, own, content.noindex), schema: trailOf(path, content, own.title) };
+}
+
+/** The breadcrumb of a page without live SEO, the same trail its hero shows. */
+function trailOf(path: string, content: PageContent, title: string) {
+  const hero = content.blocks.find((block) => block.type === "hero");
+  const name = hero ? [hero.title, hero.accent].filter(Boolean).join(" ") : title.split(" | ")[0];
+  return breadcrumbs(path, hero?.crumbs ?? content.crumbs ?? [], name);
 }

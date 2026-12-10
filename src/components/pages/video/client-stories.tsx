@@ -1,4 +1,4 @@
-import { CLIENT_VIDEOS } from "@/content/site";
+import { CLIENT_VIDEOS, GOOGLE_RATING, REVIEWS } from "@/content/site";
 import { Shorts } from "./shorts";
 
 /** "Client stories": the testimonial videos beside a short introduction. */
@@ -11,7 +11,7 @@ export function ClientStories({ id }: { id?: string }) {
       title="Real people. Real results."
       handWord="results."
       lead="Hear it from the clients who stretch with us every week."
-      story={{ rating: "Rated 5.0 by our clients on Google" }}
+      story={{ rating: GOOGLE_RATING, href: REVIEWS.writeReview.href }}
       items={CLIENT_VIDEOS}
     />
   );
