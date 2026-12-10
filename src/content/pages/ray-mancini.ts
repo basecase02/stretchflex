@@ -10,6 +10,9 @@ export const RAY_SOCIAL = {
   linkedin: "https://www.linkedin.com/in/raymancini/",
 };
 
+/** Ray's referral page at TMRW (preventive health membership). */
+const TMRW_URL = "https://www.startmytomorrow.com/ray-x-tmrw";
+
 /**
  * /ray-mancini: our co-founder. Bio from Ray's email of 8 December 2026,
  * word for word. The sitewide schema's Person (#ray-mancini) points here.
@@ -58,6 +61,7 @@ export const page: PageContent = {
         { network: "youtube", href: RAY_SOCIAL.youtube },
         { network: "linkedin", href: RAY_SOCIAL.linkedin },
       ],
+      actions: [{ label: "Join TMRW through Ray", href: TMRW_URL }],
     },
     { type: "cta", title: CTA_BAND.title, hand: CTA_BAND.hand, body: CTA_BAND.body },
   ],

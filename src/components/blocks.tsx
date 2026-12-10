@@ -455,7 +455,6 @@ function Text({ block }: { block: TextBlock }) {
             {rich(text)}
           </p>
         ))}
-        <Actions actions={block.actions} className="blk__actions--center" />
         {block.social?.length ? (
           <ul className="social-row">
             {block.social.map(({ network, href }) => {
@@ -470,6 +469,7 @@ function Text({ block }: { block: TextBlock }) {
             })}
           </ul>
         ) : null}
+        <Actions actions={block.actions} className="blk__actions--center" />
       </div>
     </Panel>
   );

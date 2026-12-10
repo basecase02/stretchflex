@@ -2323,6 +2323,18 @@ button {
   translate: 0 clamp(0px, 3vh, 28px);
 }
 
+/* An odd number of reviews: the last one takes the full row, and with three
+   the red card stays level so it doesn't run into the card below. */
+@media (min-width: 900px) {
+  .review:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.review:nth-child(2):nth-last-child(2) {
+  translate: none;
+}
+
 /* A big quotation mark in the corner. */
 .review::after {
   content: "\201D";

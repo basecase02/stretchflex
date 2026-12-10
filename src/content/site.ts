@@ -438,12 +438,6 @@ export const REVIEWS = {
       avatar: "/images/reviews/gina-rakovich.png",
       text: "Biljana was exceptional and very thorough during my session. I cannot recommend StretchFlex highly enough!",
     },
-    {
-      id: "rastko",
-      name: "Rastko Stojanvic",
-      avatar: "/images/reviews/rastko-stojanvic.png",
-      text: "Amazing studio, I could tell Biljana truly cared about the health of her clients.",
-    },
   ],
 };
 
