@@ -24,8 +24,6 @@ import { page as thankYou } from "./thank-you";
 import { page as thankYouBooking } from "./thank-you-booking";
 import { page as riskOfInjury } from "./risk-of-injury";
 import { page as muscleTensionAndStiffness } from "./muscle-tension-and-stiffness";
-import { page as goodlife } from "./goodlife";
-import { page as stretchflexGoodlife } from "./stretchflex-goodlife";
 import { page as membershipTerms } from "./membership-terms";
 import { page as privacyPolicy } from "./privacy-policy";
 import { page as termsOfUse } from "./terms-of-use";
@@ -55,8 +53,6 @@ export const PAGES = {
   "/thank-you-booking": thankYouBooking,
   "/risk-of-injury": riskOfInjury,
   "/muscle-tension-and-stiffness": muscleTensionAndStiffness,
-  "/goodlife": goodlife,
-  "/stretchflex-goodlife": stretchflexGoodlife,
   "/membership-terms": membershipTerms,
   "/privacy-policy": privacyPolicy,
   "/terms-of-use": termsOfUse,

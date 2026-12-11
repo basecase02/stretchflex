@@ -14,6 +14,9 @@ export const MOVED = {
   "/alan-chapman": "/about",
   "/dr-joe-kosterich": "/about",
   "/our-packages/rapid-rejuvenation": "/our-packages/de-compression-recovery-stack",
+  // The Goodlife Brookfield offer ended (Developer Brief, C4).
+  "/goodlife": "/first-time-visitors",
+  "/stretchflex-goodlife": "/first-time-visitors",
   "/our-packages/red-light-therapy-benefits": "/our-packages/red-light-therapy-perth",
   // Redirects the live site already has (WordPress's Redirection plugin).
   "/blogs/assisted-stretching-perth-2": "/blogs/assisted-stretching-perth",

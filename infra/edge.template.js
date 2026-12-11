@@ -25,7 +25,11 @@ function handler(event) {
   if (HOST && host && host !== HOST && host.indexOf("cloudfront.net") === -1) return go("https://" + HOST + uri + qs);
 
   // WordPress addresses end in a slash; ours don't.
-  if (uri.length > 1 && uri.charAt(uri.length - 1) === "/") return go(uri.replace(/\/+$/, "") + qs);
+  // A moved page goes straight to its new address, not by way of the old one.
+  if (uri.length > 1 && uri.charAt(uri.length - 1) === "/") {
+    var bare = uri.replace(/\/+$/, "");
+    return go((MOVED[bare] || bare) + qs);
+  }
   if (uri === "/index.html") return go("/" + qs);
   if (uri.length > 5 && uri.slice(-5) === ".html" && uri !== "/404.html") return go(uri.slice(0, -5) + qs);
 

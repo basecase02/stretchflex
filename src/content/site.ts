@@ -428,14 +428,14 @@ export const QUICK_FAQS = {
 
 /**
  * Google reviews, word for word, only ones live on the Google profile. Ray's
- * changes, December 2026: Angie L and Gina Rakovich in; Michelle Evans, Ben
- * Kosterich and Rastko Stojanvic out.
+ * changes, December 2026: Angie L, Gina Rakovich and Linda Tischhauser in;
+ * Michelle Evans, Ben Kosterich and Rastko Stojanvic out.
  */
 export const REVIEWS = {
   title: "What our clients say",
   business: "StretchFLEX",
   rating: 5,
-  /** The number of reviews on the Google profile. */
+  /** The number of reviews on the Google profile; null leaves it off the site. */
   count: null as number | null,
   countLabel: "Google reviews",
   writeReview: {
@@ -460,6 +460,15 @@ export const REVIEWS = {
       name: "Gina Rakovich",
       avatar: "/images/reviews/gina-rakovich.png",
       text: "Biljana was exceptional and very thorough during my session. I cannot recommend StretchFlex highly enough!",
+    },
+    {
+      // From a longer review: only the parts without health or device claims
+      // (conditions, pain, sleep, red light), which the TGA rules keep out of
+      // advertising. Each "[...]" is a cut; the rest is word for word.
+      id: "linda",
+      name: "Linda Tischhauser",
+      avatar: "/images/reviews/linda-tischhauser.png",
+      text: "I have been attending StretchFlex for approximately four months, and the difference Biljana and her team have made to my mobility, flexibility and overall wellbeing has been remarkable. [...] What particularly impresses me about Biljana is how attuned she is to my body’s movements. She instinctively identifies areas of tension and restriction, often before I am even aware of them, and adapts each session accordingly. Her knowledge, attentiveness and genuine commitment to improving her clients’ wellbeing are evident in everything she does. [...] I cannot recommend Biljana and StretchFlex highly enough.",
     },
   ],
 };
