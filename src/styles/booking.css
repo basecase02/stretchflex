@@ -201,7 +201,7 @@ body:has(.booking) .quick__book {
 }
 
 /* Who the visitor is matched with: the question before the scheduler, then
-   the therapist's name above it. */
+   the therapist's card above it. */
 .match {
   padding: clamp(22px, 4vw, 44px);
 }
@@ -272,11 +272,14 @@ body:has(.booking) .quick__book {
   accent-color: var(--blue);
 }
 
-/* Keeps its line while empty, so the button doesn't move when it's filled. */
-.match__result {
-  min-height: 1.6em;
-  margin: 18px 0 14px;
-  color: var(--navy);
+/* The card comes in on the left; the button keeps its place on the right. */
+.match__end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  min-height: 72px;
+  margin-top: 22px;
 }
 
 .match .btn:disabled {
@@ -285,14 +288,78 @@ body:has(.booking) .quick__book {
 }
 
 .booking__with {
+  /* Clear of the fixed header. */
+  scroll-margin-top: calc(var(--header-h) + var(--frame) + 16px);
+  margin: 0 0 16px;
+  padding: 12px 22px 12px 12px;
+  border-radius: clamp(18px, 2.4vw, 28px);
+  background: var(--white);
+  outline: none;
+}
+
+/* The therapist's card: photo, name, then the phone number and "Change answer". */
+.with {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 20px;
-  margin: 0 0 12px;
+  gap: 12px 16px;
   color: var(--navy);
-  outline: none;
+}
+
+.with__photo {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius);
+  object-fit: cover;
+}
+
+.with__who {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.with__name {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.8vw, 1.9rem);
+  line-height: 1;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+
+.with__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin-left: auto;
+}
+
+.with__call {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--rose);
+  color: var(--navy);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+
+.with__call:hover {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.with__call svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
 }
 
 .booking__change {
@@ -310,11 +377,30 @@ body:has(.booking) .quick__book {
 
 @media (max-width: 719.98px) {
   .booking__with {
-    padding-inline: 12px;
+    padding: 12px;
+    border-radius: 16px;
   }
 
-  .match .btn {
-    width: 100%;
+  /* The number and "Change answer" share a line under the photo and name. */
+  .with__actions {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-left: 0;
+  }
+
+  .with__call {
+    padding: 0 14px;
+  }
+
+  .with__call-words {
+    display: none;
+  }
+
+  .match__end {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 0;
   }
 }
 

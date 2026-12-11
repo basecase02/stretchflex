@@ -28,9 +28,9 @@ export const ACUITY_URL = "https://app.acuityscheduling.com/schedule.php?owner=4
  */
 export type TherapistId = "biljana" | "ray";
 
-export const THERAPISTS: Record<TherapistId, { name: string; calendarId: number | null }> = {
-  biljana: { name: "Biljana", calendarId: 14862428 },
-  ray: { name: "Ray", calendarId: 14862429 },
+export const THERAPISTS: Record<TherapistId, { name: string; calendarId: number | null; photo: string }> = {
+  biljana: { name: "Biljana", calendarId: 14862428, photo: "/images/team/biljana-mancini-face.jpg" },
+  ray: { name: "Ray", calendarId: 14862429, photo: "/images/team/ray-mancini-face.jpg" },
 };
 
 /** The gender question and its answers, as the Australian Bureau of Statistics words them (2020 Standard). */

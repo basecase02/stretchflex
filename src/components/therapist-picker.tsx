@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { GENDER_QUESTION, GENDERS, THERAPISTS, type TherapistId } from "@/content/site";
+import { TherapistCard } from "@/components/therapist-card";
+import { GENDER_QUESTION, GENDERS, type TherapistId } from "@/content/site";
 
 /**
  * The question before the scheduler: the answer decides whose calendar opens.
@@ -29,16 +30,12 @@ export function TherapistPicker({ onPick }: { onPick: (therapist: TherapistId) =
           ))}
         </div>
       </fieldset>
-      <p className="match__result" aria-live="polite">
-        {therapist ? (
-          <>
-            Your therapist: <strong>{THERAPISTS[therapist].name}</strong>
-          </>
-        ) : null}
-      </p>
-      <button type="button" className="btn btn--caps btn--red" disabled={!therapist} onClick={() => therapist && onPick(therapist)}>
-        See available times
-      </button>
+      <div className="match__end">
+        <div aria-live="polite">{therapist ? <TherapistCard id={therapist} /> : null}</div>
+        <button type="button" className="btn btn--caps btn--red" disabled={!therapist} onClick={() => therapist && onPick(therapist)}>
+          See available times
+        </button>
+      </div>
     </div>
   );
 }

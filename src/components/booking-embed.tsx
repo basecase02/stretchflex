@@ -3,7 +3,9 @@
 import "@/styles/booking.css";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
+import { PhoneIcon } from "@/components/icons";
 import { SessionPicker } from "@/components/session-picker";
+import { TherapistCard } from "@/components/therapist-card";
 import { TherapistPicker } from "@/components/therapist-picker";
 import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE, THERAPISTS, type TherapistId } from "@/content/site";
 import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
@@ -27,7 +29,7 @@ export function BookingEmbed() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [therapistId, setTherapistId] = useState<TherapistId | null>(null);
-  const withRef = useRef<HTMLParagraphElement>(null);
+  const withRef = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   // The query string is read in the browser, so this page stays static.
@@ -46,9 +48,12 @@ export function BookingEmbed() {
     therapist ? `&calendarID=${therapist.calendarId}` : ""
   }&ref=embedded_csp`;
 
-  // The question has gone from the page, so the keyboard's place moves to what replaced it.
+  // The question has gone from the page, so the keyboard's place and the view
+  // move to what replaced it (on a phone the card would be off the top).
   useEffect(() => {
-    if (therapistId) withRef.current?.focus({ preventScroll: true });
+    if (!therapistId) return;
+    withRef.current?.focus({ preventScroll: true });
+    withRef.current?.scrollIntoView({ block: "start" });
   }, [therapistId]);
 
   // For the ads: a session was picked…
@@ -124,15 +129,21 @@ export function BookingEmbed() {
           )}
         </div>
 
-        {therapist ? (
-          <p className="booking__with" ref={withRef} tabIndex={-1}>
-            <span>
-              Your therapist: <strong>{therapist.name}</strong>
-            </span>
-            <button type="button" className="booking__change" onClick={() => setTherapistId(null)}>
-              Change answer
-            </button>
-          </p>
+        {therapist && therapistId ? (
+          <div className="booking__with" ref={withRef} tabIndex={-1}>
+            <TherapistCard id={therapistId}>
+              <a className="with__call" href={PHONE.href} aria-label={`Call us on ${PHONE.label}`}>
+                <PhoneIcon />
+                <span>
+                  <span className="with__call-words">Call us on </span>
+                  <strong>{PHONE.label}</strong>
+                </span>
+              </a>
+              <button type="button" className="booking__change" onClick={() => setTherapistId(null)}>
+                Change answer
+              </button>
+            </TherapistCard>
+          </div>
         ) : null}
 
         <div className="booking__frame">
