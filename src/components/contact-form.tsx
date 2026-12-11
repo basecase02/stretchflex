@@ -4,6 +4,7 @@ import "@/styles/contact-form.css";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { rich } from "@/components/text";
 import { EMAIL, PHONE } from "@/content/site";
+import { trackLead } from "@/lib/track";
 
 type Fields = { name: string; email: string; phone: string; message: string };
 type Errors = Partial<Record<keyof Fields, string>>;
@@ -91,6 +92,7 @@ export function ContactForm({ note }: { note: string }) {
           return;
         }
         if (!response.ok) throw new Error(String(response.status));
+        trackLead(membershipMessage() ? "Membership enquiry" : "Contact form");
         setFields({ name: "", email: "", phone: "", message: "" });
         setStatus({
           kind: "sent",

@@ -4,6 +4,8 @@ import "@/styles/gift.css";
 import { useEffect, useState } from "react";
 import { CertificateFace } from "./certificate-face";
 import type { CertificateFields } from "@/lib/gift/certificate";
+import { giftSale } from "@/lib/gift/sale";
+import { trackPurchase } from "@/lib/track";
 
 const query = (key: string) => (typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get(key) ?? "");
 
@@ -49,6 +51,7 @@ export function GiftThanks() {
       if (!res.ok) return setError(data.error || "We couldn’t find your order.");
       if (!data.paid && ++tries < 10) return void setTimeout(load, 2500);
       setOrder(data);
+      if (data.paid) trackPurchase(giftSale(data.title), `gift-${data.code}`, false);
     };
     load().catch(() => setError("We couldn’t load your order. Your receipt is on its way by email."));
   }, []);

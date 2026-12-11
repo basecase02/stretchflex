@@ -2,8 +2,9 @@
 
 import "@/styles/booking.css";
 import Script from "next/script";
-import { useEffect, useState } from "react";
-import { ACUITY_URL, BOOKABLE, PHONE } from "@/content/site";
+import { useEffect, useRef, useState } from "react";
+import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
+import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
 
 /**
  * The Acuity scheduler, inside the site. Its look (fonts, colours, buttons)
@@ -18,6 +19,7 @@ import { ACUITY_URL, BOOKABLE, PHONE } from "@/content/site";
 export function BookingEmbed() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
 
   // The query string is read in the browser, so this page stays static.
   useEffect(() => {
@@ -30,6 +32,25 @@ export function BookingEmbed() {
 
   const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
   const src = `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}` : ""}&ref=embedded_csp`;
+
+  // For the ads: a session was picked…
+  useEffect(() => {
+    if (session) trackCheckout({ id: session.id, name: session.name, value: session.price });
+  }, [session]);
+
+  // …and a booking was made (Acuity says so from inside its frame).
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const booked = isFrom(event.source, frame.current) ? readBooked(event.data) : null;
+      if (!booked) return;
+      // Acuity calls the $45 offer "First Visit: The Revive Stretch ($45)".
+      const known = /^first visit/i.test(booked.name) ? INTRO_SESSION : BOOKABLE.find((s) => s.name === booked.name);
+      const id = known?.id ?? booked.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+      trackPurchase({ id, name: booked.name, value: booked.value ?? known?.price ?? 0 }, booked.order, booked.appointment);
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
 
   const showAll = () => {
     window.history.pushState(null, "", window.location.pathname);
@@ -84,6 +105,7 @@ export function BookingEmbed() {
           {ready ? (
             <iframe
               key={src}
+              ref={frame}
               src={src}
               title={session ? `Book ${session.name}` : "Book a StretchFLEX session"}
               width="100%"

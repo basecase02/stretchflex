@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Albert_Sans, Lilita_One, Qwitcher_Grypen } from "next/font/google";
+import { AdEvents } from "@/components/ad-events";
 import { Analytics, AnalyticsNoScript } from "@/components/analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -86,6 +87,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <QuickActions />
         <Reveal />
         <Analytics />
+        <AdEvents />
       </body>
     </html>
   );

@@ -5,6 +5,8 @@ import { AmountSelect } from "./amount-select";
 import { CertificateFace } from "./certificate-face";
 import { CUSTOM_AMOUNTS, GIFT_EXPERIENCES, GIFT_VALUES, SAMPLE_CODE, describe, validUntil, type GiftChoice } from "@/lib/gift/catalog";
 import { MESSAGE_MAX } from "@/lib/gift/certificate";
+import { giftSale } from "@/lib/gift/sale";
+import { trackCheckout } from "@/lib/track";
 
 const STEPS = ["Choose", "Personalise", "Delivery", "Review"] as const;
 const SAVE_KEY = "stretchflex-gift";
@@ -146,6 +148,7 @@ export function GiftShop() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.url) throw new Error(data.error || "We couldn’t start the payment. Please try again, or call us on 0432 569 077.");
+      if (item) trackCheckout(giftSale(item.title));
       window.location.href = data.url;
     } catch (err) {
       setError((err as Error).message);

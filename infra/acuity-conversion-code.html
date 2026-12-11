@@ -1,0 +1,6 @@
+<!-- StretchFLEX: tells stretchflex.au a booking is complete, so the Meta Pixel there can count it. No client details are sent. -->
+<script>
+try {
+  window.top.postMessage({ stretchflex: "booked", type: "%type%", id: "%id%", price: "%price%", name: "%appointmentType%" }, "https://stretchflex.au");
+} catch (e) {}
+</script>
