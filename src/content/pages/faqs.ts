@@ -17,7 +17,7 @@ const GROUPS: { title: string; hand?: string; items: Faq[] }[] = [
       { q: "Do I need to be flexible or fit?", a: "No. Beginners, desk workers and athletes are all welcome. Every stretch is adjusted to you." },
       {
         q: "Who will my therapist be?",
-        a: "A qualified assisted stretching therapist of your choice. You can select your therapist when you book, and every session is private and one-on-one.",
+        a: "A qualified assisted stretching therapist. We match you with your therapist when you book, and every session is private and one-on-one.",
       },
       {
         q: "What happens in my first session?",

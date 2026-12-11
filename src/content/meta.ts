@@ -9,7 +9,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
   "/": {
     title: "Assisted Stretching & Recovery Perth CBD | StretchFLEX",
     description:
-      "Private one-on-one assisted stretching, LED red light and recovery in Trinity Arcade, Perth CBD. Choose your therapist and book online.",
+      "Private one-on-one assisted stretching, LED red light and recovery in Trinity Arcade, Perth CBD. We match you with your therapist. Book online.",
   },
   // /our-packages/red-light-therapy-perth, which keeps the SEO of its old address.
   "/our-packages/red-light-therapy-benefits": {
@@ -25,7 +25,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
   "/membership": {
     title: "Stretching & Recovery Memberships Perth CBD | StretchFLEX",
     description:
-      "Weekly assisted stretching and recovery memberships in Perth CBD from $89 a week. Priority booking, member perks and your choice of therapist.",
+      "Weekly assisted stretching and recovery memberships in Perth CBD from $89 a week. Priority booking and member perks.",
   },
   "/blog": {
     title: "Blog | StretchFLEX Assisted Stretching Perth CBD",
@@ -40,7 +40,7 @@ export const PAGE_META: Record<string, { title: string; description: string }> =
   "/book-your-session": {
     title: "Book Your Session | StretchFLEX Perth CBD",
     description:
-      "Book assisted stretching, red light or a recovery session at StretchFLEX, Perth CBD. Choose your therapist and get instant confirmation.",
+      "Book assisted stretching, red light or a recovery session at StretchFLEX, Perth CBD. We match you with your therapist. Instant confirmation.",
   },
   "/about": {
     title: "About StretchFLEX | Assisted Stretching Perth CBD",

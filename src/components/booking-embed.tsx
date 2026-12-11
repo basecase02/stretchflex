@@ -3,8 +3,13 @@
 import "@/styles/booking.css";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
-import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
+import { SessionPicker } from "@/components/session-picker";
+import { TherapistPicker } from "@/components/therapist-picker";
+import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE, THERAPISTS, type TherapistId } from "@/content/site";
 import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
+
+/** The gender question is asked once each therapist has a calendar in Acuity. */
+const ASKS = Object.values(THERAPISTS).every((t) => t.calendarId);
 
 /**
  * The Acuity scheduler, inside the site. Its look (fonts, colours, buttons)
@@ -13,12 +18,16 @@ import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
  *
  * A session's "Book" button links here with ?session=<id>; the scheduler then
  * opens straight on that session's calendar, with a way back to every session.
+ * Before it opens, the visitor picks a session (SessionPicker) and, if there
+ * is stretching in it, is matched with a therapist (TherapistPicker).
  * Acuity's embed script grows the frame to fit each step, so the page scrolls,
  * not the frame.
  */
 export function BookingEmbed() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [therapistId, setTherapistId] = useState<TherapistId | null>(null);
+  const withRef = useRef<HTMLParagraphElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   // The query string is read in the browser, so this page stays static.
@@ -31,7 +40,16 @@ export function BookingEmbed() {
   }, []);
 
   const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
-  const src = `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}` : ""}&ref=embedded_csp`;
+  const needsTherapist = ASKS && !!session && !session.noStretch;
+  const therapist = needsTherapist && therapistId ? THERAPISTS[therapistId] : null;
+  const src = `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}` : ""}${
+    therapist ? `&calendarID=${therapist.calendarId}` : ""
+  }&ref=embedded_csp`;
+
+  // The question has gone from the page, so the keyboard's place moves to what replaced it.
+  useEffect(() => {
+    if (therapistId) withRef.current?.focus({ preventScroll: true });
+  }, [therapistId]);
 
   // For the ads: a session was picked…
   useEffect(() => {
@@ -51,6 +69,11 @@ export function BookingEmbed() {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
+
+  const pick = (id: string) => {
+    window.history.pushState(null, "", `${window.location.pathname}?session=${id}`);
+    setSessionId(id);
+  };
 
   const showAll = () => {
     window.history.pushState(null, "", window.location.pathname);
@@ -101,8 +124,23 @@ export function BookingEmbed() {
           )}
         </div>
 
+        {therapist ? (
+          <p className="booking__with" ref={withRef} tabIndex={-1}>
+            <span>
+              Your therapist: <strong>{therapist.name}</strong>
+            </span>
+            <button type="button" className="booking__change" onClick={() => setTherapistId(null)}>
+              Change answer
+            </button>
+          </p>
+        ) : null}
+
         <div className="booking__frame">
-          {ready ? (
+          {ready && ASKS && !session ? (
+            <SessionPicker onPick={pick} />
+          ) : needsTherapist && !therapist ? (
+            <TherapistPicker onPick={setTherapistId} />
+          ) : ready ? (
             <iframe
               key={src}
               ref={frame}

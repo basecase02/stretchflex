@@ -148,7 +148,7 @@ export const page: PageContent = {
       id: "book",
       title: "Try assisted stretching at StretchFLEX",
       hand: "Try",
-      lead: "One-on-one sessions in Trinity Arcade, Perth CBD, with the therapist of your choice.",
+      lead: "One-on-one sessions in Trinity Arcade, Perth CBD. We match you with your therapist.",
       head: ["Session", "Time", "Price"],
       rows: [
         ["[The Revive Stretch](/our-packages/the-revive-stretch-session)", "30 min", "$65"],

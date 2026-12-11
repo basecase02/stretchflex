@@ -34,7 +34,7 @@ export function IntroOffer() {
               Your first stretch, just <span>$45</span>
             </h1>
             <p className="io-hero__lead">
-              Thirty minutes, one-on-one, with the therapist of your choice. Lie back while they take you through the stretches you can’t
+              Thirty minutes, one-on-one. Lie back while your therapist takes you through the stretches you can’t
               reach on your own, right in the heart of Perth CBD.
             </p>
             <div className="io-price">
@@ -57,7 +57,7 @@ export function IntroOffer() {
                   {GOOGLE_RATING}
                 </a>
               </li>
-              <li>Choose your therapist</li>
+              <li>We match you with your therapist</li>
               <li>Fully clothed, private room</li>
               <li>No experience needed</li>
             </ul>
@@ -146,7 +146,7 @@ export function IntroOffer() {
             <li>Check-in and a look at how you move</li>
             <li>Assisted stretching built around you</li>
             <li>Take-home stretches</li>
-            <li>The therapist of your choice</li>
+            <li>We match you with your therapist</li>
           </ul>
           <Link className="btn btn--red btn--lg" href={BOOK}>
             {CLAIM} <Arrow />
@@ -189,7 +189,7 @@ export function IntroOffer() {
             <li>
               <div className="io-c">1</div>
               <h3 className="display">Book in 60 seconds</h3>
-              <p>Pick a time, pick your therapist and pay $45. Let us know about any injuries when you book.</p>
+              <p>Pick a time and pay $45. We match you with your therapist. Let us know about any injuries when you book.</p>
             </li>
             <li>
               <div className="io-c">2</div>

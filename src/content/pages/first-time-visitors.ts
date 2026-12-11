@@ -86,7 +86,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and you choose the therapist you would like to see. If you have a preference, simply select your therapist when you book.",
+        "Every session is private and one-on-one, and we match you with your therapist when you book.",
       ],
     },
     {

@@ -129,7 +129,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ───────── Your comfort: private, one-on-one, your choice of therapist ───────── */}
+      {/* ───────── Your comfort: private, one-on-one, matched with a therapist ───────── */}
       <section className="promise panel" aria-labelledby="promise-title">
         <div className="promise__inner wrap">
           <p className="kicker promise__kicker">{COMFORT.kicker}</p>

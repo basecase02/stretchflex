@@ -26,7 +26,7 @@ export const page: PageContent = {
       intro:
         "Forty-five minutes, one-on-one, combining deep assisted stretching with controlled movement. Enough time to work through several tight areas and leave moving the way you want to.",
       note: "[Save up to $80 with a pack](#packs)",
-      trust: ["One-on-one session", "Choose your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
+      trust: ["One-on-one session", "We match you with your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
       image: {
         src: "/images/stretch/stretch-hip-extension.jpg",
         alt: "StretchFLEX therapist guiding a client through an assisted hip mobility stretch",
@@ -116,7 +116,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and you choose your therapist when you book. Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
+        "Every session is private and one-on-one, and we match you with your therapist when you book. Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
       ],
     },
     {
@@ -236,7 +236,7 @@ export const page: PageContent = {
       title: "More time. Better movement.",
       hand: "Better",
       body: [
-        "One-on-one. Your choice of therapist. Right in the heart of Perth CBD.",
+        "One-on-one. We match you with your therapist. Right in the heart of Perth CBD.",
         "Questions first? Call [0432 569 077](tel:0432569077)",
       ],
     },

@@ -26,7 +26,7 @@ export const page: PageContent = {
       intro:
         "Sixty minutes, one-on-one, working through every major muscle group from head to toe. Leave feeling open, aligned and completely reset.",
       note: "[Save up to $150 with a pack](#packs)",
-      trust: ["One-on-one session", "Choose your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
+      trust: ["One-on-one session", "We match you with your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
       image: {
         src: "/images/stretch/stretch-forward-fold.jpg",
         alt: "StretchFLEX therapist guiding a client through a full-body assisted forward fold",
@@ -116,7 +116,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and you choose your therapist when you book. Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
+        "Every session is private and one-on-one, and we match you with your therapist when you book. Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
       ],
     },
     {
@@ -195,7 +195,7 @@ export const page: PageContent = {
         },
         {
           title: "Who does the stretching?",
-          body: "A qualified assisted stretching therapist of your choice, in a private one-on-one session.",
+          body: "A qualified assisted stretching therapist, in a private one-on-one session. We match you with your therapist when you book.",
         },
         {
           title: "Is it too much for a first session?",
@@ -224,7 +224,7 @@ export const page: PageContent = {
       title: "One hour. Your whole body.",
       hand: "whole",
       body: [
-        "One-on-one. Your choice of therapist. Right in the heart of Perth CBD.",
+        "One-on-one. We match you with your therapist. Right in the heart of Perth CBD.",
         "Questions first? Call [0432 569 077](tel:0432569077)",
       ],
     },

@@ -28,7 +28,7 @@ export const page: PageContent = {
       tone: "navy",
       body: [
         "StretchFLEX was founded by [Biljana Mancini](/biljana-mancini) and [Ray Mancini](/ray-mancini) on a simple idea. Plenty of people work hard, train hard and look after themselves, yet still feel tight and stiff. Often what they need is not more effort, but someone to help them move.",
-        "So we built a studio around that idea. Private rooms. One-on-one sessions with the therapist of your choice. Hands-on assisted stretching, paired with the best recovery technology we could find. All inside Trinity Arcade, so it fits into a working day.",
+        "So we built a studio around that idea. Private rooms. One-on-one sessions. Hands-on assisted stretching, paired with the best recovery technology we could find. All inside Trinity Arcade, so it fits into a working day.",
       ],
     },
     {
@@ -66,7 +66,7 @@ export const page: PageContent = {
       title: "Why choose StretchFLEX?",
       hand: "choose",
       items: [
-        { title: "Your comfort, your privacy", body: "Every session is one-on-one in a private room, with the therapist of your choice." },
+        { title: "Your comfort, your privacy", body: "Every session is one-on-one in a private room, and we match you with your therapist." },
         { title: "Personalised care", body: "Every session starts with a check-in and is tailored to what your body needs that day." },
         { title: "Expert guidance", body: "Led by experienced practitioners." },
         { title: "A complete approach", body: "Stretching, light technology and recovery tools under one roof." },

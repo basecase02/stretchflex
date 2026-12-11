@@ -26,7 +26,7 @@ export const page: PageContent = {
       intro:
         "Thirty minutes, one-on-one with a qualified therapist who does the work for you. Walk in tight. Walk out looser, lighter and moving freely.",
       note: "[Save up to $85 with a pack](#packs)",
-      trust: ["One-on-one session", "Choose your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
+      trust: ["One-on-one session", "We match you with your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
       image: {
         src: "/images/stretch/stretch-side-reach.jpg",
         alt: "StretchFLEX therapist guiding a client through an assisted shoulder stretch",
@@ -116,7 +116,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and you choose your therapist when you book. Our team is led by co-founder Biljana Mancini, a certified personal trainer with specialist training in assisted stretching, who has developed stretching protocols and mentored other practitioners.",
+        "Every session is private and one-on-one, and we match you with your therapist when you book. Our team is led by co-founder Biljana Mancini, a certified personal trainer with specialist training in assisted stretching, who has developed stretching protocols and mentored other practitioners.",
       ],
       actions: [{ label: "Meet Biljana", href: "/biljana-mancini", tone: "navy" }],
     },
@@ -208,7 +208,7 @@ export const page: PageContent = {
         },
         {
           title: "Who does the stretching?",
-          body: "A qualified assisted stretching therapist of your choice. Sessions are always private and one-on-one.",
+          body: "A qualified assisted stretching therapist. We match you with your therapist when you book. Sessions are always private and one-on-one.",
         },
         {
           title: "Is 30 minutes long enough?",
@@ -245,7 +245,7 @@ export const page: PageContent = {
       title: "Feel the difference in 30 minutes",
       hand: "difference",
       body: [
-        "One-on-one. Your choice of therapist. Right in the heart of Perth CBD.",
+        "One-on-one. We match you with your therapist. Right in the heart of Perth CBD.",
         "Questions first? Call [0432 569 077](tel:0432569077)",
       ],
     },

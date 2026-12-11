@@ -54,7 +54,7 @@ export const page: PageContent = {
       type: "cta",
       title: "Book a session with Biljana",
       hand: "Biljana",
-      body: "Select Biljana as your therapist when you book online, or call us on [0432\u00a0569\u00a0077](tel:0432569077).",
+      body: "Book online and we match you with your therapist, or call us on [0432\u00a0569\u00a0077](tel:0432569077).",
     },
   ],
 };

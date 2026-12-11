@@ -17,6 +17,33 @@ export const BOOK_URL = "/book-your-session";
 /** The Acuity scheduling page that /book-your-session embeds. */
 export const ACUITY_URL = "https://app.acuityscheduling.com/schedule.php?owner=40885174";
 
+/**
+ * Who stretches whom (client's request, December 2026): Biljana takes women,
+ * Ray takes everyone else. The booking page asks first, then opens that
+ * therapist's own calendar in Acuity. Sessions without any stretching
+ * (noStretch) don't ask; they stay on the "StretchFLEX Perth" calendar.
+ *
+ * calendarId: Acuity → Availability → the calendar (the number in its link).
+ * Until both have one, the question isn't asked and booking works without it.
+ */
+export type TherapistId = "biljana" | "ray";
+
+export const THERAPISTS: Record<TherapistId, { name: string; calendarId: number | null }> = {
+  biljana: { name: "Biljana", calendarId: 14862428 },
+  ray: { name: "Ray", calendarId: 14862429 },
+};
+
+/** The gender question and its answers, as the Australian Bureau of Statistics words them (2020 Standard). */
+export const GENDER_QUESTION = "How do you describe your gender?";
+
+export const GENDERS: { id: string; label: string; therapist: TherapistId }[] = [
+  { id: "a", label: "Man or male", therapist: "ray" },
+  { id: "b", label: "Woman or female", therapist: "biljana" },
+  { id: "c", label: "Non-binary", therapist: "ray" },
+  { id: "d", label: "I use a different term", therapist: "ray" },
+  { id: "e", label: "Prefer not to answer", therapist: "ray" },
+];
+
 /** A session's booking link: the booking page, opened on that session. */
 const book = (id: string) => `${BOOK_URL}?session=${id}`;
 
@@ -107,22 +134,22 @@ export const HERO = {
   /** The page's H1 (Developer Brief, 9 December 2026). */
   kicker: "One-on-One Assisted Stretching & Recovery in Perth CBD",
   lines: ["Move better.", "Recover better.", "Live better."],
-  body: "One-on-one assisted stretching and recovery with the therapist of your choice, right in the heart of Perth CBD. Walk in tight. Walk out moving freely.",
+  body: "One-on-one assisted stretching and recovery, right in the heart of Perth CBD. Walk in tight. Walk out moving freely.",
   cta: { label: "Book your session", href: BOOK_URL },
   secondary: { label: "Explore sessions", href: "/our-packages" },
-  trust: ["One-on-one, private sessions", "Choose your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
+  trust: ["One-on-one, private sessions", "We match you with your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
 };
 
 /* ───────────────────────── Your comfort ───────────────────────── */
 
-/** Private, one-on-one sessions with the therapist each client chooses. */
+/** Private, one-on-one sessions with the therapist each client is matched with. */
 export const COMFORT = {
   kicker: "Your comfort comes first",
   lines: [
     { lead: "Private,", hand: "one-on-one" },
-    { lead: "With the therapist", hand: "you choose" },
+    { lead: "We match you with", hand: "your therapist" },
   ],
-  body: "Every session is private and one-on-one, and you choose the therapist you would like to see.",
+  body: "Every session is private and one-on-one, and we match you with your therapist.",
 };
 
 /* ───────────────────────── Stretch & Recovery ───────────────────────── */
@@ -147,6 +174,8 @@ export type Session = {
   bookHref?: string;
   /** The session's appointment type in Acuity (Appointment Types → Edit, the number in the URL). */
   acuityId?: number;
+  /** No stretching in it, so the booking page doesn't match the visitor with a therapist. */
+  noStretch?: boolean;
   /** Price as written on a page; defaults to "$" + price. */
   priceLabel?: string;
   /** Sticker text; defaults to duration. */
@@ -235,6 +264,7 @@ export const SESSIONS: Session[] = [
     learnHref: "/our-packages/de-compression-recovery-stack",
     bookHref: book("de-compression-recovery-stack"),
     acuityId: 100598302,
+    noStretch: true,
   },
   {
     id: "led-red-light-therapy",
@@ -246,6 +276,7 @@ export const SESSIONS: Session[] = [
     learnHref: "/our-packages/red-light-therapy-perth",
     bookHref: book("led-red-light-therapy"),
     acuityId: 100598308,
+    noStretch: true,
     bookNote: "For adults (18+)",
   },
 ];
@@ -340,7 +371,7 @@ export const BENEFITS = {
     {
       icon: "calm",
       title: "Your comfort comes first",
-      body: "Every session is private and one-on-one, and you choose the therapist you would like to see.",
+      body: "Every session is private and one-on-one, and we match you with your therapist.",
     },
     {
       icon: "range",
