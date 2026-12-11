@@ -4758,7 +4758,7 @@
   },
   "publisher": "https://www.facebook.com/profile.php?id=61583797823853",
   "published": "2026-08-17T01:46:00+00:00",
-  "modified": "2026-12-10T09:45:48+08:00",
+  "modified": "2026-12-11T09:40:00+08:00",
   "author": "iqadvertising",
   "twitter": [
    [
@@ -4785,11 +4785,11 @@
      },
      "headline": "Why Do My Hips Feel Tight Even When I Exercise?",
      "datePublished": "2026-08-17T01:46:00+00:00",
-     "dateModified": "2026-12-10T09:45:48+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "mainEntityOfPage": {
       "@id": "https://stretchflex.au/blogs/hip-mobility-perth-tight-hips-exercise"
      },
-     "wordCount": 1010,
+     "wordCount": 1030,
      "publisher": {
       "@id": "https://stretchflex.au/#organization"
      },
@@ -4823,7 +4823,7 @@
      },
      "thumbnailUrl": "https://stretchflex.au/wp-content/uploads/2026/07/StretchFlex-Hip-Mobility-Perth.jpg",
      "datePublished": "2026-08-17T01:46:00+00:00",
-     "dateModified": "2026-12-10T09:45:48+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "description": "Wondering why your hips stay tight even though you exercise? StretchFlex Perth explains the causes and how assisted stretching can improve hip mobility and movement.",
      "breadcrumb": {
       "@id": "https://stretchflex.au/blogs/hip-mobility-perth-tight-hips-exercise#breadcrumb"
@@ -4933,7 +4933,7 @@
    ]
   },
   "sitemap": {
-   "lastmod": "2026-12-10T09:45:48+08:00"
+   "lastmod": "2026-12-11T09:40:00+08:00"
   }
  },
  "/blogs/how-often-should-you-do-assisted-stretching": {
@@ -6334,7 +6334,7 @@
   },
   "publisher": "https://www.facebook.com/profile.php?id=61583797823853",
   "published": "2026-05-06T02:31:15+00:00",
-  "modified": "2026-12-10T23:20:00+08:00",
+  "modified": "2026-12-11T09:40:00+08:00",
   "author": "iqadvertising",
   "twitter": [
    [
@@ -6364,7 +6364,7 @@
      "mainEntityOfPage": {
       "@id": "https://stretchflex.au/blogs/pulsing-vs-continuous-red-light-therapy-perth"
      },
-     "wordCount": 514,
+     "wordCount": 503,
      "publisher": {
       "@id": "https://stretchflex.au/#organization"
      },
@@ -6507,7 +6507,7 @@
    ]
   },
   "sitemap": {
-   "lastmod": "2026-12-10T23:20:00+08:00"
+   "lastmod": "2026-12-11T09:40:00+08:00"
   }
  },
  "/blogs/revive-stretch-session-assisted-stretching-perth": {
@@ -8489,13 +8489,13 @@
  },
  "/blogs/what-is-the-7-7-protocol-stretching-recovery-perth": {
   "title": "What Is the 7/7 Protocol for Stretching and Recovery? - Assisted Stretching Perth | StretchFLEX",
-  "description": "The 7/7 Protocol at StretchFLEX Perth: a 7-minute light prime before your assisted stretch and a 7-minute light flush after, in Perth CBD.",
+  "description": "What is the 7/7 Protocol at StretchFLEX Perth? 7 minutes of red light therapy and 7 minutes of targeted preparation before your assisted stretch.",
   "robots": "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
   "canonical": "/blogs/what-is-the-7-7-protocol-stretching-recovery-perth",
   "ogLocale": "en_US",
   "ogType": "article",
   "ogTitle": "What Is the 7/7 Protocol for Stretching and Recovery? - Assisted Stretching Perth | StretchFLEX",
-  "ogDescription": "The 7/7 Protocol at StretchFLEX Perth: a 7-minute light prime before your assisted stretch and a 7-minute light flush after, in Perth CBD.",
+  "ogDescription": "What is the 7/7 Protocol at StretchFLEX Perth? 7 minutes of red light therapy and 7 minutes of targeted preparation before your assisted stretch.",
   "ogUrl": "/blogs/what-is-the-7-7-protocol-stretching-recovery-perth",
   "ogSiteName": "Assisted Stretching Perth | StretchFLEX",
   "ogImage": {
@@ -8506,7 +8506,7 @@
   },
   "publisher": "https://www.facebook.com/profile.php?id=61583797823853",
   "published": "2026-05-21T01:25:11+00:00",
-  "modified": "2026-12-10T23:20:00+08:00",
+  "modified": "2026-12-11T09:40:00+08:00",
   "author": "iqadvertising",
   "twitter": [
    [
@@ -8533,11 +8533,11 @@
      },
      "headline": "What Is the 7/7 Protocol for Stretching and Recovery?",
      "datePublished": "2026-05-21T01:25:11+00:00",
-     "dateModified": "2026-12-10T23:20:00+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "mainEntityOfPage": {
       "@id": "https://stretchflex.au/blogs/what-is-the-7-7-protocol-stretching-recovery-perth"
      },
-     "wordCount": 584,
+     "wordCount": 488,
      "publisher": {
       "@id": "https://stretchflex.au/#organization"
      },
@@ -8571,8 +8571,8 @@
      },
      "thumbnailUrl": "https://stretchflex.au/wp-content/uploads/2026/04/StretchFlex-Perth-what-is-the-7-7-protocol-stretching-recovery-perth.jpg",
      "datePublished": "2026-05-21T01:25:11+00:00",
-     "dateModified": "2026-12-10T23:20:00+08:00",
-     "description": "The 7/7 Protocol at StretchFLEX Perth: a 7-minute light prime before your assisted stretch and a 7-minute light flush after, in Perth CBD.",
+     "dateModified": "2026-12-11T09:40:00+08:00",
+     "description": "What is the 7/7 Protocol at StretchFLEX Perth? 7 minutes of red light therapy and 7 minutes of targeted preparation before your assisted stretch.",
      "breadcrumb": {
       "@id": "https://stretchflex.au/blogs/what-is-the-7-7-protocol-stretching-recovery-perth#breadcrumb"
      },
@@ -8681,7 +8681,7 @@
    ]
   },
   "sitemap": {
-   "lastmod": "2026-12-10T23:20:00+08:00"
+   "lastmod": "2026-12-11T09:40:00+08:00"
   }
  },
  "/blogs/which-stretchflex-session-is-right-assisted-stretching-perth": {
@@ -8703,7 +8703,7 @@
   },
   "publisher": "https://www.facebook.com/profile.php?id=61583797823853",
   "published": "2026-05-27T00:20:19+00:00",
-  "modified": "2026-05-27T00:20:20+00:00",
+  "modified": "2026-12-11T09:40:00+08:00",
   "author": "iqadvertising",
   "twitter": [
    [
@@ -8730,11 +8730,11 @@
      },
      "headline": "Which StretchFlex Session Is Right for You? Rapid Reset vs Performance Protocol",
      "datePublished": "2026-05-27T00:20:19+00:00",
-     "dateModified": "2026-05-27T00:20:20+00:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "mainEntityOfPage": {
       "@id": "https://stretchflex.au/blogs/which-stretchflex-session-is-right-assisted-stretching-perth"
      },
-     "wordCount": 1026,
+     "wordCount": 1022,
      "publisher": {
       "@id": "https://stretchflex.au/#organization"
      },
@@ -8769,7 +8769,7 @@
      },
      "thumbnailUrl": "https://stretchflex.au/wp-content/uploads/2026/04/StretchFlex-Perth-which-stretchflex-session-is-right-assisted-stretching-perth.jpg",
      "datePublished": "2026-05-27T00:20:19+00:00",
-     "dateModified": "2026-05-27T00:20:20+00:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "description": "Compare Rapid Reset vs Performance Protocol at StretchFlex Perth, discover which assisted stretching session is right for your recovery and mobility goals",
      "breadcrumb": {
       "@id": "https://stretchflex.au/blogs/which-stretchflex-session-is-right-assisted-stretching-perth#breadcrumb"
@@ -8879,7 +8879,7 @@
    ]
   },
   "sitemap": {
-   "lastmod": "2026-05-27T00:20:20+00:00"
+   "lastmod": "2026-12-11T09:40:00+08:00"
   }
  },
  "/blogs/why-am-i-so-stiff-even-though-i-exercise": {
@@ -9099,7 +9099,7 @@
   },
   "publisher": "https://www.facebook.com/profile.php?id=61583797823853",
   "published": "2026-08-10T01:11:34+00:00",
-  "modified": "2026-12-10T09:45:48+08:00",
+  "modified": "2026-12-11T09:40:00+08:00",
   "author": "iqadvertising",
   "twitter": [
    [
@@ -9126,11 +9126,11 @@
      },
      "headline": "Why Does Sitting Make Your Body Feel So Stiff?",
      "datePublished": "2026-08-10T01:11:34+00:00",
-     "dateModified": "2026-12-10T09:45:48+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "mainEntityOfPage": {
       "@id": "https://stretchflex.au/blogs/why-does-sitting-make-your-body-feel-so-stiff"
      },
-     "wordCount": 876,
+     "wordCount": 908,
      "publisher": {
       "@id": "https://stretchflex.au/#organization"
      },
@@ -9165,7 +9165,7 @@
      },
      "thumbnailUrl": "https://stretchflex.au/wp-content/uploads/2026/08/StretchFlex-Assisted-Stretching-Stiff-Back.jpg",
      "datePublished": "2026-08-10T01:11:34+00:00",
-     "dateModified": "2026-12-10T09:45:48+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "description": "Hours spent at a desk can shorten muscles, reduce joint mobility and affect posture. Assisted stretching can help restore movement, improve flexibility",
      "breadcrumb": {
       "@id": "https://stretchflex.au/blogs/why-does-sitting-make-your-body-feel-so-stiff#breadcrumb"
@@ -9275,7 +9275,7 @@
    ]
   },
   "sitemap": {
-   "lastmod": "2026-12-10T09:45:48+08:00"
+   "lastmod": "2026-12-11T09:40:00+08:00"
   }
  },
  "/blogs/why-stretch-in-the-dark-bio-stacking-perth": {
@@ -9297,7 +9297,7 @@
   },
   "publisher": "https://www.facebook.com/profile.php?id=61583797823853",
   "published": "2026-04-28T23:57:32+00:00",
-  "modified": "2026-12-10T23:20:00+08:00",
+  "modified": "2026-12-11T09:40:00+08:00",
   "author": "iqadvertising",
   "twitter": [
    [
@@ -9324,11 +9324,11 @@
      },
      "headline": "Why Do You Stretch in the Dark with Red Light Therapy?",
      "datePublished": "2026-04-28T23:57:32+00:00",
-     "dateModified": "2026-12-10T23:20:00+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "mainEntityOfPage": {
       "@id": "https://stretchflex.au/blogs/why-stretch-in-the-dark-bio-stacking-perth"
      },
-     "wordCount": 480,
+     "wordCount": 470,
      "publisher": {
       "@id": "https://stretchflex.au/#organization"
      },
@@ -9362,7 +9362,7 @@
      },
      "thumbnailUrl": "https://stretchflex.au/wp-content/uploads/2026/04/StretchFlex-RedLight-Therapy-Perth.png",
      "datePublished": "2026-04-28T23:57:32+00:00",
-     "dateModified": "2026-12-10T23:20:00+08:00",
+     "dateModified": "2026-12-11T09:40:00+08:00",
      "description": "Why StretchFLEX uses a low-light room, and how Photobiotic Assisted Stretching pairs red light with a one-on-one stretch in Perth CBD.",
      "breadcrumb": {
       "@id": "https://stretchflex.au/blogs/why-stretch-in-the-dark-bio-stacking-perth#breadcrumb"
@@ -9472,7 +9472,7 @@
    ]
   },
   "sitemap": {
-   "lastmod": "2026-12-10T23:20:00+08:00"
+   "lastmod": "2026-12-11T09:40:00+08:00"
   }
  },
  "/book-your-session": {
