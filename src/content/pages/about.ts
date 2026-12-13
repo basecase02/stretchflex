@@ -1,7 +1,5 @@
 import type { PageContent } from "./types";
 
-const u = (path: string) => `/wp-content/uploads/${path}`;
-
 /** /about: who we are and the team behind StretchFLEX. */
 export const page: PageContent = {
   sessions: ["revive-stretch", "prime-mobility-stretch", "ultimate-stretch"],
@@ -82,14 +80,14 @@ export const page: PageContent = {
           name: "Biljana Mancini",
           role: "Co-founder and Lead Therapist",
           href: "/biljana-mancini",
-          image: { src: u("2025/11/Biljana-Stojanovic-768x1375-1.webp"), alt: "Biljana Mancini, co-founder and lead therapist at StretchFLEX" },
+          image: { src: "/images/team/biljana-mancini-portrait.jpg", alt: "Biljana Mancini, co-founder and lead therapist at StretchFLEX" },
           body: "A certified personal trainer with specialist training in assisted stretching, Biljana has led teams, developed stretching protocols and mentored other practitioners. Her clients know her for the care she brings to every session.",
         },
         {
           name: "Ray Mancini",
           role: "Co-founder | Lead Performance and Recovery Specialist",
           href: "/ray-mancini",
-          image: { src: "/images/team/ray-mancini.jpg", alt: "Ray Mancini, co-founder and Lead Performance and Recovery Specialist at StretchFLEX", position: "50% 25%" },
+          image: { src: "/images/team/ray-mancini-portrait.jpg", alt: "Ray Mancini, co-founder and Lead Performance and Recovery Specialist at StretchFLEX", position: "50% 25%" },
           body: "Ray has spent more than 25 years helping people move better, recover faster and perform under pressure. An AUSactive registered professional since 2008, now at Level 3, he designed the studio's signature programs to bring that level of recovery to everyone.",
         },
       ],

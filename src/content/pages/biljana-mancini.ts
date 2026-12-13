@@ -1,7 +1,5 @@
 import type { PageContent } from "./types";
 
-const u = (path: string) => `/wp-content/uploads/${path}`;
-
 /** /biljana-mancini: our co-founder and lead therapist. */
 export const page: PageContent = {
   sessions: ["revive-stretch", "prime-mobility-stretch", "ultimate-stretch"],
@@ -23,10 +21,10 @@ export const page: PageContent = {
       intro:
         "Biljana leads the StretchFLEX therapy team and has shaped the way every session is delivered: personal, unhurried and built around the client on the table.",
       image: {
-        src: u("2025/11/Biljana-Stojanovic-768x1375-1.webp"),
+        src: "/images/team/biljana-mancini-portrait.jpg",
         alt: "Biljana Mancini, co-founder and lead assisted stretching therapist at StretchFLEX",
         portrait: true,
-        ratio: 768 / 1375,
+        ratio: 1517 / 1600,
       },
     },
     {

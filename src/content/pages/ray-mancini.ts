@@ -35,10 +35,10 @@ export const page: PageContent = {
       intro:
         "Ray has spent more than 25 years helping people move better, recover faster and perform under pressure. An AUSactive registered professional since 2008, now at Level 3, he has worked with everyone from everyday clients to law enforcement and special forces units across six continents. That work gave him a rare understanding of how the body holds physical and mental stress, and what it takes to release it.",
       image: {
-        src: "/images/team/ray-mancini.jpg",
+        src: "/images/team/ray-mancini-portrait.jpg",
         alt: "Ray Mancini, co-founder and Lead Performance and Recovery Specialist at StretchFLEX",
         portrait: true,
-        ratio: 922 / 1153,
+        ratio: 1066 / 1600,
       },
     },
     {

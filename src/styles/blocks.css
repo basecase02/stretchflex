@@ -3490,6 +3490,15 @@ section[id],
     min-height: 200px;
   }
 
+  /* Except a profile's headshot: a strip would cut across the face, so it is
+     shown whole, in its own shape. */
+  .hero--portrait .hero__media[data-shape] {
+    width: min(100%, 440px);
+    max-height: none;
+    aspect-ratio: var(--photo-ratio);
+    justify-self: center;
+  }
+
   .hero {
     grid-template-rows: auto auto;
   }
