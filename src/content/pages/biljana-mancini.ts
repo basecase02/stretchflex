@@ -21,10 +21,10 @@ export const page: PageContent = {
       intro:
         "Biljana leads the StretchFLEX therapy team and has shaped the way every session is delivered: personal, unhurried and built around the client on the table.",
       image: {
-        src: "/images/team/biljana-mancini-portrait.jpg",
+        src: "/images/team/biljana-mancini-hero.jpg",
         alt: "Biljana Mancini, co-founder and lead assisted stretching therapist at StretchFLEX",
         portrait: true,
-        ratio: 1517 / 1600,
+        ratio: 740 / 1100,
         closeUp: "/images/team/biljana-mancini-closeup.jpg",
       },
     },
