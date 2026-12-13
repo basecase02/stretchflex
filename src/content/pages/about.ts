@@ -80,7 +80,7 @@ export const page: PageContent = {
           name: "Biljana Mancini",
           role: "Co-founder and Lead Therapist",
           href: "/biljana-mancini",
-          image: { src: "/images/team/biljana-mancini-hero.jpg", closeUp: "/images/team/biljana-mancini-closeup.jpg", alt: "Biljana Mancini, co-founder and lead therapist at StretchFLEX" },
+          image: { src: "/images/team/biljana-mancini-hero.jpg", closeUp: "/images/team/biljana-mancini-square.jpg", alt: "Biljana Mancini, co-founder and lead therapist at StretchFLEX" },
           body: "A certified personal trainer with specialist training in assisted stretching, Biljana has led teams, developed stretching protocols and mentored other practitioners. Her clients know her for the care she brings to every session.",
         },
         {

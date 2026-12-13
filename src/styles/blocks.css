@@ -1202,6 +1202,11 @@ h1.hero__kicker {
   object-position: 50% 0%;
 }
 
+/* A square close-up beside the words takes a narrower column. */
+.hero--close {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+}
+
 @media (max-width: 899.98px) {
   .split--portrait .split__grid,
   .split--portrait.split--reverse .split__grid,
@@ -3462,6 +3467,17 @@ section[id],
   }
 }
 
+/* A close-up stays square at every size, so it is never zoomed further in
+   (which would cut off the head); beside the words it sits centred. */
+.hero--close .hero__media[data-shape] {
+  align-self: center;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 1;
+}
+
 /* Very small phones: long note titles wrap instead of spilling out. */
 @media (max-width: 374.98px) {
   .benefits .note h3 {
@@ -3504,7 +3520,7 @@ section[id],
   }
 
   /* With a close-up (head to chest), the photo is that square, full width. */
-  .hero--portrait .hero__media--close[data-shape] {
+  .hero--close .hero__media[data-shape] {
     width: 100%;
     aspect-ratio: 1;
   }
