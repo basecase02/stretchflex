@@ -1083,6 +1083,10 @@ h1.hero__kicker {
   background: var(--sky);
 }
 
+.person__pic--close {
+  aspect-ratio: 1;
+}
+
 .person__pic img {
   object-fit: cover;
   object-position: 50% 22%;
@@ -3497,6 +3501,12 @@ section[id],
     max-height: none;
     aspect-ratio: var(--photo-ratio);
     justify-self: center;
+  }
+
+  /* With a close-up (head to chest), the photo is that square, full width. */
+  .hero--portrait .hero__media--close[data-shape] {
+    width: 100%;
+    aspect-ratio: 1;
   }
 
   .hero {

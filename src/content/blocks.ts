@@ -18,6 +18,11 @@ export type Img = {
   portrait?: boolean;
   /** The photo's width ÷ height. On phones a portrait frame takes this shape, so nothing is cut off. */
   ratio?: number;
+  /**
+   * A square close-up of the same photo, head to chest. A team card shows it,
+   * and so does a hero on phones, where the whole photo would show the person small.
+   */
+  closeUp?: string;
 };
 
 /** Panel colours: white, pale blue, a deeper pale blue, navy, brand blue. */

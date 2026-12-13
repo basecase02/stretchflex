@@ -39,6 +39,7 @@ export const page: PageContent = {
         alt: "Ray Mancini, co-founder and Lead Performance and Recovery Specialist at StretchFLEX",
         portrait: true,
         ratio: 1066 / 1600,
+        closeUp: "/images/team/ray-mancini-closeup.jpg",
       },
     },
     {

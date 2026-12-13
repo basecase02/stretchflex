@@ -25,6 +25,7 @@ export const page: PageContent = {
         alt: "Biljana Mancini, co-founder and lead assisted stretching therapist at StretchFLEX",
         portrait: true,
         ratio: 1517 / 1600,
+        closeUp: "/images/team/biljana-mancini-closeup.jpg",
       },
     },
     {
