@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { FacebookIcon, InstagramIcon, LinkedInIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
@@ -15,6 +15,7 @@ import type {
   EmbedBlock,
   Head,
   HeroBlock,
+  Img,
   OffersBlock,
   PeopleBlock,
   ProseBlock,
@@ -104,11 +105,7 @@ function Hero({ block }: { block: HeroBlock }) {
   // With a search heading, that is the H1 and the big title is a paragraph.
   const Title = block.heading ? "p" : "h1";
   return (
-    <section
-      className={`hero hero--page panel${block.image ? "" : " hero--solo"}${block.image?.portrait ? " hero--portrait" : ""}${
-        block.image?.closeUp ? " hero--close" : ""
-      }`}
-    >
+    <section className={`hero hero--page panel${block.image ? "" : " hero--solo"}${block.image?.portrait ? " hero--portrait" : ""}`}>
       <div className="hero__card">
         <nav className="crumbs caps" aria-label="Breadcrumb">
           <ol>
@@ -156,19 +153,30 @@ function Hero({ block }: { block: HeroBlock }) {
         ) : null}
       </div>
       {block.image ? (
-        <figure className="hero__media" {...photoFrame(block.image)}>
-          <Image
-            className="hero__photo"
-            src={block.image.closeUp ?? block.image.src}
-            alt={block.image.alt}
-            fill
-            priority
-            sizes="(min-width: 900px) 54vw, 100vw"
-            style={block.image.position ? { objectPosition: block.image.position } : undefined}
-          />
+        <figure className={`hero__media${block.image.closeUp ? " hero__media--close" : ""}`} {...photoFrame(block.image)}>
+          <HeroPhoto image={block.image} />
         </figure>
       ) : null}
     </section>
+  );
+}
+
+/** The phone layout, where the hero photo is full width above the words (src/styles/blocks.css). */
+const PHONE = "(max-width: 719.98px)";
+
+function HeroPhoto({ image }: { image: Img }) {
+  const common = { alt: image.alt, fill: true, sizes: "(min-width: 900px) 54vw, 100vw" };
+  const style = image.position ? { objectPosition: image.position } : undefined;
+  if (!image.closeUp) return <Image className="hero__photo" src={image.src} priority style={style} {...common} />;
+
+  // Phones get the square close-up, larger screens the whole photo.
+  const phone = getImageProps({ ...common, src: image.closeUp, sizes: "100vw" }).props;
+  const { props } = getImageProps({ ...common, src: image.src, loading: "eager", fetchPriority: "high" });
+  return (
+    <picture>
+      <source media={PHONE} srcSet={phone.srcSet} sizes={phone.sizes} />
+      <img {...props} className="hero__photo" style={{ ...props.style, ...style }} />
+    </picture>
   );
 }
 
