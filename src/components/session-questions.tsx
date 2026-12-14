@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ADDRESS, PHONE } from "@/content/site";
 import {
-  ASKING_TYPES, GENDER_QUESTION, GENDERS, HEARD_FROM, POLICY_TEXT, STRETCH_TYPES, type Answers,
+  ASKING_TYPES, GENDER_QUESTION, LIGHT_NOTE, LIGHT_QUESTION, LIGHT_TITLE, LIGHT_TYPES, GENDERS, HEARD_FROM, POLICY_TEXT, STRETCH_TYPES, type Answers,
 } from "@/lib/session-questions";
 
 const INTRO_TYPE = 101324648;
@@ -11,7 +11,7 @@ const INTRO_TYPE = 101324648;
 /** Whether a booking of this Acuity type gets the questions (unknown types do). */
 export const asksQuestions = (typeId?: number) => !typeId || ASKING_TYPES.includes(typeId);
 
-type Need = "firstVisit" | "health" | "gender" | "socks" | "policy";
+type Need = "firstVisit" | "health" | "light" | "gender" | "socks" | "policy";
 
 /**
  * Step 4 of booking, after payment: the questions Acuity used to ask before it
@@ -37,11 +37,13 @@ export function SessionQuestions({
 }) {
   const stretch = !typeId || STRETCH_TYPES.includes(typeId);
   const askFirst = typeId !== INTRO_TYPE;
+  const withLight = Boolean(typeId) && LIGHT_TYPES.includes(typeId!);
 
   const [firstVisit, setFirstVisit] = useState<"yes" | "no" | "">(askFirst ? "" : "yes");
   const [focus, setFocus] = useState("");
   const [health, setHealth] = useState("");
   const [gender, setGender] = useState("");
+  const [light, setLight] = useState<"yes" | "no" | "">("");
   const [heardFrom, setHeardFrom] = useState("");
   const [socks, setSocks] = useState(false);
   const [policy, setPolicy] = useState(false);
@@ -76,6 +78,7 @@ export function SessionQuestions({
     const out: Need[] = [];
     if (!firstVisit) out.push("firstVisit");
     if (!health.trim()) out.push("health");
+    if (withLight && !light) out.push("light");
     if (stretch && !gender) out.push("gender");
     if (!socks) out.push("socks");
     if (!policy) out.push("policy");
@@ -86,7 +89,7 @@ export function SessionQuestions({
   useEffect(() => {
     if (missing.length) setMissing(needs());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [firstVisit, health, gender, socks, policy]);
+  }, [firstVisit, health, light, gender, socks, policy]);
 
   const save = async () => {
     const left = needs();
@@ -103,6 +106,7 @@ export function SessionQuestions({
       policy,
       heardFrom,
       gender: stretch ? gender : "",
+      light: withLight ? light : "",
     };
     setState("saving");
     setError("");
@@ -228,6 +232,26 @@ export function SessionQuestions({
           ))}
         </select>
       </div>
+
+      {withLight && (
+        <>
+          <h3 className="sq__sub">{LIGHT_TITLE}</h3>
+          <p className="sq__why">{LIGHT_NOTE}</p>
+          <fieldset className={`sq__q sq__q--sub${flag("light")}`} id="sq-light">
+            <legend>
+              {LIGHT_QUESTION} <span className="sq__req">*</span>
+            </legend>
+            <div className="sq__opts">
+              {(["yes", "no"] as const).map((v) => (
+                <label key={v} className="sq__opt">
+                  <input type="radio" name="sq-f" checked={light === v} onChange={() => setLight(v)} />
+                  <span>{v === "yes" ? "Yes" : "No"}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
 
       {stretch && (
         <>

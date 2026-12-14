@@ -22,7 +22,16 @@ export const FIELDS = {
   heardFrom: 19463757,
   /** "Your therapist" (form 3450295), on stretch sessions only. */
   gender: 19581389,
+  /** "Light therapy safety check" (form 3430297), on sessions with light only. */
+  light: 19463760,
 } as const;
+
+/** The studio's own wording, as on the Acuity form. */
+export const LIGHT_TITLE = "Light therapy safety check";
+export const LIGHT_NOTE =
+  "Light sessions may not be suitable for everyone. If you answer yes, please check with your doctor first and call us on 0432 569 077 before your session.";
+export const LIGHT_QUESTION =
+  "Are you pregnant, or do you have a pacemaker or implanted electronic device, epilepsy, a light-sensitive condition, a history of skin cancer or blood clots, or take medication that increases sensitivity to light?";
 
 export const HEARD_FROM = ["Google", "Instagram", "Facebook", "Friend or family", "Walked past the studio", "My workplace", "Other"] as const;
 
@@ -44,10 +53,15 @@ export type Answers = {
   policy: boolean;
   heardFrom: string;
   gender: string;
+  /** Sessions with light only. */
+  light?: "yes" | "no" | "";
 };
 
 /** Acuity appointment types that get the gender question ("Your therapist"): every session with stretching. */
 export const STRETCH_TYPES = [100593536, 100598223, 100598234, 101324648, 100598276, 100598282, 100598286];
+
+/** Types with "Light therapy safety check": the three Photobiotic sessions and LED Red Light Therapy. */
+export const LIGHT_TYPES = [100598276, 100598282, 100598286, 100598308];
 
 /** Every type with "Before your session". */
 export const ASKING_TYPES = [...STRETCH_TYPES, 100598302, 100598308];

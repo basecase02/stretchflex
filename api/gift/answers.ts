@@ -9,7 +9,7 @@
 // has answers is left alone. Answers go into the booking's own (internal)
 // forms; if Acuity refuses that, into its notes; if that fails too, they are
 // emailed to the studio, so they are never lost.
-import { ASKING_TYPES, FIELDS, GENDERS, HEARD_FROM, STRETCH_TYPES, type Answers } from "../../src/lib/session-questions";
+import { ASKING_TYPES, FIELDS, GENDERS, HEARD_FROM, LIGHT_TYPES, STRETCH_TYPES, type Answers } from "../../src/lib/session-questions";
 import { acuity, sendMail } from "./services";
 
 const STUDIO = "info@stretchflex.au";
@@ -32,6 +32,7 @@ function read(input: Record<string, unknown>, stretch: boolean): Answers | null 
     policy: a.policy === true,
     heardFrom: HEARD_FROM.includes(a.heardFrom as never) ? String(a.heardFrom) : "",
     gender: GENDERS.includes(a.gender as never) ? String(a.gender) : "",
+    light: a.light === "yes" || a.light === "no" ? a.light : "",
   };
   if (!answers.health || !answers.socks || !answers.policy) return null;
   if (stretch && !answers.gender) return null;
@@ -43,7 +44,7 @@ const held = (appt: Record<string, any>, field: number) =>
   String(((appt.forms ?? []) as any[]).flatMap((f) => f.values ?? []).find((v: any) => Number(v.fieldID) === field)?.value ?? "").trim();
 
 /** The same answers as lines of text, for notes and the email. */
-function lines(a: Answers, stretch: boolean) {
+function lines(a: Answers, stretch: boolean, light = false) {
   return [
     `First visit: ${a.firstVisit === "yes" ? "Yes" : "No"}`,
     `Injuries, surgery or health conditions: ${a.health}`,
@@ -52,6 +53,7 @@ function lines(a: Answers, stretch: boolean) {
     `Agrees to the cancellation policy: Yes`,
     `Heard about StretchFLEX: ${a.heardFrom || "(not given)"}`,
     ...(stretch ? [`Gender: ${a.gender}`] : []),
+    ...(light && a.light ? [`Light therapy safety check (pregnant, pacemaker or implant, epilepsy, light-sensitive condition, skin cancer or blood clots, light-sensitising medication): ${a.light === "yes" ? "YES" : "No"}`] : []),
   ];
 }
 
@@ -77,6 +79,7 @@ export async function saveAnswers(raw: string): Promise<Result> {
   if (new Date(appt.datetime).getTime() < Date.now()) return no(422, "This booking has already happened.");
 
   const stretch = STRETCH_TYPES.includes(type);
+  const light = LIGHT_TYPES.includes(type);
   const answers = read(input.answers as Record<string, unknown>, stretch);
   if (!answers) return no(400, "Please answer the questions marked as required.");
 
@@ -91,6 +94,7 @@ export async function saveAnswers(raw: string): Promise<Result> {
     { id: FIELDS.policy, value: "yes" },
     { id: FIELDS.heardFrom, value: answers.heardFrom },
     ...(stretch ? [{ id: FIELDS.gender, value: answers.gender }] : []),
+    ...(light ? [{ id: FIELDS.light, value: answers.light ?? "" }] : []),
   ].filter((f) => f.value); // an optional question left blank stays blank
 
   // Acuity can answer "saved" and still drop answers for a form it won't take, so the answer is read back.
@@ -102,7 +106,7 @@ export async function saveAnswers(raw: string): Promise<Result> {
     console.error("answers into forms", id, e);
   }
 
-  const written = [MARK, ...lines(answers, stretch)].join("\n");
+  const written = [MARK, ...lines(answers, stretch, light)].join("\n");
   try {
     const notes = String(appt.notes ?? "").trim();
     const saved = await acuity(`appointments/${id}?admin=true&noEmail=true`, { method: "PUT", body: { notes: notes ? `${notes}\n\n${written}` : written } });
@@ -114,7 +118,7 @@ export async function saveAnswers(raw: string): Promise<Result> {
 
   const who = `${text(appt.firstName, 60)} ${text(appt.lastName, 60)}`.trim();
   const when = `${text(appt.date, 40)} ${text(appt.time, 20)}`.trim();
-  const body = [`${who}, ${text(appt.type, 80)}, ${when} (Acuity booking ${id})`, "", ...lines(answers, stretch)].join("\n");
+  const body = [`${who}, ${text(appt.type, 80)}, ${when} (Acuity booking ${id})`, "", ...lines(answers, stretch, light)].join("\n");
   await sendMail({
     to: STUDIO,
     subject: `Before your session: ${who || `booking ${id}`}`,
