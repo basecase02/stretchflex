@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionPhoto } from "@/components/book-flow";
 import { SESSION_GROUPS, SESSIONS } from "@/content/site";
 
 /**
@@ -10,7 +11,7 @@ import { SESSION_GROUPS, SESSIONS } from "@/content/site";
 export function SessionPicker({ onPick }: { onPick: (id: string) => void }) {
   return (
     <div className="pick">
-      <h2 className="match__title">Choose your session</h2>
+      <h2 className="pick__title">Choose your session</h2>
       {SESSION_GROUPS.map((group) => (
         <section key={group.id} className="pick__group" aria-labelledby={`pick-${group.id}`}>
           <h3 className="booking__label" id={`pick-${group.id}`}>
@@ -20,6 +21,7 @@ export function SessionPicker({ onPick }: { onPick: (id: string) => void }) {
             {group.sessionIds.map((id) => {
               const session = SESSIONS.find((s) => s.id === id);
               if (!session?.bookHref) return null;
+              const photo = sessionPhoto(session.acuityId);
               return (
                 <li key={id}>
                   <a
@@ -31,6 +33,7 @@ export function SessionPicker({ onPick }: { onPick: (id: string) => void }) {
                       onPick(id);
                     }}
                   >
+                    {photo && <img className="pick__img" src={photo} alt="" width={120} height={80} loading="lazy" decoding="async" onError={(e) => (e.currentTarget.hidden = true)} />}
                     <span className="pick__name">
                       <strong>{session.name}</strong>
                       <span>{session.lead}</span>

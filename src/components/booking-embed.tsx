@@ -1,17 +1,12 @@
 "use client";
 
 import "@/styles/booking.css";
-import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
-import { PhoneIcon } from "@/components/icons";
+import { BookFlow, whenText, type SiteBooked } from "@/components/book-flow";
 import { SessionPicker } from "@/components/session-picker";
-import { TherapistCard } from "@/components/therapist-card";
-import { TherapistPicker } from "@/components/therapist-picker";
-import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE, THERAPISTS, type TherapistId } from "@/content/site";
+import { SessionQuestions, asksQuestions } from "@/components/session-questions";
+import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
 import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
-
-/** The gender question is asked once each therapist has a calendar in Acuity. */
-const ASKS = Object.values(THERAPISTS).every((t) => t.calendarId);
 
 /**
  * The Acuity scheduler, inside the site. Its look (fonts, colours, buttons)
@@ -19,71 +14,226 @@ const ASKS = Object.values(THERAPISTS).every((t) => t.calendarId);
  * matches the pages around it.
  *
  * A session's "Book" button links here with ?session=<id>; the scheduler then
- * opens straight on that session's calendar, with a way back to every session.
- * Before it opens, the visitor picks a session (SessionPicker) and, if there
- * is stretching in it, is matched with a therapist (TherapistPicker).
- * Acuity's embed script grows the frame to fit each step, so the page scrolls,
- * not the frame.
+ * opens straight on that session's times, with a way back to every session.
+ * Without one, the visitor picks a session first (SessionPicker).
+ *
+ * The order after that is the client's (14 December 2026): 1 times, 2 name,
+ * phone and email, 3 payment, all in Acuity, then 4 the questions, on this
+ * page (SessionQuestions). Acuity can't take payment before its own forms, so
+ * the question forms are "internal use only" there and asked here once Acuity
+ * says the booking is made; the answers go back onto the booking. The times
+ * are Biljana's and Ray's together, and Acuity gives the booking to whichever
+ * of them is free.
+ *
+ * The frame is part of the page: at every step Acuity says how tall it is
+ * and where to scroll, and the frame is sized to fit, so the page scrolls and
+ * the frame never does. (Acuity's own embed.js only does this for frames on
+ * the page when it loads, and this one appears later.)
+ *
+ * Step 1, the time, is the site's own picker (BookFlow, reading Acuity's
+ * calendar); the scheduler then opens on that time, at "Your information",
+ * and takes the details and the payment (the studio's choice, 14 December
+ * 2026: payment stays with Acuity). If the times can't be read, or with
+ * ?pay=code, Acuity's whole scheduler is shown instead.
+ *
+ * Steps 1 to 3 can also all run on the site (BookFlow), paying on Square's
+ * checkout, which takes Apple Pay, Google Pay and Afterpay; Acuity's checkout
+ * only takes cards. That is off (SITE_CHECKOUT) and runs only on ?pay=square.
  */
+const SITE_CHECKOUT = false;
+
+/** Acuity's scheduler by its own address, which can open on a chosen time. */
+const ACUITY_AT = "https://app.acuityscheduling.com/schedule/3754a413";
+
+/** A booking made here whose questions aren't answered yet; kept for this tab, so a reload doesn't lose step 4. */
+type Pending = { appointment: string; typeId?: number; name: string; restored?: boolean; manage?: string };
+const PENDING_KEY = "stretchflex-questions";
+
+const STEPS = ["Time", "Your details", "Pay", "Quick questions"];
+
 export function BookingEmbed() {
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [booked, setBooked] = useState<Pending | null>(null);
+  const [answered, setAnswered] = useState(false);
+  const [onSite, setOnSite] = useState(SITE_CHECKOUT);
+  const [siteStep, setSiteStep] = useState(1);
+  /** The time chosen in the site's picker, as Acuity writes it; the scheduler opens on it. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const [lastDay, setLastDay] = useState("");
+  /** Acuity's whole scheduler, its own time picker included. */
+  const [plain, setPlain] = useState(false);
+  /** 2 details or 3 payment, inside the scheduler. */
+  const [frameStep, setFrameStep] = useState(2);
   const [ready, setReady] = useState(false);
-  const [therapistId, setTherapistId] = useState<TherapistId | null>(null);
-  const withRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const firstLoad = useRef(0);
 
   // The query string is read in the browser, so this page stays static.
   useEffect(() => {
-    const read = () => setSessionId(new URLSearchParams(window.location.search).get("session"));
+    const read = () => {
+      const query = new URLSearchParams(window.location.search);
+      setSessionId(query.get("session"));
+      // Back from Square's checkout (b, t) is always the site's own flow.
+      setOnSite(query.get("pay") === "square" || Boolean(query.get("b") && query.get("t")) || (SITE_CHECKOUT && query.get("pay") !== "code"));
+      setPlain(query.get("pay") === "code");
+      setPicked(null);
+    };
     read();
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
+      if (saved?.appointment) setBooked({ ...saved, restored: true });
+    } catch {}
     setReady(true);
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
   }, []);
 
   const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
-  const needsTherapist = ASKS && !!session && !session.noStretch;
-  const therapist = needsTherapist && therapistId ? THERAPISTS[therapistId] : null;
-  const src = `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}` : ""}${
-    therapist ? `&calendarID=${therapist.calendarId}` : ""
-  }&ref=embedded_csp`;
+  // calendarID=any: Acuity's "Any available", so it opens on the times, not on "Select calendar".
+  const src =
+    session && picked
+      ? `${ACUITY_AT}/appointment/${session.acuityId}/calendar/any/datetime/${encodeURIComponent(picked)}?appointmentTypeIds%5B%5D=${session.acuityId}&calendarIds=any&ref=embedded_csp`
+      : `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}&calendarID=any` : ""}&ref=embedded_csp`;
 
-  // The question has gone from the page, so the keyboard's place and the view
-  // move to what replaced it (on a phone the card would be off the top).
+  // A new scheduler starts at its own height again.
   useEffect(() => {
-    if (!therapistId) return;
-    withRef.current?.focus({ preventScroll: true });
-    withRef.current?.scrollIntoView({ block: "start" });
-  }, [therapistId]);
+    setHeight(null);
+    setFrameStep(2);
+    firstLoad.current = 0;
+  }, [src]);
 
-  // For the ads: a session was picked…
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+
+  // For the ads: a session was picked… (once: coming back from Square's checkout is not a second start)
   useEffect(() => {
-    if (session) trackCheckout({ id: session.id, name: session.name, value: session.price });
+    if (!session || new URLSearchParams(window.location.search).has("b")) return;
+    trackCheckout({ id: session.id, name: session.name, value: session.price });
   }, [session]);
 
-  // …and a booking was made (Acuity says so from inside its frame).
   useEffect(() => {
+    /** Scrolls the page to a point in the scheduler, clear of the fixed header. */
+    const scrollTo = (offset: number, behavior: ScrollBehavior, onlyIfHidden: boolean) => {
+      const el = frame.current;
+      if (!el) return;
+      const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
+      const point = el.getBoundingClientRect().top + window.scrollY + offset;
+      if (onlyIfHidden && point > window.scrollY + clear && point < window.scrollY + window.innerHeight) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: Math.max(0, point - clear), behavior: reduce ? "auto" : behavior });
+    };
+
+    const behaviorOf = (word: string | undefined): ScrollBehavior => (word === "smooth" || word === "instant" ? word : "auto");
+
     const onMessage = (event: MessageEvent) => {
-      const booked = isFrom(event.source, frame.current) ? readBooked(event.data) : null;
+      if (!isFrom(event.source, frame.current)) return;
+
+      // Acuity's own messages: "sizing:<px>", "scrollTo:<px>[:smooth]", "scrollBy:<px>[:smooth]".
+      if (typeof event.data === "string") {
+        const [kind, value, behavior] = event.data.split(":");
+        const px = parseInt(value, 10);
+        if (kind === "sizing" && px > 150) setHeight(px);
+        else if (kind === "scrollTo" && !Number.isNaN(px)) scrollTo(px, behaviorOf(behavior), true);
+        else if (kind === "scrollBy" && !Number.isNaN(px)) window.scrollBy({ top: px, behavior: behaviorOf(behavior) });
+        return;
+      }
+
+      // …and a booking was made (our tracking code inside Acuity says so).
+      const booked = readBooked(event.data);
       if (!booked) return;
       // Acuity calls the $45 offer "First Visit: The Revive Stretch ($45)".
       const known = /^first visit/i.test(booked.name) ? INTRO_SESSION : BOOKABLE.find((s) => s.name === booked.name);
       const id = known?.id ?? booked.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       trackPurchase({ id, name: booked.name, value: booked.value ?? known?.price ?? 0 }, booked.order, booked.appointment);
+
+      // Step 4: the questions, in place of the scheduler.
+      const typeId = known?.acuityId ?? sessionRef.current?.acuityId;
+      if (!booked.appointment || !/^\d{1,12}$/.test(booked.id) || !asksQuestions(typeId)) return;
+      const pending: Pending = { appointment: booked.id, typeId, name: known?.name ?? booked.name };
+      try {
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+      } catch {}
+      setAnswered(false);
+      setBooked(pending);
     };
+
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
+  // Each new page inside the frame (after the first) starts at its top, as with Acuity's embed.js.
+  const onLoad = () => {
+    const el = frame.current;
+    if (!el) return;
+    const now = Date.now();
+    if (!firstLoad.current || now - firstLoad.current < 500) firstLoad.current = now;
+    else {
+      const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - clear) });
+      setFrameStep(3);
+    }
+    el.contentWindow?.postMessage("acuity:init", "*");
+  };
+
+  // Booked and paid on the site (BookFlow): on to step 4.
+  const bookedOnSite = (made: SiteBooked) => {
+    const pending: Pending = { ...made, restored: true };
+    try {
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
+    } catch {}
+    setAnswered(false);
+    setBooked(pending);
+  };
+
+  const useCode = () => {
+    window.history.pushState(null, "", `${window.location.pathname}?session=${sessionId}&pay=code`);
+    setOnSite(false);
+    setPlain(true);
+  };
+
+  const toSteps = () => requestAnimationFrame(() => document.querySelector(".steps")?.scrollIntoView({ block: "start" }));
+
+  // A time chosen in the site's picker: Acuity's scheduler opens on it.
+  const pickTime = (time: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$/.test(time)) return setPlain(true);
+    setLastDay(time.slice(0, 10));
+    setPicked(time);
+    toSteps();
+  };
+
+  const changeTime = () => {
+    setPicked(null);
+    toSteps();
+  };
+
+  const finished = () => {
+    setAnswered(true);
+    try {
+      sessionStorage.removeItem(PENDING_KEY);
+    } catch {}
+  };
+
   const pick = (id: string) => {
     window.history.pushState(null, "", `${window.location.pathname}?session=${id}`);
     setSessionId(id);
+    setPicked(null);
+    setLastDay("");
   };
 
   const showAll = () => {
     window.history.pushState(null, "", window.location.pathname);
     setSessionId(null);
+    setPicked(null);
+    setLastDay("");
+    if (answered) setBooked(null);
   };
+
+  /** Step 1 on the site: always with Square's checkout, otherwise until a time is chosen. */
+  const choosing = Boolean(session) && !booked && (onSite || (!picked && !plain));
+  const step = booked ? (answered ? STEPS.length + 1 : STEPS.length) : !session ? 0 : onSite ? siteStep : picked ? frameStep : plain ? 0 : 1;
+  // The scheduler stays loaded under step 4, and comes back once it's done (Acuity's confirmation, with add to calendar).
+  const showFrame = ready && session && !booked?.restored && !onSite && (Boolean(picked) || plain);
 
   return (
     <section id="book" className="blk panel booking">
@@ -102,7 +252,7 @@ export function BookingEmbed() {
             <strong>Socks are compulsory:</strong> bring a clean, unworn pair (grip socks $15 at reception)
           </li>
           <li>
-            <strong>Health:</strong> tell us about any injuries or conditions in your booking
+            <strong>After you pay:</strong> 30 seconds of questions, so your therapist can prepare
           </li>
           <li>
             <strong>Changes:</strong> 48 hours notice for a full refund (<a href="/refund-and-cancellation-policy">policy</a>)
@@ -124,34 +274,70 @@ export function BookingEmbed() {
                 See all sessions
               </button>
             </>
+          ) : booked ? (
+            <p className="booking__picked">
+              <span className="booking__label">Booked</span>
+              <strong>{booked.name}</strong>
+            </p>
           ) : (
             <p className="booking__picked booking__picked--hint">Choose your session, then a time that suits you.</p>
           )}
         </div>
 
-        {therapist && therapistId ? (
-          <div className="booking__with" ref={withRef} tabIndex={-1}>
-            <TherapistCard id={therapistId}>
-              <a className="with__call" href={PHONE.href} aria-label={`Call us on ${PHONE.label}`}>
-                <PhoneIcon />
-                <span>
-                  <span className="with__call-words">Call us on </span>
-                  <strong>{PHONE.label}</strong>
+        {(session || booked) && (
+          <ol className="steps" aria-label="Booking steps">
+            {STEPS.map((name, i) => (
+              <li key={name} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-now" : undefined} aria-current={i + 1 === step ? "step" : undefined}>
+                <span className="steps__n" aria-hidden="true">
+                  {i + 1 < step ? "✓" : i + 1}
                 </span>
-              </a>
-              <button type="button" className="booking__change" onClick={() => setTherapistId(null)}>
-                Change answer
-              </button>
-            </TherapistCard>
-          </div>
-        ) : null}
+                <span className="steps__name">
+                  {name}
+                  {i === STEPS.length - 1 && <small> 30 sec</small>}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
 
         <div className="booking__frame">
-          {ready && ASKS && !session ? (
+          {picked && !booked && !onSite && (
+            <p className="bf__chosen bf__chosen--frame">
+              <span>
+                <span className="booking__label">Your time</span>
+                <strong>{whenText(picked)}</strong>
+              </span>
+              <button type="button" className="booking__all" onClick={changeTime}>
+                Change time
+              </button>
+            </p>
+          )}
+          {booked && (
+            <SessionQuestions
+              key={booked.appointment}
+              appointment={booked.appointment}
+              typeId={booked.typeId}
+              sessionName={booked.name}
+              manageUrl={booked.manage}
+              onDone={finished}
+            />
+          )}
+          {!ready ? (
+            <div className="booking__loading" aria-hidden="true" />
+          ) : !session && !booked ? (
             <SessionPicker onPick={pick} />
-          ) : needsTherapist && !therapist ? (
-            <TherapistPicker onPick={setTherapistId} />
-          ) : ready ? (
+          ) : session && choosing ? (
+            <BookFlow
+              key={session.id}
+              session={session}
+              onStep={setSiteStep}
+              onBooked={bookedOnSite}
+              onUseCode={onSite ? useCode : undefined}
+              onTime={onSite ? undefined : pickTime}
+              onFail={onSite ? undefined : () => setPlain(true)}
+              startDay={lastDay || undefined}
+            />
+          ) : showFrame ? (
             <iframe
               key={src}
               ref={frame}
@@ -159,21 +345,18 @@ export function BookingEmbed() {
               title={session ? `Book ${session.name}` : "Book a StretchFLEX session"}
               width="100%"
               height="1000"
+              style={{ ...(height ? { height } : {}), ...(booked && !answered ? { display: "none" } : {}) }}
               allow="payment"
               loading="eager"
-              // Acuity scrolls the page to the top of the scheduler at each step; this keeps that top clear of the fixed header.
-              data-offset-top="-96"
+              onLoad={onLoad}
             />
-          ) : (
-            <div className="booking__loading" aria-hidden="true" />
-          )}
+          ) : null}
         </div>
 
         <p className="booking__help">
           Trouble booking? Call us on <a href={PHONE.href}>{PHONE.label}</a>, Monday to Friday 8:30 am to 5:30 pm.
         </p>
       </div>
-      <Script src="https://embed.acuityscheduling.com/js/embed.js" strategy="afterInteractive" />
     </section>
   );
 }

@@ -30,15 +30,15 @@ export function param(name: string): Promise<string> {
 
 const SQUARE = "https://connect.squareup.com/v2";
 
-export async function square(path: string, body?: unknown) {
+export async function square(path: string, body?: unknown, method?: "DELETE") {
   const token = await param(env("SQUARE_TOKEN_PARAM"));
   if (!token) throw new Error("Square token missing");
   const res = await fetch(`${SQUARE}/${path}`, {
-    method: body ? "POST" : "GET",
+    method: method ?? (body ? "POST" : "GET"),
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Square-Version": "2025-01-23" },
     body: body ? JSON.stringify(body) : undefined,
   });
-  const json = (await res.json()) as Record<string, any>;
+  const json = (await res.json().catch(() => ({}))) as Record<string, any>;
   if (!res.ok) throw new Error(`Square ${res.status}: ${json.errors?.[0]?.detail ?? "error"}`);
   return json;
 }
@@ -65,19 +65,24 @@ export async function squareOrderPaid(orderId: string): Promise<boolean> {
 
 /* ─────────────────────────────── Acuity ─────────────────────────────── */
 
-/** Issues a code in Acuity under a gift product, so it can be redeemed when booking online. */
-export async function acuityCertificate(productID: number, code: string, email: string) {
+/** A call to Acuity's API (https://developers.acuityscheduling.com). */
+export async function acuity(path: string, init?: { method: string; body: unknown }) {
   const user = await param(env("ACUITY_USER_PARAM"));
   const key = await param(env("ACUITY_KEY_PARAM"));
   if (!user || !key) throw new Error("Acuity API key missing");
-  const res = await fetch("https://acuityscheduling.com/api/v1/certificates", {
-    method: "POST",
+  const res = await fetch(`https://acuityscheduling.com/api/v1/${path}`, {
+    method: init?.method ?? "GET",
     headers: { Authorization: "Basic " + Buffer.from(`${user}:${key}`).toString("base64"), "Content-Type": "application/json" },
-    body: JSON.stringify({ productID, certificate: code, email }),
+    body: init ? JSON.stringify(init.body) : undefined,
   });
   const json = (await res.json().catch(() => ({}))) as Record<string, any>;
-  if (!res.ok) throw new Error(`Acuity ${res.status}: ${json.message ?? json.error ?? "error"}`);
+  if (!res.ok) throw Object.assign(new Error(`Acuity ${res.status}: ${json.message ?? json.error ?? "error"}`), { status: res.status });
   return json;
+}
+
+/** Issues a code in Acuity under a gift product, so it can be redeemed when booking online. */
+export async function acuityCertificate(productID: number, code: string, email: string) {
+  return acuity("certificates", { method: "POST", body: { productID, certificate: code, email } });
 }
 
 /* ─────────────────────────────── Email (SES) ─────────────────────────────── */
@@ -171,15 +176,15 @@ const TABLE = () => env("GIFT_TABLE");
 
 /* ─────────────────────────────── Rate limit ─────────────────────────────── */
 
-/** True while this visitor is under `limit` checkouts this hour (counted in the shared rate table). Fails open. */
-export async function underLimit(ip: string, limit: number): Promise<boolean> {
+/** True while this visitor is under `limit` tries of one kind (gift checkouts by default) this hour, counted in the shared rate table. Fails open. */
+export async function underLimit(ip: string, limit: number, kind = "gift"): Promise<boolean> {
   if (!ip || !env("RATE_TABLE")) return true;
   const hour = Math.floor(Date.now() / 3_600_000);
   try {
     const r = await db.send(
       new UpdateCommand({
         TableName: env("RATE_TABLE"),
-        Key: { pk: `gift#${ip}#${hour}` },
+        Key: { pk: `${kind}#${ip}#${hour}` },
         UpdateExpression: "ADD #n :one SET #e = if_not_exists(#e, :exp)",
         ExpressionAttributeNames: { "#n": "count", "#e": "expires" },
         ExpressionAttributeValues: { ":one": 1, ":exp": (hour + 2) * 3600 },
@@ -191,6 +196,107 @@ export async function underLimit(ip: string, limit: number): Promise<boolean> {
     console.error("rate limit", e);
     return true;
   }
+}
+
+/**
+ * One at a time: true if this caller now holds the named lock (for `seconds` at
+ * most), false if someone else does. Kept in the rate table, which this
+ * function may only update.
+ */
+export async function takeLock(name: string, seconds: number): Promise<boolean> {
+  const now = Math.floor(Date.now() / 1000);
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: env("RATE_TABLE"),
+        Key: { pk: `lock#${name}` },
+        UpdateExpression: "SET #e = :until",
+        ConditionExpression: "attribute_not_exists(pk) OR #e < :now",
+        ExpressionAttributeNames: { "#e": "expires" },
+        ExpressionAttributeValues: { ":until": now + seconds, ":now": now },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
+export async function dropLock(name: string) {
+  await db
+    .send(
+      new UpdateCommand({
+        TableName: env("RATE_TABLE"),
+        Key: { pk: `lock#${name}` },
+        UpdateExpression: "SET #e = :zero",
+        ExpressionAttributeNames: { "#e": "expires" },
+        ExpressionAttributeValues: { ":zero": 0 },
+      }),
+    )
+    .catch((e) => console.error("lock", e));
+}
+
+/* ─────────────────────────────── Bookings ───────────────────────────────
+   Sessions booked and paid for on the site (./booking.ts). They share the gift
+   table; their codes start with BK and their statuses are their own, so the
+   gift sweeps never pick them up. */
+
+export type Booking = {
+  code: string;
+  token: string;
+  /** held: time kept, waiting for payment. placing: paid, being put into Acuity. booked: done. expired: never paid, time released. stuck: paid, but Acuity wouldn't take it (the studio is emailed). */
+  status: "held" | "placing" | "booked" | "expired" | "stuck";
+  session: string;
+  typeId: number;
+  name: string;
+  price: number;
+  /** Acuity's own form, e.g. 2026-12-15T09:00:00+0800. */
+  time: string;
+  calendarId: number;
+  blockId?: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  createdAt: string;
+  paidAt?: string;
+  squareOrder?: string;
+  squareLink?: string;
+  /** Square's checkout page for this booking. */
+  squareUrl?: string;
+  appointment?: number;
+  /** Acuity's page for this booking: change, cancel, add to calendar. */
+  manage?: string;
+  /** True if Acuity shows it as paid (with a one-use code); otherwise it is marked paid in the booking's notes. */
+  paidInAcuity?: boolean;
+  log?: { at: string; what: string }[];
+};
+
+export const getBooking = (code: string) => getGift(code) as unknown as Promise<Booking | null>;
+export const putNewBooking = (b: Booking) => putNewGift(b as unknown as Gift);
+export const updateBooking = (code: string, fields: Partial<Booking>, from?: Booking["status"], note?: string) =>
+  updateGift(code, fields as unknown as Partial<Gift>, from as unknown as Gift["status"], note);
+
+/** Bookings from the last two days that still need something: unpaid holds, and paid ones not yet in Acuity. */
+export async function openBookings(): Promise<Booking[]> {
+  const since = new Date(Date.now() - 2 * 864e5).toISOString();
+  const out: Booking[] = [];
+  let start: Record<string, any> | undefined;
+  do {
+    const r = await db.send(
+      new ScanCommand({
+        TableName: TABLE(),
+        FilterExpression: "(#s = :held OR #s = :placing) AND createdAt > :since",
+        ExpressionAttributeNames: { "#s": "status" },
+        ExpressionAttributeValues: { ":held": "held", ":placing": "placing", ":since": since },
+        ExclusiveStartKey: start,
+      }),
+    );
+    out.push(...((r.Items as Booking[]) ?? []));
+    start = r.LastEvaluatedKey;
+  } while (start);
+  return out;
 }
 
 export async function getGift(code: string): Promise<Gift | null> {

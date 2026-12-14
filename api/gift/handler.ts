@@ -4,6 +4,8 @@
 //   GET  /api/gift/order     ?c=&t= → the gift, for the thank-you page (completes it if paid)
 //   GET  /api/gift/view      ?c=&t= → certificate fields for the mobile certificate
 //   GET  /api/gift/pdf       ?c=&t= → printable PDF
+//   POST /api/gift/booking-answers  the questions asked after a booking is paid (./answers.ts)
+//   GET  /api/gift/book-days, book-times, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
 // minutes: completes paid gifts whose buyer closed the tab before returning,
@@ -17,6 +19,8 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
+import { saveAnswers } from "./answers";
+import { bookDays, bookTimes, bookingStatus, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
@@ -57,6 +61,25 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     if (route === "POST /api/gift/checkout") {
       if (!(await underLimit(visitorIp(event), 10))) return json(429, { error: "Too many attempts. Please try again in an hour, or call us on 0432 569 077." });
       return await checkout(raw);
+    }
+    if (route === "POST /api/gift/booking-answers") {
+      if (!(await underLimit(visitorIp(event), 20, "answers"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      const r = await saveAnswers(raw);
+      return json(r.status, r.body);
+    }
+    if (route === "GET /api/gift/book-days" || route === "GET /api/gift/book-times") {
+      if (!(await underLimit(visitorIp(event), 400, "times"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      const r = route.endsWith("days") ? await bookDays(query.get("s"), query.get("m")) : await bookTimes(query.get("s"), query.get("d"));
+      return json(r.status, r.body);
+    }
+    if (route === "POST /api/gift/book-start") {
+      if (!(await underLimit(visitorIp(event), 12, "book"))) return json(429, { error: "Too many attempts. Please try again in an hour, or call us on 0432 569 077." });
+      const r = await startBooking(raw);
+      return json(r.status, r.body);
+    }
+    if (route === "GET /api/gift/book-status") {
+      const r = await bookingStatus(query.get("b") ?? "", t);
+      return json(r.status, r.body);
     }
     if (route === "GET /api/gift/order") return await order(c, t);
     if (route === "GET /api/gift/view") return await view(c, t);
@@ -293,7 +316,14 @@ async function direct(event: HttpEvent) {
         console.error("sweep deliver", g.code, e);
       }
     }
-    return { pending: pending.length, completed: done, delivered: sent };
+    // Sessions booked on the site: book the paid ones, release the times nobody paid for.
+    let bookings: unknown = null;
+    try {
+      bookings = await sweepBookings();
+    } catch (e) {
+      console.error("sweep bookings", e);
+    }
+    return { pending: pending.length, completed: done, delivered: sent, bookings };
   }
   if (event.action === "check") {
     // Setup check: which connections work (no secrets returned).

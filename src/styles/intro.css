@@ -250,7 +250,6 @@
 }
 
 .io-fam__photo {
-  grid-row: span 2;
   min-height: 420px;
 }
 
@@ -310,6 +309,42 @@
 .io-muted {
   margin: 18px 0 0 !important;
   color: var(--ink-soft);
+}
+
+/* Heading, PNF and tagline on the left; the two lists on the right. */
+.io-why .io-pn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+
+.io-why .io-vs {
+  margin-top: 0;
+}
+
+.io-why .io-vs > div {
+  padding: clamp(20px, 2.4vw, 32px);
+  border-radius: 24px;
+  background: var(--white);
+}
+
+.io-why .io-vs__yes {
+  background: var(--navy) !important;
+  color: var(--white);
+}
+
+.io-why .io-vs__yes h3 {
+  color: var(--white);
+}
+
+.io-why .io-vs h3 {
+  font-size: clamp(1.3rem, 2vw, 1.8rem);
+}
+
+.io-why .io-vs li {
+  margin-bottom: 12px;
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
 }
 
 .io-tag {
@@ -497,6 +532,19 @@
   color: var(--white);
   font-size: 0.875rem;
   font-weight: 700;
+}
+
+/* The price beside what it saves. */
+.io-cost {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  margin-bottom: 18px;
+}
+
+.io-cost .io-save {
+  margin-bottom: 0;
 }
 
 .io-ticks {
@@ -883,9 +931,329 @@
   color: var(--on-dark-soft);
 }
 
+/* ───────── One screen each ─────────
+   On laptops and desktops every section is exactly one screen tall (as on
+   the home page): the tiles stretch to fill it, and type and spacing shrink
+   with the screen's height so the content always fits. */
+
+@media (min-width: 900px) and (min-height: 640px) {
+  .io {
+    --io-pad: clamp(20px, min(4vw, 5svh), 56px);
+  }
+
+  .io-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: min(100svh - 2 * var(--frame), 1000px);
+  }
+
+  /* Side-by-side sections keep their columns; their one row fills the screen. */
+  .io-hero,
+  .io-fam,
+  .io-deal,
+  .io-seed,
+  .io-fin {
+    align-items: stretch;
+  }
+
+  .io-fam {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+
+  @media (max-width: 1279.98px) {
+    .io-hero {
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+    }
+  }
+
+  .io-deal {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .io-seed {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  }
+
+  .io-fin {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+
+  /* Text tiles: content centred in the height. */
+  .io-pn {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+
+  /* Buttons and pills keep their own width in a centred tile. */
+  .io-pn > .btn,
+  .io-pn > .io-save {
+    align-self: flex-start;
+  }
+
+  .io-flow > .btn {
+    align-self: center;
+  }
+
+  .io-why .io-pn,
+  .io-faq {
+    display: grid;
+  }
+
+  .io-why .io-pn {
+    align-items: stretch;
+  }
+
+  .io-why__head {
+    align-self: center;
+  }
+
+  .io-why .io-h2 {
+    font-size: clamp(2.3rem, min(4.8vw, 8.6svh), 5rem);
+  }
+
+  .io-why .io-tag {
+    font-size: clamp(1.5rem, min(2.6vw, 4.4svh), 2.4rem);
+  }
+
+  .io-why .io-vs > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(24px, 3vw, 48px);
+  }
+
+  .io-why .io-vs h3 {
+    margin-bottom: clamp(14px, 3svh, 28px) !important;
+    font-size: clamp(1.4rem, min(2.4vw, 4.2svh), 2.2rem);
+  }
+
+  .io-why .io-vs li {
+    margin-bottom: clamp(10px, 2.2svh, 20px);
+    font-size: clamp(1.02rem, min(1.4vw, 2.4svh), 1.3rem);
+  }
+
+  .io-faq {
+    align-items: center;
+  }
+
+  .io-pick {
+    height: 100%;
+  }
+
+  /* Photos fill their tile instead of setting its height. */
+  .io-hero__photo,
+  .io-fam__photo,
+  .io-fin__photo {
+    min-height: 0;
+  }
+
+  .io-h2 {
+    font-size: clamp(2rem, min(5vw, 7.2svh), 3.9rem);
+  }
+
+  .io-pre {
+    font-size: clamp(1.7rem, min(3.4vw, 4.6svh), 2.75rem);
+  }
+
+  .io p {
+    margin-bottom: clamp(8px, 1.6svh, 14px);
+  }
+
+  /* First screen */
+  .io-hero__title {
+    font-size: clamp(2.3rem, min(5.2vw, 7.8svh), 5.25rem);
+  }
+
+  .io-hero__lead {
+    margin: clamp(10px, 2.4svh, 22px) 0 !important;
+    font-size: clamp(1rem, min(1.4vw, 2.2svh), 1.19rem);
+  }
+
+  .io-price {
+    margin-bottom: clamp(10px, 2.4svh, 24px);
+  }
+
+  .io-price s {
+    font-size: clamp(1.4rem, 3.4svh, 1.9rem);
+  }
+
+  .io-note {
+    margin-top: clamp(6px, 1.3svh, 12px) !important;
+  }
+
+  .io-dots {
+    margin-top: clamp(10px, 2.4svh, 22px);
+  }
+
+  .io-badge {
+    width: clamp(110px, 17svh, 150px);
+    height: clamp(110px, 17svh, 150px);
+  }
+
+  .io-badge b {
+    font-size: clamp(2.1rem, 5.4svh, 3rem);
+  }
+
+  /* Sound familiar? */
+  .io-fam__list {
+    margin: clamp(12px, 2.8svh, 26px) 0 clamp(10px, 2.4svh, 22px);
+  }
+
+  .io-fam__list li {
+    padding-block: clamp(8px, 1.5svh, 13px);
+  }
+
+  .io-fam__list li::before {
+    top: calc(clamp(8px, 1.5svh, 13px) + 6px);
+  }
+
+  /* Your 30 minutes */
+  .io-pick__lead {
+    margin-top: clamp(8px, 2svh, 18px) !important;
+  }
+
+  .io-chips {
+    margin: clamp(12px, 2.6svh, 24px) 0 10px;
+  }
+
+  .io-chip {
+    min-height: clamp(40px, 5.4svh, 46px);
+  }
+
+  .io-step {
+    padding: clamp(10px, 2svh, 18px) 0;
+  }
+
+  .io-num {
+    width: clamp(40px, 6svh, 52px);
+    height: clamp(40px, 6svh, 52px);
+  }
+
+  .io-step {
+    grid-template-columns: clamp(40px, 6svh, 52px) minmax(0, 1fr);
+  }
+
+  /* The offer and our promise */
+  .io-big {
+    margin: clamp(4px, 1svh, 10px) 0 clamp(2px, 0.6svh, 6px) !important;
+    font-size: clamp(3.6rem, min(11vw, 12.5svh), 8.75rem);
+  }
+
+  .io-cost {
+    margin-bottom: clamp(10px, 2.4svh, 22px);
+  }
+
+  .io-ticks {
+    margin-bottom: clamp(12px, 2.8svh, 26px);
+  }
+
+  .io-ticks li {
+    padding-block: clamp(5px, 1svh, 9px);
+  }
+
+  .io-ticks li::before {
+    top: calc(clamp(5px, 1svh, 9px) + 2px);
+  }
+
+  .io-promise {
+    padding: clamp(10px, 2svh, 18px) 0;
+  }
+
+  .io-h2--gap {
+    margin-bottom: clamp(10px, 2.4svh, 22px) !important;
+  }
+
+  /* Three easy steps */
+  .io-steps {
+    margin: clamp(20px, 4.4svh, 44px) 0 clamp(18px, 3.6svh, 36px);
+  }
+
+  .io-c {
+    width: clamp(56px, 9svh, 80px);
+    height: clamp(56px, 9svh, 80px);
+    margin-bottom: clamp(12px, 2.4svh, 22px);
+    font-size: clamp(1.6rem, 3.6svh, 2.1rem);
+  }
+
+  .io-steps::before {
+    top: clamp(28px, 4.5svh, 40px);
+  }
+
+  /* Who it's for: the cards fill what the heading leaves. */
+  .io-frame:has(.io-who) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .io-who__head {
+    padding-block: clamp(12px, 2.6svh, 36px) 4px;
+  }
+
+  .io-who article {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .io-who__photo {
+    aspect-ratio: auto;
+    min-height: 120px;
+  }
+
+  .io-who article > div:last-child {
+    padding: clamp(14px, 2.4svh, 22px) 24px clamp(16px, 2.8svh, 26px);
+  }
+
+  /* After your first visit */
+  .io-seed__p {
+    font-size: clamp(1rem, 2.1svh, 1.125rem);
+  }
+
+  .io-seed .io-h2 + .io-seed__p,
+  .io-seed__tag {
+    margin-top: clamp(10px, 2.4svh, 22px) !important;
+  }
+
+  .io-lad__card {
+    width: min(240px, 62%, 22svh * 1.585);
+    margin-bottom: clamp(8px, 2svh, 20px);
+  }
+
+  .io-row {
+    padding-block: clamp(7px, 1.4svh, 13px);
+  }
+
+  /* Questions */
+  .io-q {
+    margin-bottom: clamp(6px, 1svh, 10px);
+  }
+
+  .io-q summary {
+    padding-block: clamp(11px, 2svh, 20px);
+    font-size: clamp(1rem, 2svh, 1.125rem);
+  }
+
+  .io-q p {
+    padding-bottom: clamp(12px, 2svh, 20px);
+  }
+
+  /* Ready when you are */
+  .io-fin__title {
+    font-size: clamp(2rem, min(4.6vw, 7.4svh), 3.75rem);
+  }
+
+  .io-fin__p {
+    margin: clamp(10px, 2.4svh, 22px) 0 clamp(12px, 2.8svh, 26px) !important;
+  }
+
+  .io-info {
+    margin-top: clamp(12px, 2.6svh, 24px);
+  }
+}
+
 /* ───────── Tablets and phones ───────── */
 
-@media (max-width: 900px) {
+@media (max-width: 899.98px) {
   .io-pick {
     grid-template-columns: 1fr;
   }
@@ -894,6 +1262,7 @@
 @media (max-width: 860px) {
   .io-hero,
   .io-fam,
+  .io-why .io-pn,
   .io-deal,
   .io-seed,
   .io-faq,

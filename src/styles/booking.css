@@ -112,10 +112,11 @@
   box-shadow: 0 18px 50px -28px rgb(6 49 78 / 0.35);
 }
 
+/* As tall as the step inside it (Acuity reports its height; see
+   BookingEmbed), so the page scrolls and the frame never does. */
 .booking__frame iframe {
   display: block;
   width: 100%;
-  min-height: 720px;
   border: 0;
 }
 
@@ -200,213 +201,19 @@ body:has(.booking) .quick__book {
   .booking__before { flex-direction: column; gap: 6px; margin-inline: 12px; }
 }
 
-/* Who the visitor is matched with: the question before the scheduler, then
-   the therapist's card above it. */
-.match {
+/* Every session, when none has been picked yet. */
+.pick {
   padding: clamp(22px, 4vw, 44px);
 }
 
-.match__q {
-  min-width: 0;
+.pick__title {
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.match__title {
-  margin: 0;
-  padding: 0;
   font-family: var(--font-display), "Arial Black", sans-serif;
   font-weight: 400;
   font-size: clamp(1.4rem, 2.6vw, 1.9rem);
   line-height: 1.05;
   text-transform: uppercase;
   color: var(--navy);
-}
-
-.match__note {
-  margin: 8px 0 0;
-  color: var(--ink-soft);
-}
-
-.match__options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.match__option {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 10px 16px;
-  border: 1.5px solid var(--rule);
-  border-radius: var(--radius);
-  color: var(--navy);
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.match__option:hover {
-  border-color: var(--blue);
-}
-
-.match__option:has(:checked) {
-  border-color: var(--blue);
-  background: var(--rose);
-}
-
-.match__option:has(:focus-visible) {
-  outline: 3px solid var(--blue);
-  outline-offset: 2px;
-}
-
-.match__option input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--blue);
-}
-
-/* The card comes in on the left; the button keeps its place on the right. */
-.match__end {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  min-height: 72px;
-  margin-top: 22px;
-}
-
-.match .btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.booking__with {
-  /* Clear of the fixed header. */
-  scroll-margin-top: calc(var(--header-h) + var(--frame) + 16px);
-  margin: 0 0 16px;
-  padding: 12px 22px 12px 12px;
-  border-radius: clamp(18px, 2.4vw, 28px);
-  background: var(--white);
-  outline: none;
-}
-
-/* The therapist's card: photo, name, then the phone number and "Change answer". */
-.with {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 16px;
-  color: var(--navy);
-}
-
-.with__photo {
-  flex: none;
-  width: 72px;
-  height: 72px;
-  border-radius: var(--radius);
-  object-fit: cover;
-}
-
-.with__who {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-}
-
-.with__name {
-  font-family: var(--font-display), "Arial Black", sans-serif;
-  font-weight: 400;
-  font-size: clamp(1.5rem, 2.8vw, 1.9rem);
-  line-height: 1;
-  letter-spacing: 0.005em;
-  text-transform: uppercase;
-}
-
-.with__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 22px;
-  margin-left: auto;
-}
-
-.with__call {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: var(--rose);
-  color: var(--navy);
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background 0.2s, color 0.2s;
-}
-
-.with__call:hover {
-  background: var(--navy);
-  color: var(--white);
-}
-
-.with__call svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-}
-
-.booking__change {
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--navy);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-@media (max-width: 719.98px) {
-  .booking__with {
-    padding: 12px;
-    border-radius: 16px;
-  }
-
-  /* The number and "Change answer" share a line under the photo and name. */
-  .with__actions {
-    flex: 1 0 100%;
-    justify-content: space-between;
-    gap: 4px 12px;
-    margin-left: 0;
-  }
-
-  .with__call {
-    padding: 0 14px;
-  }
-
-  .with__call-words {
-    display: none;
-  }
-
-  .match__end {
-    flex-direction: column;
-    align-items: stretch;
-    min-height: 0;
-  }
-}
-
-/* Every session, when none has been picked yet. */
-.pick {
-  padding: clamp(22px, 4vw, 44px);
 }
 
 .pick__group {
@@ -459,4 +266,775 @@ body:has(.booking) .quick__book {
 .pick__price {
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* ───────── The four steps (see BookingEmbed) ─────────
+   A map above the scheduler: 1 to 3 happen in Acuity, 4 on this page. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.6);
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.steps__n {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.steps__name small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.steps li.is-done {
+  color: var(--navy);
+}
+
+.steps li.is-done .steps__n {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--white);
+}
+
+.steps li.is-now {
+  background: var(--white);
+  color: var(--navy);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.steps li.is-now .steps__n {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--white);
+}
+
+@media (max-width: 719.98px) {
+  .steps {
+    margin-inline: 12px;
+    gap: 4px;
+  }
+
+  .steps li {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    text-align: center;
+    font-size: 0.74rem;
+  }
+
+  .steps__name small {
+    display: block;
+  }
+}
+
+/* ───────── Step 4: about you (SessionQuestions) ───────── */
+.sq {
+  padding: clamp(22px, 4vw, 44px);
+  color: var(--navy);
+}
+
+.sq__booked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 22px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #e5f5ec;
+  color: #0d5a32;
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+
+.sq__tick {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 0 14px;
+  border-radius: 50%;
+  background: #1f9d5b;
+  color: var(--white);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sq__tick--sm {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.sq__progress {
+  height: 6px;
+  margin: 0 0 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--rose);
+}
+
+.sq__progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+}
+
+.sq__title {
+  margin: 6px 0 8px;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.sq__lead {
+  max-width: 60ch;
+  margin: 0 0 10px;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.sq__q {
+  min-width: 0;
+  margin: 22px 0 0;
+  padding: 0;
+  border: 0;
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+
+.sq__q legend,
+.sq__label {
+  display: block;
+  margin: 0 0 10px;
+  padding: 0;
+  font-size: 1.04rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.sq__opt-note {
+  margin-left: 6px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.sq__why {
+  margin: -6px 0 10px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.sq__opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sq__opt {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.sq__opt input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.sq__opt span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--rule);
+  border-radius: 999px;
+  background: var(--white);
+  font-size: 0.95rem;
+  font-weight: 600;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.sq__opt:hover span {
+  border-color: var(--blue);
+}
+
+.sq__opt input:checked + span {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--white);
+}
+
+.sq__opt--chip input:checked + span::before {
+  content: "✓";
+  margin-right: 6px;
+}
+
+.sq__opt input:focus-visible + span {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.sq__none {
+  margin-bottom: 10px;
+}
+
+.sq__text {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--rule);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.sq__none + .sq__text {
+  margin-top: 0;
+}
+
+textarea.sq__text {
+  resize: vertical;
+  min-height: 88px;
+}
+
+.sq__select {
+  max-width: 340px;
+  margin-top: 0;
+}
+
+.sq__text:focus {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+}
+
+.sq__agree {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--rose);
+}
+
+.sq__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  cursor: pointer;
+  scroll-margin-top: calc(var(--header-h) + 24px);
+}
+
+.sq__check input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--navy);
+}
+
+.sq__check a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+/* An answer still to give, after "Save and finish". */
+.sq__q--missing legend,
+.sq__q--missing.sq__check {
+  color: var(--red-deep);
+}
+
+.sq__q--missing .sq__opt span,
+.sq__q--missing textarea {
+  border-color: var(--red);
+}
+
+.sq__alert {
+  margin: 18px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fdecea;
+  color: var(--red-deep);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.sq__alert a {
+  color: inherit;
+}
+
+.sq__save {
+  width: 100%;
+  margin-top: 22px;
+}
+
+.sq__save[disabled] {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
+}
+
+.sq__small {
+  margin: 10px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.sq--done {
+  text-align: center;
+}
+
+.sq--done .sq__tick {
+  margin-inline: auto;
+}
+
+.sq--done .sq__lead {
+  margin-inline: auto;
+}
+
+.sq__bring {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+  margin: 18px auto 0;
+  padding: 16px 18px;
+  list-style: none;
+  border-radius: 14px;
+  background: var(--rose);
+  text-align: left;
+  font-size: 0.96rem;
+  line-height: 1.45;
+}
+
+.sq__bring li::before {
+  content: "✓ ";
+  color: var(--blue);
+  font-weight: 700;
+}
+
+/* Under the "all set" panel, Acuity's confirmation (add to calendar, change the booking). */
+.sq--done + iframe {
+  border-top: 1px solid var(--rule);
+}
+
+/* ───────── Booking on the site: time, details (BookFlow) ───────── */
+.bf {
+  padding: clamp(22px, 4vw, 44px);
+  color: var(--navy);
+}
+
+.bf__lead {
+  max-width: 56ch;
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.bf__lead a {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+/* The days with a free time, in a row that scrolls sideways. */
+.bf__days {
+  display: flex;
+  gap: 8px;
+  margin: 16px calc(-1 * clamp(22px, 4vw, 44px)) 0;
+  padding: 4px clamp(22px, 4vw, 44px) 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.bf__day {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 2px;
+  width: 68px;
+  padding: 10px 0;
+  border: 1.5px solid var(--rule);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.1;
+  scroll-snap-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.bf__day strong {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.bf__day:hover {
+  border-color: var(--blue);
+}
+
+.bf__day.is-on {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--white);
+}
+
+.bf__day--more {
+  border-style: dashed;
+  color: var(--blue);
+}
+
+.bf__date {
+  margin: 8px 0 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.bf__times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.bf__time {
+  min-height: 48px;
+  border: 1.5px solid var(--rule);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.bf__time:hover {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: var(--white);
+}
+
+.bf__day:focus-visible,
+.bf__time:focus-visible,
+.bf__code button:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.bf__wait {
+  height: 120px;
+  margin-top: 16px;
+  border-radius: 14px;
+  background: linear-gradient(100deg, var(--white) 40%, var(--rose) 50%, var(--white) 60%) 0 0 / 200% 100%;
+  animation: booking-shimmer 1.4s linear infinite;
+}
+
+.bf__code {
+  margin: 26px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+}
+
+.bf__code button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The time they chose, above their details. */
+.bf__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--rose);
+}
+
+.bf__chosen > span {
+  display: grid;
+  gap: 2px;
+}
+
+.bf__chosen strong {
+  font-size: 1.08rem;
+}
+
+.bf__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.bf__field {
+  display: grid;
+  gap: 6px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.bf__field small {
+  margin-left: 4px;
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.bf__field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1.5px solid var(--rule);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.bf__field input:focus {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: 0;
+}
+
+.bf__pay {
+  width: 100%;
+  margin-top: 22px;
+}
+
+.bf__pay[disabled] {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
+}
+
+.bf__small {
+  margin: 10px 0 0;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+/* Back from Square. */
+.bf--back {
+  display: grid;
+  justify-items: center;
+  padding-block: clamp(40px, 8vw, 80px);
+  text-align: center;
+}
+
+.bf__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.bf__spin {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 18px;
+  border: 4px solid var(--rose);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: bf-spin 0.9s linear infinite;
+}
+
+@keyframes bf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bf__spin,
+  .bf__wait {
+    animation: none;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .bf__fields {
+    grid-template-columns: 1fr;
+  }
+
+  .bf__times {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* The studio's own form marks: a required answer, and the "Your therapist" part. */
+.sq__req {
+  color: var(--red, #e5392d);
+  font-weight: 700;
+}
+
+.sq__sub {
+  margin: 30px 0 4px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.sq__sub + .sq__why {
+  margin: 0;
+}
+
+.sq__q--sub {
+  margin-top: 14px;
+}
+
+/* The session being booked, with its photo, above the times. */
+.bf__card {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin: 0 0 24px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--rose);
+}
+
+.bf__card img {
+  flex: none;
+  width: clamp(104px, 22vw, 168px);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.bf__card > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bf__card strong {
+  font-size: 1.08rem;
+}
+
+.bf__card span {
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.bf__card p {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 520px) {
+  .bf__card p {
+    display: none;
+  }
+}
+
+/* The chosen time, above Acuity's scheduler. */
+.bf__chosen--frame {
+  margin: clamp(14px, 3vw, 24px) clamp(14px, 3vw, 24px) 0;
+}
+
+/* Each session's photo in the list, as Acuity's own list has it. */
+.pick__row {
+  flex-wrap: nowrap;
+}
+
+.pick__img {
+  flex: none;
+  width: clamp(84px, 18vw, 132px);
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.pick__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.pick__price {
+  flex: none;
+  text-align: right;
+}
+
+@media (max-width: 520px) {
+  .pick__row {
+    flex-wrap: wrap;
+  }
+
+  .pick__name {
+    flex: 1 1 50%;
+  }
+
+  .pick__price {
+    flex-basis: 100%;
+    text-align: left;
+  }
 }

@@ -1,0 +1,125 @@
+// POST /api/gift/booking-answers: the questions asked after payment, saved on
+// the booking in Acuity (see src/lib/session-questions.ts).
+//
+//   { appointment: "<Acuity appointment id>", answers: Answers } → { ok: true }
+//
+// The id comes from Acuity's confirmation page (infra/acuity-conversion-code.html).
+// It isn't secret, so answers are only taken for a booking that is still to
+// come, in a session that asks them, and only once: a booking that already
+// has answers is left alone. Answers go into the booking's own (internal)
+// forms; if Acuity refuses that, into its notes; if that fails too, they are
+// emailed to the studio, so they are never lost.
+import { ASKING_TYPES, FIELDS, GENDERS, HEARD_FROM, STRETCH_TYPES, type Answers } from "../../src/lib/session-questions";
+import { acuity, sendMail } from "./services";
+
+const STUDIO = "info@stretchflex.au";
+const MARK = "Before your session (answered online after payment)";
+
+type Result = { status: number; body: Record<string, unknown> };
+const ok = (body: Record<string, unknown> = {}): Result => ({ status: 200, body: { ok: true, ...body } });
+const no = (status: number, error: string): Result => ({ status, body: { error } });
+
+const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f<>]/g, " ").trim().slice(0, max);
+
+/** The answers as the page sent them, checked; null if a required one is missing. */
+function read(input: Record<string, unknown>, stretch: boolean): Answers | null {
+  const a = (input ?? {}) as Record<string, unknown>;
+  const answers: Answers = {
+    firstVisit: a.firstVisit === "no" ? "no" : "yes",
+    health: text(a.health, 2000),
+    focus: text(a.focus, 2000),
+    socks: a.socks === true,
+    policy: a.policy === true,
+    heardFrom: HEARD_FROM.includes(a.heardFrom as never) ? String(a.heardFrom) : "",
+    gender: GENDERS.includes(a.gender as never) ? String(a.gender) : "",
+  };
+  if (!answers.health || !answers.socks || !answers.policy) return null;
+  if (stretch && !answers.gender) return null;
+  return answers;
+}
+
+/** What a booking holds for one question, "" if nothing. */
+const held = (appt: Record<string, any>, field: number) =>
+  String(((appt.forms ?? []) as any[]).flatMap((f) => f.values ?? []).find((v: any) => Number(v.fieldID) === field)?.value ?? "").trim();
+
+/** The same answers as lines of text, for notes and the email. */
+function lines(a: Answers, stretch: boolean) {
+  return [
+    `First visit: ${a.firstVisit === "yes" ? "Yes" : "No"}`,
+    `Injuries, surgery or health conditions: ${a.health}`,
+    `Would like to work on: ${a.focus || "(not given)"}`,
+    `Will bring clean socks: Yes`,
+    `Agrees to the cancellation policy: Yes`,
+    `Heard about StretchFLEX: ${a.heardFrom || "(not given)"}`,
+    ...(stretch ? [`Gender: ${a.gender}`] : []),
+  ];
+}
+
+export async function saveAnswers(raw: string): Promise<Result> {
+  let input: Record<string, unknown>;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    return no(400, "Bad request");
+  }
+  const id = String(input.appointment ?? "");
+  if (!/^\d{1,12}$/.test(id)) return no(400, "Bad request");
+
+  let appt: Record<string, any>;
+  try {
+    appt = await acuity(`appointments/${id}`);
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return no(422, "We couldn't find that booking. Please call us on 0432 569 077.");
+    throw e;
+  }
+  const type = Number(appt.appointmentTypeID);
+  if (!ASKING_TYPES.includes(type)) return no(422, "This booking doesn't need these questions.");
+  if (new Date(appt.datetime).getTime() < Date.now()) return no(422, "This booking has already happened.");
+
+  const stretch = STRETCH_TYPES.includes(type);
+  const answers = read(input.answers as Record<string, unknown>, stretch);
+  if (!answers) return no(400, "Please answer the questions marked as required.");
+
+  // Answered already (a second tap, or the page reloaded): keep the first answers.
+  if (held(appt, FIELDS.health) || String(appt.notes ?? "").includes(MARK)) return ok({ already: true });
+
+  const fields = [
+    { id: FIELDS.firstVisit, value: answers.firstVisit },
+    { id: FIELDS.health, value: answers.health },
+    { id: FIELDS.focus, value: answers.focus },
+    { id: FIELDS.socks, value: "yes" },
+    { id: FIELDS.policy, value: "yes" },
+    { id: FIELDS.heardFrom, value: answers.heardFrom },
+    ...(stretch ? [{ id: FIELDS.gender, value: answers.gender }] : []),
+  ].filter((f) => f.value); // an optional question left blank stays blank
+
+  // Acuity can answer "saved" and still drop answers for a form it won't take, so the answer is read back.
+  try {
+    const saved = await acuity(`appointments/${id}?admin=true&noEmail=true`, { method: "PUT", body: { fields } });
+    if (held(saved, FIELDS.health)) return ok();
+    console.error("answers not kept in forms", id);
+  } catch (e) {
+    console.error("answers into forms", id, e);
+  }
+
+  const written = [MARK, ...lines(answers, stretch)].join("\n");
+  try {
+    const notes = String(appt.notes ?? "").trim();
+    const saved = await acuity(`appointments/${id}?admin=true&noEmail=true`, { method: "PUT", body: { notes: notes ? `${notes}\n\n${written}` : written } });
+    if (String(saved.notes ?? "").includes(MARK)) return ok();
+    console.error("answers not kept in notes", id);
+  } catch (e) {
+    console.error("answers into notes", id, e);
+  }
+
+  const who = `${text(appt.firstName, 60)} ${text(appt.lastName, 60)}`.trim();
+  const when = `${text(appt.date, 40)} ${text(appt.time, 20)}`.trim();
+  const body = [`${who}, ${text(appt.type, 80)}, ${when} (Acuity booking ${id})`, "", ...lines(answers, stretch)].join("\n");
+  await sendMail({
+    to: STUDIO,
+    subject: `Before your session: ${who || `booking ${id}`}`,
+    text: `${body}\n\nAcuity didn't take these answers, so please add them to the booking.`,
+    html: `<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;")}\n\nAcuity didn't take these answers, so please add them to the booking.</pre>`,
+  });
+  return ok();
+}

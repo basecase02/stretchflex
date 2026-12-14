@@ -95,8 +95,8 @@ export function trackCall() {
    booking being made. The code in infra/acuity-conversion-code.html, pasted
    into Acuity (Integrations → Custom Conversion Tracking), tells the page. */
 
-/** `appointment` is false for a package or gift bought in the scheduler. */
-export type Booked = { order: string; appointment: boolean; name: string; value: number | null };
+/** `appointment` is false for a package or gift bought in the scheduler; `id` is Acuity's own id for it. */
+export type Booked = { order: string; id: string; appointment: boolean; name: string; value: number | null };
 
 const clean = (value: unknown) => {
   const text = typeof value === "string" || typeof value === "number" ? String(value).slice(0, 120).trim() : "";
@@ -125,6 +125,7 @@ export function readBooked(data: unknown): Booked | null {
   const amount = clean(price).replace(/[^\d.]/g, "");
   return {
     order: `${clean(type) || "appointment"}-${order}`,
+    id: order,
     appointment: clean(type) !== "order",
     name: clean(name) || "Package or gift",
     value: amount && Number.isFinite(Number(amount)) ? Number(amount) : null,

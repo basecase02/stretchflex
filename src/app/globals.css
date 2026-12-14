@@ -2768,12 +2768,18 @@ button {
 /* ───────────────────────── One screen per section ─────────────────────────
    With room to spare, each main panel fills the screen. */
 
+/* One screen per section on laptops and desktops, on every page: a section
+   at least as tall as the screen, its content centred. (Sections with more
+   than a screen of content, such as long question lists, still grow.)
+   The booking page, the gift checkout and the membership small print keep
+   their own height; the $45 page sizes its own sections (intro.css). */
 @media (min-width: 900px) and (min-height: 640px) {
   .sessions,
   .benefits,
   .first,
   .reviews,
-  .contact {
+  .contact,
+  main > section.panel:not(.hero, .booking, .gco, .mship-print) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     align-content: center;

@@ -94,8 +94,19 @@ export function IntroOffer() {
         <div className="io-ph io-fam__photo">
           <Photo src="/images/intro/tension.jpg" alt="Therapist easing a client into an assisted neck and shoulder stretch" sizes="(min-width: 860px) 42vw, 100vw" />
         </div>
+      </section>
+
+      {/* ───────── On your own, or with your therapist ───────── */}
+      <section className="panel io-frame io-why">
         <div className="io-pn io-pn--lt">
-          <h3 className="display io-h3">Why the lounge-room floor only gets you so far</h3>
+          <div className="io-why__head">
+            <h2 className="display io-h2">Why the lounge-room floor only gets you so far</h2>
+            <p className="io-muted">
+              Many sessions use PNF: you gently push against your therapist’s resistance for a few seconds, then relax and ease a little further
+              into the stretch.
+            </p>
+            <p className="display io-tag">You breathe. We do the work.</p>
+          </div>
           <div className="io-vs">
             <div className="io-vs__no">
               <h3 className="display">On your own</h3>
@@ -114,11 +125,6 @@ export function IntroOffer() {
               </ul>
             </div>
           </div>
-          <p className="io-muted">
-            Many sessions use PNF: you gently push against your therapist’s resistance for a few seconds, then relax and ease a little further
-            into the stretch.
-          </p>
-          <p className="display io-tag">You breathe. We do the work.</p>
         </div>
       </section>
 
@@ -136,11 +142,15 @@ export function IntroOffer() {
           <h2 className="display io-h2">
             One session. <span className="hand">No</span> catch.
           </h2>
-          <p className="display io-big">$45</p>
-          <p className="io-was">
-            Regular price <s>$65</s>
-          </p>
-          <span className="io-save">You save $20</span>
+          <div className="io-cost">
+            <p className="display io-big">$45</p>
+            <div>
+              <p className="io-was">
+                Regular price <s>$65</s>
+              </p>
+              <span className="io-save">You save $20</span>
+            </div>
+          </div>
           <ul className="io-ticks">
             <li>30 minutes, one-on-one</li>
             <li>Check-in and a look at how you move</li>
@@ -348,7 +358,8 @@ export function IntroOffer() {
                 "Give us at least 48 hours’ notice for a full refund. With 24 to 48 hours’ notice you’ll receive a 50% refund. Cancellations with less than 24 hours’ notice, and missed appointments, are not refunded.",
               ],
             ].map(([q, a], i) => (
-              <details className="io-q" key={q} open={i === 0}>
+              // One answer open at a time, so the questions stay one screen tall.
+              <details className="io-q" key={q} name="io-faq" open={i === 0}>
                 <summary>{q}</summary>
                 <p>{a}</p>
               </details>
