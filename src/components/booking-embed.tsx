@@ -68,6 +68,8 @@ export function BookingEmbed() {
   const [height, setHeight] = useState<number | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const firstLoad = useRef(0);
+  /** When the scheduler first reported its height, and the height of its first step ("Your information"). */
+  const sized = useRef({ first: 0, base: 0 });
 
   // The query string is read in the browser, so this page stays static.
   useEffect(() => {
@@ -100,6 +102,7 @@ export function BookingEmbed() {
   useEffect(() => {
     setHeight(null);
     setFrameStep(2);
+    sized.current = { first: 0, base: 0 };
     firstLoad.current = 0;
   }, [src]);
 
@@ -133,8 +136,17 @@ export function BookingEmbed() {
       if (typeof event.data === "string") {
         const [kind, value, behavior] = event.data.split(":");
         const px = parseInt(value, 10);
-        if (kind === "sizing" && px > 150) setHeight(px);
-        else if (kind === "scrollTo" && !Number.isNaN(px)) scrollTo(px, behaviorOf(behavior), true);
+        if (kind === "sizing" && px > 150) {
+          setHeight(px);
+          // Acuity doesn't say which step it is on, only how tall it is. Its payment step is a
+          // different height from "Your information", so a real change in height is the step
+          // changing; going back to the first height is going back.
+          const now = Date.now();
+          const was = sized.current;
+          if (!was.first) was.first = now;
+          if (now - was.first < 2500) was.base = px;
+          else setFrameStep(Math.abs(px - was.base) > 150 ? 3 : 2);
+        } else if (kind === "scrollTo" && !Number.isNaN(px)) scrollTo(px, behaviorOf(behavior), true);
         else if (kind === "scrollBy" && !Number.isNaN(px)) window.scrollBy({ top: px, behavior: behaviorOf(behavior) });
         return;
       }
