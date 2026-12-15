@@ -201,6 +201,14 @@ export type Gift = {
   redeemAll?: string[];
   /** True once the code exists in Acuity (redeemable online). */
   acuity?: boolean;
+  /** While a run is emailing the recipient: when its hold on the gift ends (ms). The gift stays "paid" until the email has gone. */
+  sendingUntil?: number;
+  /** How many times emailing the recipient has failed (the studio is told at the third). */
+  sendFails?: number;
+  /** The buyer's receipt: "due" from the moment the gift is paid until it has gone; "failed" after six tries. (Gifts paid before 15 December 2026 have none.) */
+  receipt?: "due" | "sent" | "failed";
+  receiptUntil?: number;
+  receiptFails?: number;
   log?: { at: string; what: string }[];
 };
 
@@ -443,6 +451,59 @@ export async function updateGift(code: string, fields: Partial<Gift>, from?: Gif
     if ((e as Error).name === "ConditionalCheckFailedException") return false;
     throw e;
   }
+}
+
+/**
+ * Takes a gift for one email, for seven minutes: false if `condition` doesn't
+ * hold, or another run is on it. Longer than the function's own time limit, so
+ * two runs never send the same email; a run that is cut off part-way just lets
+ * its hold run out, and the next sweep sends it.
+ */
+async function hold(code: string, field: "sendingUntil" | "receiptUntil", condition: string, names: Record<string, string>, values: Record<string, unknown>): Promise<boolean> {
+  const now = Date.now();
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: TABLE(),
+        Key: { code },
+        UpdateExpression: "SET #hold = :until",
+        ConditionExpression: `${condition} AND (attribute_not_exists(#hold) OR #hold < :now)`,
+        ExpressionAttributeNames: { "#hold": field, ...names },
+        ExpressionAttributeValues: { ":now": now, ":until": now + 7 * 60_000, ...values },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
+/** Takes a paid gift for emailing to its recipient. It stays "paid" until that email has gone. */
+export const claimSend = (code: string) => hold(code, "sendingUntil", "#s = :paid", { "#s": "status" }, { ":paid": "paid" });
+
+/** Takes a gift whose buyer's receipt is still due. */
+export const claimReceipt = (code: string) => hold(code, "receiptUntil", "#r = :due", { "#r": "receipt" }, { ":due": "due" });
+
+/** Gifts whose buyer's receipt hasn't gone, ten minutes after they were paid (the run that took the payment sends it first). */
+export async function dueReceipts(): Promise<Gift[]> {
+  const before = new Date(Date.now() - 10 * 60_000).toISOString();
+  const out: Gift[] = [];
+  let start: Record<string, any> | undefined;
+  do {
+    const r = await db.send(
+      new ScanCommand({
+        TableName: TABLE(),
+        FilterExpression: "#r = :due AND paidAt < :before",
+        ExpressionAttributeNames: { "#r": "receipt" },
+        ExpressionAttributeValues: { ":due": "due", ":before": before },
+        ExclusiveStartKey: start,
+      }),
+    );
+    out.push(...((r.Items as Gift[]) ?? []));
+    start = r.LastEvaluatedKey;
+  } while (start);
+  return out;
 }
 
 /** Paid gifts not yet emailed to the recipient: "now" ones (a failed send is retried) and later days that have arrived (`today` is the Perth date, YYYY-MM-DD). */

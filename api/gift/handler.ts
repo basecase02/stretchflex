@@ -9,7 +9,8 @@
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
 // minutes: completes paid gifts whose buyer closed the tab before returning,
-// and sends gifts whose delivery day has begun), { action: "deliver", code }
+// sends gifts whose delivery day has begun, and sends again any gift email or
+// receipt that didn't go), { action: "deliver", code }
 // (sends one paid gift now, by hand), { action: "complete", code, order }
 // (completes a gift with the Acuity order that paid for it, by hand),
 // { action: "check" } (setup check).
@@ -22,8 +23,10 @@
 //
 // When a gift is paid: the buyer gets a receipt with the certificate, and the
 // recipient's email goes now or, for a later day, at 12 am (midnight) Perth
-// time as that day begins. (Gifts begun before the change were paid on Square,
-// and their code is made in Acuity here; that path stays until they are done.)
+// time as that day begins. A gift is only marked "sent" once that email has
+// gone: one that fails, or a run that is cut off, is picked up by the next
+// sweep. (Gifts begun before the change were paid on Square, and their code is
+// made in Acuity here; that path stays until they are done.)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
@@ -32,7 +35,7 @@ import { bookDays, bookTimes, bookingStatus, startBooking, sweepBookings } from 
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
-  acuityCertificate, acuityCodes, acuityOrders, claimOrder, dueGifts, getGift, looseOrder, orderClaimed, param, pendingGifts, putNewGift, redeemCode, redeemCodes, sendMail, underLimit,
+  acuityCertificate, acuityCodes, acuityOrders, claimOrder, claimReceipt, claimSend, dueGifts, dueReceipts, getGift, looseOrder, orderClaimed, param, pendingGifts, putNewGift, redeemCode, redeemCodes, sendMail, underLimit,
   squareLocation, squareOrderPaid, updateGift, type AcuityCode, type Gift,
 } from "./services";
 
@@ -57,10 +60,10 @@ const json = (status: number, body: unknown) => ({
 // CloudFront shows the site's 404 page for 403/404, so "not found" answers use 422.
 const notFound = (error: string) => json(422, { error });
 
-export async function handler(event: HttpEvent, context: { invokedFunctionArn: string }) {
+export async function handler(event: HttpEvent, context: { invokedFunctionArn: string; getRemainingTimeInMillis?: () => number }) {
   process.env.SELF_ARN = context.invokedFunctionArn;
   try {
-    if (event.action) return await direct(event);
+    if (event.action) return await direct(event, () => context.getRemainingTimeInMillis?.() ?? Infinity);
     const method = event.requestContext?.http?.method ?? "GET";
     const path = (event.rawPath ?? "").replace(/\/+$/, "");
     const query = new URLSearchParams(event.rawQueryString ?? "");
@@ -241,14 +244,15 @@ async function settle(g: Gift, reported?: number): Promise<Gift> {
       ...(many ? { redeemAll: bought.codes } : {}),
       acuityOrder: bought.orderID,
       acuity: true,
+      receipt: "due" as const,
     };
     if (!(await updateGift(g.code, now, "pending", `paid in Acuity, order ${bought.orderID}${many ? `, ${bought.codes.length} codes` : ""}`))) return (await getGift(g.code)) ?? g;
     paid = { ...g, ...now };
   } else {
     // Begun before payment moved to Acuity: paid on Square, and the code is made in Acuity here.
     if (!g.squareOrder || !(await squareOrderPaid(g.squareOrder))) return g;
-    if (!(await updateGift(g.code, { status: "paid", paidAt: new Date().toISOString() }, "pending", "paid in Square"))) return (await getGift(g.code)) ?? g;
-    paid = { ...g, status: "paid" };
+    if (!(await updateGift(g.code, { status: "paid", paidAt: new Date().toISOString(), receipt: "due" }, "pending", "paid in Square"))) return (await getGift(g.code)) ?? g;
+    paid = { ...g, status: "paid", receipt: "due" };
     try {
       await acuityCertificate(acuityProductFor(g.choice)!, g.code, g.recipientEmail);
       await updateGift(g.code, { acuity: true }, undefined, "code created in Acuity");
@@ -259,13 +263,8 @@ async function settle(g: Gift, reported?: number): Promise<Gift> {
   }
 
   // The buyer's receipt first: it shouldn't depend on the recipient's address working.
-  try {
-    await mailWithCertificate(paid, g.fromEmail, buyerEmail(paid));
-    await updateGift(g.code, {}, undefined, `receipt emailed to ${g.fromEmail}`);
-  } catch (e) {
-    console.error("receipt", g.code, e);
-    await updateGift(g.code, {}, undefined, `receipt not sent: ${(e as Error).message}`);
-  }
+  // (Either email that doesn't go now is sent by the next sweep.)
+  await sendReceipt(paid);
   // Later days are sent by the midnight sweep as that day begins (Perth time).
   if (g.deliver === "now") await deliver(paid);
   return (await getGift(g.code)) ?? paid;
@@ -307,16 +306,68 @@ async function mailWithCertificate(g: Gift, to: string, mail: { subject: string;
   });
 }
 
-/** Emails the recipient once: the gift is claimed (paid → sent) before sending, and put back if sending fails. */
-async function deliver(g: Gift) {
-  if (!(await updateGift(g.code, { status: "sent", sentAt: new Date().toISOString() }, "paid"))) return;
+const STUDIO = "info@stretchflex.au";
+
+/** Emails the buyer their receipt: true once it has gone. One that fails is tried again by the sweep, six times in all. */
+async function sendReceipt(g: Gift): Promise<boolean> {
+  try {
+    await mailWithCertificate(g, g.fromEmail, buyerEmail(g));
+  } catch (e) {
+    console.error("receipt", g.code, e);
+    const fails = (g.receiptFails ?? 0) + 1;
+    await updateGift(g.code, { receiptFails: fails, receiptUntil: 0, ...(fails >= 6 ? { receipt: "failed" as const } : {}) }, undefined, `receipt not sent: ${(e as Error).message}`);
+    return false;
+  }
+  await updateGift(g.code, { receipt: "sent" }, undefined, `receipt emailed to ${g.fromEmail}`);
+  return true;
+}
+
+/**
+ * Emails the recipient: true once the email has gone. One run holds the gift
+ * while it sends, and the gift only becomes "sent" afterwards. A send that
+ * fails, or a run cut off part-way, leaves it "paid" for the next sweep. At
+ * the third failure the studio is told, once; the sweeps keep trying.
+ */
+async function deliver(g: Gift): Promise<boolean> {
+  if (!(await claimSend(g.code))) return false;
   try {
     await mailWithCertificate(g, g.recipientEmail, recipientEmail(g));
-    await updateGift(g.code, {}, undefined, `emailed to ${g.recipientEmail}`);
   } catch (e) {
     console.error("deliver", g.code, e);
-    await updateGift(g.code, { status: "paid" }, "sent", `email to ${g.recipientEmail} failed: ${(e as Error).message}`);
+    const why = (e as Error).message;
+    const fails = (g.sendFails ?? 0) + 1;
+    await updateGift(g.code, { sendFails: fails, sendingUntil: 0 }, undefined, fails <= 3 ? `email to ${g.recipientEmail} failed: ${why}` : undefined);
+    if (fails === 3) {
+      try {
+        await tellStudioUnsent(g, why);
+        await updateGift(g.code, {}, undefined, "the studio was told the email is not going");
+      } catch (err) {
+        console.error("deliver tell", g.code, err);
+      }
+    }
+    return false;
   }
+  await updateGift(g.code, { status: "sent", sentAt: new Date().toISOString() }, "paid", `emailed to ${g.recipientEmail}`);
+  return true;
+}
+
+/** A paid gift the website can't email to its recipient: the studio is told, with the certificate, so it can be passed on by hand. */
+async function tellStudioUnsent(g: Gift, why: string) {
+  const text = `The website has tried three times to email a gift certificate to its recipient, and it has not gone.
+
+Gift: ${g.title}, code ${redeemCodes(g).join(", ")}
+From: ${g.fromName} (${g.fromEmail})
+For: ${g.recipientName} (${g.recipientEmail})
+Delivery: ${g.deliver === "now" ? "as soon as paid" : g.deliver}
+What went wrong: ${why}
+
+The gift is paid for and its code can be redeemed. The website keeps trying every 10 minutes.
+
+If the recipient needs it sooner, you can send them the certificate yourself:
+${pdfUrl(g)}
+
+If this keeps happening, please pass this email to your web developer.`;
+  await sendMail({ to: STUDIO, subject: `Gift certificate not emailed to ${g.recipientName}`, text, html: `<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` });
 }
 
 /* ───────────────────────────── receiving ───────────────────────────── */
@@ -350,8 +401,6 @@ async function pdf(code: string, token: string) {
 
 /* ───────────────────────────── paid, but whose? ───────────────────────────── */
 
-const STUDIO = "info@stretchflex.au";
-
 /**
  * A gift paid for in Acuity that no gift on the site could be matched to (the
  * buyer used another email there, and closed the page before it heard back):
@@ -381,7 +430,10 @@ To send the website's certificate, your web developer can complete the right gif
 
 /* ───────────────────────────── direct invokes ───────────────────────────── */
 
-async function direct(event: HttpEvent) {
+/** One email with its certificate takes up to 20 seconds to make and send: a sweep stops sending when less than this is left of its run. */
+const SEND_ROOM_MS = 45_000;
+
+async function direct(event: HttpEvent, timeLeft: () => number) {
   if (event.action === "deliver" && event.code) {
     const g = await getGift(event.code);
     if (g?.status === "paid") await deliver(g);
@@ -415,11 +467,25 @@ async function direct(event: HttpEvent) {
     let sent = 0;
     const due = await dueGifts(perthDay());
     for (const g of due) {
+      // Out of time: the rest stay "paid" and go with the next run, 10 minutes on.
+      if (timeLeft() < SEND_ROOM_MS) {
+        console.warn("sweep: out of time,", due.length - due.indexOf(g), "gifts left for the next run");
+        break;
+      }
       try {
-        await deliver(g);
-        sent++;
+        if (await deliver(g)) sent++;
       } catch (e) {
         console.error("sweep deliver", g.code, e);
+      }
+    }
+    // Receipts that didn't go when the gift was paid.
+    let receipts = 0;
+    for (const g of await dueReceipts().catch((e) => (console.error("sweep receipts", e), [] as Gift[]))) {
+      if (timeLeft() < SEND_ROOM_MS) break;
+      try {
+        if ((await claimReceipt(g.code)) && (await sendReceipt(g))) receipts++;
+      } catch (e) {
+        console.error("sweep receipt", g.code, e);
       }
     }
     // Sessions booked on the site: book the paid ones, release the times nobody paid for.
@@ -429,7 +495,7 @@ async function direct(event: HttpEvent) {
     } catch (e) {
       console.error("sweep bookings", e);
     }
-    return { pending: pending.length, completed: done, delivered: sent, bookings };
+    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings };
   }
   if (event.action === "check") {
     // Setup check: which connections work (no secrets returned).

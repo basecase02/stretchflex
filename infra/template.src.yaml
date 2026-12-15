@@ -487,8 +487,11 @@ __EDGE_CODE__
       Handler: index.handler
       Runtime: nodejs24.x
       Architectures: [arm64]
+      # A certificate email takes up to 20 seconds to make and send, and one run sends several
+      # (a paid gift: the receipt and the gift; midnight: every gift set for that day).
+      # 512 MB is the most this AWS account allows a function.
       MemorySize: 512
-      Timeout: 30
+      Timeout: 300
       Role: !GetAtt GiftRole.Arn
       Environment:
         Variables:
