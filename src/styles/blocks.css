@@ -343,44 +343,6 @@ h1.hero__kicker {
   text-underline-offset: 3px;
 }
 
-/* A row of round social profile links (a team member's accounts). */
-.social-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  padding-top: clamp(22px, 3vh, 32px);
-}
-
-.blk .social-row a {
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: var(--navy);
-  color: #fff;
-  transition:
-    background-color 0.2s,
-    transform 0.2s;
-}
-
-.blk .social-row a:hover {
-  background: var(--blue);
-  transform: translateY(-2px);
-}
-
-.on-dark .social-row a {
-  background: rgb(255 255 255 / 0.14);
-}
-
-/* On the svg itself: the panel's link colour (inherit) would otherwise paint it navy on navy. */
-.social-row svg {
-  width: 22px;
-  height: 22px;
-  color: #fff;
-}
-
 /* A plain list with round red ticks. */
 .ticks {
   display: grid;
@@ -921,6 +883,92 @@ h1.hero__kicker {
   margin-top: 22px;
 }
 
+/* A partner card (TMRW on Ray's page): the logo beside a short brief and
+   the button, on one white card. Phones: stacked and centred. */
+.partner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(22px, 3vw, 40px);
+  width: 100%;
+  max-width: 760px;
+  margin-top: 8px;
+  padding: clamp(22px, 2.6vw, 34px);
+  border-radius: var(--r-card);
+  background: var(--white);
+  box-shadow: 0 18px 40px -28px rgb(6 49 78 / 0.45);
+  text-align: left;
+}
+
+.on-dark .partner {
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: none;
+}
+
+.partner__logo {
+  display: block;
+  width: clamp(104px, 11vw, 128px);
+  border-radius: calc(var(--r-card) - 8px);
+  overflow: hidden;
+  transition: transform 0.3s var(--ease);
+}
+
+.partner__logo:hover {
+  transform: translateY(-3px);
+}
+
+.partner__logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.partner__label {
+  color: var(--red-deep);
+}
+
+.on-dark .partner__label {
+  color: var(--rose);
+}
+
+.partner__name {
+  margin-top: 8px;
+  font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.2rem);
+}
+
+.partner__body {
+  margin-top: 10px;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.on-dark .partner__body {
+  color: var(--on-dark-soft);
+}
+
+.partner .blk__actions {
+  padding-top: 16px;
+}
+
+@media (max-width: 619.98px) {
+  .partner {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 18px;
+    text-align: center;
+  }
+
+  .partner__logo {
+    width: 96px;
+  }
+
+  .partner .blk__actions {
+    justify-content: center;
+  }
+}
+
 /* ───────────────────────── Prose ─────────────────────────
    Long-form text from the content editor: blog posts and policies. */
 
@@ -1164,6 +1212,19 @@ h1.hero__kicker {
 .person .tile__more {
   display: block;
   margin-block: 14px 20px;
+}
+
+/* One or two people: the cards keep their size and sit in the middle of the
+   row, not to the left with an empty column beside them. */
+@media (min-width: 900px) {
+  .people:not(:has(> .person:nth-child(3))) {
+    display: flex;
+    justify-content: center;
+  }
+
+  .people:not(:has(> .person:nth-child(3))) > .person {
+    flex: 0 0 calc((100% - 2 * clamp(14px, 1.6vw, 22px)) / 3);
+  }
 }
 
 @media (max-width: 899.98px) {
@@ -3651,6 +3712,64 @@ section[id],
 @media (max-width: 719.98px) {
   .acc--pic:has(> .acc__list:not(.steps--plain) > .step:nth-child(5)) .acc__pic {
     display: none;
+  }
+}
+
+/* Phones: numbered steps ("Your first session, step by step") swipe sideways,
+   one step per card with the next one peeking in, like the card sections,
+   instead of a long list to scroll past. The dots come from swipe-dots.tsx. */
+@media (max-width: 719.98px) {
+  .acc__list:not(.steps--plain) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 78%;
+    gap: 12px;
+    width: auto;
+    margin: 0 calc(-1 * var(--gutter));
+    padding-inline: var(--gutter);
+    border-bottom: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .acc__list:not(.steps--plain)::-webkit-scrollbar {
+    display: none;
+  }
+
+  .acc__list:not(.steps--plain) > .step {
+    scroll-snap-align: start;
+    padding: 20px 20px 22px;
+    border: 0;
+    border-radius: var(--r-card);
+    background: var(--white);
+  }
+
+  .on-dark .acc__list:not(.steps--plain) > .step {
+    background: rgb(255 255 255 / 0.07);
+  }
+
+  /* The number sits above its title, large. */
+  .acc__list:not(.steps--plain) .step__head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .acc__list:not(.steps--plain) .step--open .step__num {
+    width: auto;
+    font-size: 2.2rem;
+  }
+
+  .acc__list:not(.steps--plain) .step--open .step__body {
+    padding-left: 0;
+  }
+
+  /* The dots sit just under the cards, not a whole grid gap away. */
+  .acc > .swipe-dots {
+    margin-top: calc(14px - clamp(28px, 5vw, 80px));
   }
 }
 

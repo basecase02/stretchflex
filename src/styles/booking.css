@@ -269,18 +269,21 @@ body:has(.booking) .quick__book {
 }
 
 /* ───────── The four steps (see BookingEmbed) ─────────
-   A map above the scheduler: 1 to 3 happen in Acuity, 4 on this page. */
-.steps {
+   A map above the scheduler: 1 to 3 happen in Acuity, 4 on this page.
+   Named .bsteps: .steps is the numbered lists on the content pages. */
+.bsteps {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
+  width: 100%;
   margin: 0 0 14px;
   padding: 0;
+  border-bottom: 1.5px solid var(--navy);
   list-style: none;
   counter-reset: none;
 }
 
-.steps li {
+.bsteps li {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -294,7 +297,7 @@ body:has(.booking) .quick__book {
   line-height: 1.15;
 }
 
-.steps__n {
+.bsteps__n {
   display: grid;
   place-items: center;
   flex: none;
@@ -306,41 +309,41 @@ body:has(.booking) .quick__book {
   font-weight: 700;
 }
 
-.steps__name small {
+.bsteps__name small {
   font-size: 0.72rem;
   font-weight: 600;
   opacity: 0.75;
 }
 
-.steps li.is-done {
+.bsteps li.is-done {
   color: var(--navy);
 }
 
-.steps li.is-done .steps__n {
+.bsteps li.is-done .bsteps__n {
   border-color: var(--blue);
   background: var(--blue);
   color: var(--white);
 }
 
-.steps li.is-now {
+.bsteps li.is-now {
   background: var(--white);
   color: var(--navy);
   box-shadow: 0 0 0 2px var(--blue);
 }
 
-.steps li.is-now .steps__n {
+.bsteps li.is-now .bsteps__n {
   border-color: var(--navy);
   background: var(--navy);
   color: var(--white);
 }
 
 @media (max-width: 719.98px) {
-  .steps {
+  .bsteps {
     margin-inline: 12px;
     gap: 4px;
   }
 
-  .steps li {
+  .bsteps li {
     flex-direction: column;
     gap: 4px;
     padding: 8px 4px;
@@ -348,7 +351,7 @@ body:has(.booking) .quick__book {
     font-size: 0.74rem;
   }
 
-  .steps__name small {
+  .bsteps__name small {
     display: block;
   }
 }

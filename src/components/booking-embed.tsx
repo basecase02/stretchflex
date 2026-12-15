@@ -204,7 +204,7 @@ export function BookingEmbed() {
     setPlain(true);
   };
 
-  const toSteps = () => requestAnimationFrame(() => document.querySelector(".steps")?.scrollIntoView({ block: "start" }));
+  const toSteps = () => requestAnimationFrame(() => document.querySelector(".bsteps")?.scrollIntoView({ block: "start" }));
 
   // A time chosen in the site's picker: Acuity's scheduler opens on it.
   const pickTime = (time: string) => {
@@ -297,13 +297,13 @@ export function BookingEmbed() {
         </div>
 
         {(session || booked) && (
-          <ol className="steps" aria-label="Booking steps">
+          <ol className="bsteps" aria-label="Booking steps">
             {STEPS.map((name, i) => (
               <li key={name} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-now" : undefined} aria-current={i + 1 === step ? "step" : undefined}>
-                <span className="steps__n" aria-hidden="true">
+                <span className="bsteps__n" aria-hidden="true">
                   {i + 1 < step ? "✓" : i + 1}
                 </span>
-                <span className="steps__name">
+                <span className="bsteps__name">
                   {name}
                   {i === STEPS.length - 1 && <small> 30 sec</small>}
                 </span>

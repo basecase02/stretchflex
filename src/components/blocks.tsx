@@ -1,7 +1,6 @@
 import Image, { getImageProps } from "next/image";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
-import { FacebookIcon, InstagramIcon, LinkedInIcon, TikTokIcon, YouTubeIcon } from "@/components/icons";
 import { Marquee } from "@/components/marquee";
 import { ContactPanel, CtaBand, ReviewsPanel } from "@/components/sections";
 import { SessionTabs } from "@/components/session-tabs";
@@ -19,7 +18,6 @@ import type {
   OffersBlock,
   PeopleBlock,
   ProseBlock,
-  SocialNetwork,
   SplitBlock,
   TableBlock,
   TextBlock,
@@ -336,7 +334,8 @@ function Accordion({ block, index }: { block: AccordionBlock; index: number }) {
             </div>
           ))}
         </div>
-        {block.numbered || block.showAll === false ? null : <ShowAll count={block.items.length} />}
+        {/* Phones: numbered steps swipe sideways, so they get the dots; questions get "Show all". */}
+        {block.numbered ? <SwipeDots count={block.items.length} label="step" /> : block.showAll === false ? null : <ShowAll count={block.items.length} />}
       </div>
     </Panel>
   );
@@ -467,33 +466,26 @@ function Text({ block }: { block: TextBlock }) {
             {rich(text)}
           </p>
         ))}
-        {block.social?.length ? (
-          <ul className="social-row">
-            {block.social.map(({ network, href }) => {
-              const { label, Icon } = SOCIAL_ICONS[network];
-              return (
-                <li key={href}>
-                  <a href={href} target="_blank" rel="noopener" aria-label={label}>
-                    <Icon />
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        <Actions actions={block.actions} className="blk__actions--center" />
+        {block.partner ? (
+          <div className="partner">
+            {/* Decorative: the button in the card names the same link. */}
+            <a className="partner__logo" href={block.partner.href} target="_blank" rel="noopener" aria-hidden="true" tabIndex={-1}>
+              <Image src={block.partner.logo} alt="" width={128} height={128} />
+            </a>
+            <div className="partner__copy">
+              <p className="partner__label caps">{block.partner.label}</p>
+              <h3 className="display partner__name">{block.partner.name}</h3>
+              <p className="partner__body">{rich(block.partner.body)}</p>
+              <Actions actions={block.actions} />
+            </div>
+          </div>
+        ) : (
+          <Actions actions={block.actions} className="blk__actions--center" />
+        )}
       </div>
     </Panel>
   );
 }
-
-const SOCIAL_ICONS = {
-  instagram: { label: "Instagram", Icon: InstagramIcon },
-  tiktok: { label: "TikTok", Icon: TikTokIcon },
-  youtube: { label: "YouTube", Icon: YouTubeIcon },
-  linkedin: { label: "LinkedIn", Icon: LinkedInIcon },
-  facebook: { label: "Facebook", Icon: FacebookIcon },
-} satisfies Record<SocialNetwork, { label: string; Icon: (props: object) => React.JSX.Element }>;
 
 /* ───────── Prose: long-form HTML (blog posts, policies) ───────── */
 

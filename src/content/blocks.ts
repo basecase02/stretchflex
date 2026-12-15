@@ -132,8 +132,6 @@ export type OffersBlock = Head & {
   actions?: Action[];
 };
 
-export type SocialNetwork = "instagram" | "tiktok" | "youtube" | "linkedin" | "facebook";
-
 export type TextBlock = Head & {
   type: "text";
   tone?: Tone;
@@ -142,8 +140,8 @@ export type TextBlock = Head & {
   /** Paragraphs after the list. */
   after?: string[];
   actions?: Action[];
-  /** A row of social profile icons, e.g. a team member's accounts. */
-  social?: { network: SocialNetwork; href: string }[];
+  /** A partner card: square logo, a short brief, and the block's buttons inside it. */
+  partner?: { logo: string; href: string; label: string; name: string; body: string };
 };
 
 export type ProseBlock = { type: "prose"; tone?: Tone; html: string; aside?: Action[] };
