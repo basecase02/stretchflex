@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { Collection, SmallPrint } from "@/components/pages/membership/collection";
+import { ASSISTED_TIERS, RECOVERY_TIERS } from "@/content/memberships";
 import { PHOTOS } from "@/content/photos";
 import { GOOGLE_RATING_LINK, PHONE } from "@/content/site";
 import type { PageContent } from "./types";
@@ -30,66 +31,7 @@ export const page: PageContent = {
         kicker: "Collection one",
         title: "Assisted Stretching Memberships",
         strap: "Two therapist-guided sessions every week, so you can build a consistent routine and make real progress towards your movement goals.",
-        tiers: [
-          {
-            slug: "revive",
-            name: "Revive",
-            tagline: "Your foundation for better movement.",
-            body: [
-              "Ideal if you are introducing regular assisted stretching into your lifestyle. Two 30-minute sessions each week let you address areas of tightness, maintain flexibility and give your body the consistent attention it deserves.",
-            ],
-            includes: [
-              "2 × Revive Stretch sessions (30 minutes) every week",
-              "Professional, therapist-guided stretching",
-              "Regular attention to flexibility and mobility",
-              "A consistent weekly recovery routine",
-              "Priority booking for your preferred times",
-            ],
-            price: "$89",
-            was: "$130",
-            save: "$41",
-            facts: ["$44.50 per session", "3-month minimum"],
-          },
-          {
-            slug: "prime",
-            name: "Prime",
-            tagline: "More time. More attention. Better movement.",
-            body: [
-              "For those ready to take their flexibility and mobility routine further. Two 45-minute sessions each week give your therapist time to work through multiple areas of the body and address your individual movement needs.",
-              "Whether you train hard, manage a demanding schedule or simply want to look after your body properly, Prime gives you more time to do it.",
-            ],
-            includes: [
-              "2 × Prime Mobility Stretch sessions (45 minutes) every week",
-              "Extended therapist-guided stretching",
-              "More time for targeted flexibility and mobility work",
-              "Personalised attention to your movement needs",
-              "Priority booking for your preferred times",
-            ],
-            price: "$139",
-            was: "$190",
-            save: "$51",
-            facts: ["$69.50 per session", "3-month minimum"],
-          },
-          {
-            slug: "ultimate",
-            name: "Ultimate",
-            tagline: "Our most complete stretching membership.",
-            body: [
-              "For those who refuse to compromise on their physical wellbeing. Two 60-minute sessions each week give you the most dedicated therapist time in our Assisted Stretching collection, with room for a thorough, full-body approach to flexibility, mobility and recovery.",
-            ],
-            includes: [
-              "2 × The Ultimate Stretch sessions (60 minutes) every week",
-              "Comprehensive therapist-guided stretching",
-              "Extended time for full-body mobility and flexibility work",
-              "Individual attention to multiple areas of restriction",
-              "Priority booking for your preferred times",
-            ],
-            price: "$180",
-            was: "$240",
-            save: "$60",
-            facts: ["$90 per session", "3-month minimum"],
-          },
-        ],
+        tiers: ASSISTED_TIERS,
         compare: {
           head: ["Membership", "Weekly sessions", "Per session", "Regular value", "Your price", "Weekly saving"],
           rows: [
@@ -113,68 +55,7 @@ export const page: PageContent = {
           { title: "Photobiotic Assisted Stretching™", body: "A 7-minute light prime, your assisted stretch, then a 7-minute light flush." },
           { title: "The De-Compression Recovery Stack", body: "20 minutes of pneumatic compression, non-invasive vagus nerve stimulation and guided mindfulness." },
         ],
-        tiers: [
-          {
-            slug: "bronze",
-            name: "Bronze",
-            tagline: "Your introduction to integrated recovery.",
-            body: [
-              "Designed for those ready to take their routine beyond conventional stretching. Each week you receive two Photobiotic Assisted Stretching sessions and one De-Compression Recovery Stack: mobility work, light technology and dedicated recovery time in one plan.",
-            ],
-            includes: [
-              "2 × The Rapid Reset (44 minutes: 30-minute assisted stretch plus 14 minutes of photobiomodulation) every week",
-              "1 × De-Compression Recovery Stack (20 minutes) every week",
-              "Professionally guided assisted stretching",
-              "Priority booking for your preferred times",
-            ],
-            price: "$250",
-            was: "$360",
-            save: "$110",
-            facts: ["2 × 44 min + 1 × 20 min recovery", "4-week minimum"],
-            after: "Three dedicated recovery experiences every week. One smarter way to look after your body.",
-          },
-          {
-            slug: "silver",
-            name: "Silver",
-            tagline: "Elevate your recovery. Support your performance.",
-            body: [
-              "Silver takes your mobility and recovery to another level. Two extended Photobiotic Assisted Stretching sessions and one De-Compression Recovery Stack each week give you more time for comprehensive stretching alongside advanced recovery technology.",
-              "Ideal for active individuals, fitness enthusiasts and busy professionals who want a more complete approach to their physical wellbeing.",
-            ],
-            includes: [
-              "2 × The Performance Protocol (59 minutes: 45-minute assisted stretch plus 14 minutes of photobiomodulation) every week",
-              "1 × De-Compression Recovery Stack (20 minutes) every week",
-              "Extended therapist-guided stretching",
-              "Targeted flexibility and mobility work",
-              "Priority booking for your preferred times",
-            ],
-            price: "$295",
-            was: "$410",
-            save: "$115",
-            facts: ["2 × 59 min + 1 × 20 min recovery", "4-week minimum"],
-            after: "More time for mobility. More time for recovery. More value every week.",
-          },
-          {
-            slug: "gold",
-            name: "Gold",
-            tagline: "The complete StretchFLEX experience.",
-            body: [
-              "Our most comprehensive membership, for those who place a high priority on movement quality and consistent recovery. Gold combines two full Photobiotic Assisted Stretching sessions with one De-Compression Recovery Stack every week, giving you the most therapist time and the fullest access to our integrated recovery technology.",
-            ],
-            includes: [
-              "2 × The Architectural Overhaul (74 minutes: 60-minute assisted stretch plus 14 minutes of photobiomodulation) every week",
-              "1 × De-Compression Recovery Stack (20 minutes) every week",
-              "Comprehensive therapist-guided stretching",
-              "Extended full-body flexibility and mobility work",
-              "Priority booking for your preferred times",
-            ],
-            price: "$330",
-            was: "$450",
-            save: "$120",
-            facts: ["2 × 74 min + 1 × 20 min recovery", "4-week minimum"],
-            after: "Three premium recovery experiences every week. One exceptional commitment to your body.",
-          },
-        ],
+        tiers: RECOVERY_TIERS,
         compare: {
           head: ["Included each week", "Bronze", "Silver", "Gold"],
           rows: [

@@ -3,6 +3,7 @@ import { hand, rich } from "@/components/text";
 import { MemberCard } from "./member-card";
 import { TierMore } from "./tier-more";
 import { SwipeDots } from "@/components/swipe-dots";
+import { joinHref } from "@/content/memberships";
 
 export type Tier = {
   /** Card artwork name in /public/images/membership, e.g. "revive". */
@@ -38,9 +39,6 @@ export type CollectionProps = {
   /** Minimum terms and billing, always shown. */
   note: string;
 };
-
-/** The member signup doesn't exist yet: Join opens the contact form, filled in. */
-export const joinHref = (name: string) => `/contact-us?membership=${encodeURIComponent(name)}#message`;
 
 /** How many inclusions each tier shows before "Read more". */
 const SHOWN = 3;
@@ -99,7 +97,7 @@ export function Collection(props: CollectionProps) {
                   <p className="tier__save">Save {tier.save} every week</p>
                 </div>
                 <p className="tier__facts">{tier.facts.join(" · ")}</p>
-                <TierMore join={joinHref(tier.name)} name={tier.name}>
+                <TierMore join={joinHref(tier.slug)} name={tier.name}>
                   {tier.body.map((text) => (
                     <p key={text.slice(0, 40)}>{rich(text)}</p>
                   ))}

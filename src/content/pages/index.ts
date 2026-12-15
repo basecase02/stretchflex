@@ -16,6 +16,7 @@ import { page as about } from "./about";
 import { page as biljanaMancini } from "./biljana-mancini";
 import { page as rayMancini } from "./ray-mancini";
 import { page as membership } from "./membership";
+import { page as membershipJoin } from "./membership-join";
 import { page as faqs } from "./faqs";
 import { page as contactUs } from "./contact-us";
 import { page as bookYourSession } from "./book-your-session";
@@ -45,6 +46,7 @@ export const PAGES = {
   "/biljana-mancini": biljanaMancini,
   "/ray-mancini": rayMancini,
   "/membership": membership,
+  "/membership/join": membershipJoin,
   "/faqs": faqs,
   "/contact-us": contactUs,
   "/book-your-session": bookYourSession,

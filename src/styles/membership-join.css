@@ -1,0 +1,243 @@
+/* ───────────────────────── Joining a membership (/membership/join) ─────────────────────────
+   The page is laid out like the booking page (booking.css: the heading, the
+   bar, the steps and the white card). These are the parts of its own: the
+   membership and its terms before paying, and Acuity's checkout after. */
+
+/* Three steps here, four on the booking page. */
+.bsteps--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* "See all memberships" is a link, not a button. */
+.mjoin__all {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.mjoin {
+  padding: clamp(22px, 4vw, 44px);
+  color: var(--navy);
+}
+
+/* The member card beside the name and the weekly price. */
+.mjoin__top {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(18px, 3.4vw, 40px);
+}
+
+.mjoin__art {
+  margin: 0;
+}
+
+.mjoin__art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 16px 36px -22px rgb(6 49 78 / 0.55);
+}
+
+.mjoin__name {
+  margin: 6px 0 8px;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: clamp(1.7rem, 3.2vw, 2.4rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.mjoin__tag {
+  max-width: 60ch;
+  margin: 0 0 14px;
+  color: var(--ink-soft);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.mjoin__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+}
+
+.mjoin__amount {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: clamp(2.1rem, 4.2vw, 3rem);
+  line-height: 1;
+}
+
+.mjoin__per {
+  font-weight: 700;
+}
+
+.mjoin__save {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fdecea;
+  color: var(--red-deep);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.mjoin__facts {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+/* What is included, beside what is agreed to. */
+.mjoin__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(18px, 3.4vw, 40px);
+  margin-top: clamp(20px, 3.4vw, 32px);
+  padding-top: clamp(18px, 3vw, 28px);
+  border-top: 1.5px solid var(--rule);
+}
+
+.mjoin__h {
+  margin: 0 0 12px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--blue);
+}
+
+.mjoin__list {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.mjoin__list li {
+  position: relative;
+  padding-left: 20px;
+}
+
+.mjoin__list li::before {
+  content: "";
+  position: absolute;
+  top: 0.52em;
+  left: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.mjoin__list a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.mjoin__agree {
+  margin-top: clamp(20px, 3.4vw, 30px);
+}
+
+/* Acuity's checkout. 520px: its first screen, until it reports its own height. */
+.mjoin__frame {
+  display: block;
+  width: 100%;
+  height: 520px;
+  border: 0;
+}
+
+/* Joined: how to book, above Acuity's confirmation (which shows the code). */
+.mjoin--done {
+  padding-bottom: clamp(8px, 1.6vw, 16px);
+  border-bottom: 1.5px solid var(--rule);
+}
+
+.mjoin__book {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+/* No membership chosen: the six, one per row. */
+.mjoin__group + .mjoin__group {
+  margin-top: clamp(20px, 3vw, 30px);
+}
+
+.mjoin__plans {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mjoin__plan {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 10px;
+  border: 1.5px solid var(--rule);
+  border-radius: 16px;
+}
+
+.mjoin__plan img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.mjoin__plan-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mjoin__plan-text strong {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--navy);
+}
+
+@media (max-width: 719.98px) {
+  .mjoin__top,
+  .mjoin__cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mjoin__art {
+    max-width: 280px;
+  }
+
+  .mjoin__book .btn {
+    flex: 1 1 100%;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .mjoin__plan {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding-right: 10px;
+  }
+
+  .mjoin__plan .btn {
+    padding: 0 16px;
+  }
+}
