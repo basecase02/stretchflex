@@ -555,14 +555,15 @@ export function GiftShop() {
           {/* ───────── Order summary ───────── */}
           <aside className={`gco__cart${preview ? " gco__cart--open" : ""}`} aria-label="Order summary">
             <button type="button" className="gco__peek" aria-expanded={preview} onClick={() => setPreview((v) => !v)}>
-              <span>{preview ? "Hide order summary" : "Show order summary"}</span>
+              <span>{paying ? (preview ? "Hide certificate preview" : "Show certificate preview") : preview ? "Hide order summary" : "Show order summary"}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <strong>{price}</strong>
+              {paying ? null : <strong>{price}</strong>}
             </button>
             <div className="gco__sum">
-              <div className="gco__line">
+              {/* While Acuity's checkout is open, its own order summary is the one that counts (the buyer can change the quantity there): ours would show the gift and price a second time. */}
+              <div className="gco__line" hidden={Boolean(paying)}>
                 <div className="gco__thumb">
                   <CertificateFace fields={fields} label="" />
                   <span className="gco__qty" aria-label="Quantity 1">1</span>
@@ -574,7 +575,7 @@ export function GiftShop() {
                 </div>
                 <span className="gco__amt">{price}</span>
               </div>
-              <dl className="gco__rows">
+              <dl className="gco__rows" hidden={Boolean(paying)}>
                 <div>
                   <dt>Subtotal</dt>
                   <dd>{price}</dd>

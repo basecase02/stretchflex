@@ -298,7 +298,7 @@
 
 .giftNarrow .blk__head { margin-bottom: 18px; }
 
-.giftCode { display: inline-block; margin-top: 6px; padding: 8px 18px; border-radius: 999px; background: var(--white); font-weight: 700; letter-spacing: 0.08em; color: var(--navy); }
+.giftCode { display: inline-block; margin: 6px 3px 0; padding: 8px 18px; border-radius: 999px; background: var(--white); font-weight: 700; letter-spacing: 0.08em; color: var(--navy); }
 
 .giftCert { max-width: 440px; margin: 24px auto 0; }
 
@@ -467,7 +467,9 @@ body:has(.gco) .quick { display: none; }
    frame is as tall as what is inside it (Acuity reports its height; see
    gift-shop.tsx), so the page scrolls and the frame never does. */
 .gco__card[hidden],
-.gco__foot[hidden] { display: none; }
+.gco__foot[hidden],
+.gco__line[hidden],
+.gco__rows[hidden] { display: none; }
 .gco__card--pay { grid-row: 1 / span 2; }
 .gco__crumb--last { cursor: default; }
 .gco__crumb--last:hover { text-decoration: none; }

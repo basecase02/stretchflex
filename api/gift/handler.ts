@@ -32,7 +32,7 @@ import { bookDays, bookTimes, bookingStatus, startBooking, sweepBookings } from 
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
-  acuityCertificate, acuityCodes, acuityOrders, claimOrder, dueGifts, getGift, looseOrder, orderClaimed, param, pendingGifts, putNewGift, redeemCode, sendMail, underLimit,
+  acuityCertificate, acuityCodes, acuityOrders, claimOrder, dueGifts, getGift, looseOrder, orderClaimed, param, pendingGifts, putNewGift, redeemCode, redeemCodes, sendMail, underLimit,
   squareLocation, squareOrderPaid, updateGift, type AcuityCode, type Gift,
 } from "./services";
 
@@ -212,15 +212,17 @@ async function boughtSince(g: Gift): Promise<(AcuityCode & { orderID: number; bu
 }
 
 /**
- * The code Acuity made for this gift, once it is paid there: the order the gift
+ * The order Acuity took for this gift, once it is paid there: the one the gift
  * page was told about (`reported`), or one bought with the buyer's email. An
- * order belongs to one gift only.
+ * order belongs to one gift only. `codes` are all the codes Acuity made for it,
+ * oldest first: one, or more if the buyer raised the quantity in Acuity's cart.
  */
-async function paidInAcuity(g: Gift, reported?: number): Promise<AcuityCode | null> {
+async function paidInAcuity(g: Gift, reported?: number): Promise<{ orderID: number; codes: string[] } | null> {
   const bought = await boughtSince(g);
   const own = bought.filter((c) => c.orderID === reported);
   const byEmail = bought.filter((c) => c.orderID !== reported && sameEmail(c.buyer, g.fromEmail));
-  for (const c of [...own, ...byEmail]) if (await claimOrder(c.orderID, g.code)) return c;
+  for (const c of [...own, ...byEmail])
+    if (await claimOrder(c.orderID, g.code)) return { orderID: c.orderID, codes: bought.filter((b) => b.orderID === c.orderID).map((b) => b.certificate) };
   return null;
 }
 
@@ -229,10 +231,18 @@ async function settle(g: Gift, reported?: number): Promise<Gift> {
   if (g.status !== "pending") return g;
   let paid: Gift;
   if (g.pay === "acuity") {
-    const code = await paidInAcuity(g, reported);
-    if (!code) return g;
-    const now = { status: "paid" as const, paidAt: new Date().toISOString(), redeem: code.certificate, acuityOrder: Number(code.orderID), acuity: true };
-    if (!(await updateGift(g.code, now, "pending", `paid in Acuity, order ${code.orderID}`))) return (await getGift(g.code)) ?? g;
+    const bought = await paidInAcuity(g, reported);
+    if (!bought) return g;
+    const many = bought.codes.length > 1;
+    const now = {
+      status: "paid" as const,
+      paidAt: new Date().toISOString(),
+      redeem: bought.codes[0],
+      ...(many ? { redeemAll: bought.codes } : {}),
+      acuityOrder: bought.orderID,
+      acuity: true,
+    };
+    if (!(await updateGift(g.code, now, "pending", `paid in Acuity, order ${bought.orderID}${many ? `, ${bought.codes.length} codes` : ""}`))) return (await getGift(g.code)) ?? g;
     paid = { ...g, ...now };
   } else {
     // Begun before payment moved to Acuity: paid on Square, and the code is made in Acuity here.
@@ -270,6 +280,7 @@ async function order(code: string, token: string, reported?: string | null) {
   return json(200, {
     paid: done,
     code: redeemCode(now),
+    codes: redeemCodes(now),
     title: now.title,
     recipientName: now.recipientName,
     recipientEmail: now.recipientEmail,
@@ -284,7 +295,7 @@ function fields(g: Gift): CertificateFields {
 }
 
 async function mailWithCertificate(g: Gift, to: string, mail: { subject: string; html: string; text: string }) {
-  const [png, doc] = await Promise.all([landscapePng(fields(g), viewUrl(g)), certificatePdf(fields(g), viewUrl(g))]);
+  const [png, doc] = await Promise.all([landscapePng(fields(g), viewUrl(g)), certificatePdf(fields(g), viewUrl(g), redeemCodes(g))]);
   await sendMail({
     to,
     ...mail,
@@ -322,13 +333,13 @@ async function mine(code: string, token: string, pendingOk = false) {
 async function view(code: string, token: string) {
   const g = await mine(code, token);
   if (!g) return notFound("We couldn’t find that certificate.");
-  return json(200, { ...fields(g), kind: g.choice.kind, pdf: pdfUrl(g) });
+  return json(200, { ...fields(g), codes: redeemCodes(g), kind: g.choice.kind, pdf: pdfUrl(g) });
 }
 
 async function pdf(code: string, token: string) {
   const g = await mine(code, token);
   if (!g) return notFound("We couldn’t find that certificate.");
-  const doc = await certificatePdf(fields(g), viewUrl(g));
+  const doc = await certificatePdf(fields(g), viewUrl(g), redeemCodes(g));
   return {
     statusCode: 200,
     isBase64Encoded: true,

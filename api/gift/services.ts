@@ -197,6 +197,8 @@ export type Gift = {
   /** Acuity's order for this gift, and the code Acuity made for it: the one to redeem, shown on the certificate. */
   acuityOrder?: number;
   redeem?: string;
+  /** Every code of that order, when the buyer raised the quantity in Acuity's cart (it allows up to 99): the gift carries them all. */
+  redeemAll?: string[];
   /** True once the code exists in Acuity (redeemable online). */
   acuity?: boolean;
   log?: { at: string; what: string }[];
@@ -204,6 +206,12 @@ export type Gift = {
 
 /** The code to redeem: Acuity's own for a gift paid there, ours for an earlier one. */
 export const redeemCode = (g: Gift) => g.redeem || g.code;
+
+/** Every code the gift carries: one, or as many as were bought in Acuity's cart. */
+export const redeemCodes = (g: Gift) => (g.redeemAll?.length ? g.redeemAll : [redeemCode(g)]);
+
+/** What was paid: the price of one, times the number bought. */
+export const paidTotal = (g: Gift) => g.price * redeemCodes(g).length;
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const TABLE = () => env("GIFT_TABLE");

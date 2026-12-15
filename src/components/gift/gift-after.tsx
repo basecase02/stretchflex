@@ -36,7 +36,7 @@ function Head({ kicker, title, hand, lead }: { kicker: string; title: string; ha
 
 /** After paying (in Acuity's checkout, on the gift page): confirms the gift. The API completes it once the payment shows. */
 export function GiftThanks() {
-  type Order = { paid: boolean; code: string; title: string; recipientName: string; recipientEmail: string; deliver: string; pdf: string | null; view: string | null };
+  type Order = { paid: boolean; code: string; codes?: string[]; title: string; recipientName: string; recipientEmail: string; deliver: string; pdf: string | null; view: string | null };
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState("");
 
@@ -60,6 +60,9 @@ export function GiftThanks() {
     order?.deliver && order.deliver !== "now"
       ? `on ${new Date(order.deliver + "T00:00:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" })} at 12 am (midnight) Perth time`
       : "now";
+
+  // More than one when the buyer raised the quantity in Acuity's cart: every code they paid for.
+  const codes = order?.codes?.length ? order.codes : order ? [order.code] : [];
 
   if (error)
     return (
@@ -92,12 +95,18 @@ export function GiftThanks() {
         hand="gift"
         lead={
           <>
+            {codes.length > 1 ? `${codes.length} × ` : ""}
             {order.title} for {order.recipientName}. We’ll email it to {order.recipientEmail} {when}. Your receipt and a printable copy are in your inbox.
           </>
         }
       />
       <p className="blk__lead">
-        Certificate code <span className="giftCode">{order.code}</span>
+        {codes.length > 1 ? `${codes.length} certificate codes` : "Certificate code"}{" "}
+        {codes.map((code) => (
+          <span className="giftCode" key={code}>
+            {code}
+          </span>
+        ))}
       </p>
       <div className="giftActions">
         {order.pdf ? (
@@ -117,7 +126,7 @@ export function GiftThanks() {
 
 /** The recipient's mobile certificate (opened from the email or the QR code). */
 export function GiftView() {
-  type View = CertificateFields & { kind: string; pdf: string };
+  type View = CertificateFields & { codes?: string[]; kind: string; pdf: string };
   const [cert, setCert] = useState<View | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -147,6 +156,16 @@ export function GiftView() {
       <div className="giftCert">
         <CertificateFace fields={cert} layout="portrait" label={`Gift certificate for ${cert.recipient}: ${cert.title}, code ${cert.code}, valid until ${cert.validUntil}`} />
       </div>
+      {cert.codes && cert.codes.length > 1 ? (
+        <p className="blk__lead">
+          This gift includes {cert.codes.length} certificates. Use one code per booking:{" "}
+          {cert.codes.map((code) => (
+            <span className="giftCode" key={code}>
+              {code}
+            </span>
+          ))}
+        </p>
+      ) : null}
       <div className="giftActions">
         <a className="btn btn--red btn--caps" href="/book-your-session">
           Book your session
