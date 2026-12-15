@@ -463,6 +463,32 @@ body:has(.gco) .quick { display: none; }
 .gco__nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gco__count { font-size: 0.9rem; color: var(--ink-soft); }
 
+/* The fifth step, Pay: Acuity's own checkout for the gift, in the page. The
+   frame is as tall as what is inside it (Acuity reports its height; see
+   gift-shop.tsx), so the page scrolls and the frame never does. */
+.gco__card[hidden],
+.gco__foot[hidden] { display: none; }
+.gco__card--pay { grid-row: 1 / span 2; }
+.gco__crumb--last { cursor: default; }
+.gco__crumb--last:hover { text-decoration: none; }
+
+.gco__paying {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: clamp(14px, 2.6vw, 24px) clamp(14px, 2.6vw, 24px) 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--rose);
+}
+.gco__paying > span { display: grid; gap: 2px; }
+.gco__paying strong { font-size: 1.08rem; color: var(--navy); }
+
+/* 460px: Acuity's first screen, until it reports its own height. */
+.gco__frame { display: block; width: 100%; height: 460px; border: 0; }
+
 /* Order summary: the tinted right column. */
 .gco__cart { min-width: 0; border-left: 1.5px solid var(--rule); background: #f3f7fb; }
 
@@ -548,6 +574,11 @@ body:has(.gco) .quick { display: none; }
 }
 
 @media (max-width: 620px) {
+  /* Acuity's checkout needs the width on a phone: the card reaches a little further out while paying. */
+  .gco__grid:has(.gco__card--pay) { margin-inline: -16px; }
+  /* Five steps on one line on a phone. */
+  .gco__crumbs { font-size: 0.86rem; }
+  .gco__crumbs li + li::before { margin: 0 6px; }
   .gco__next { display: none; }
   .gco__tabs { flex: 1 1 100%; }
   .gco__tab { flex: 1; }
@@ -564,7 +595,8 @@ body:has(.gco) .quick { display: none; }
 }
 
 /* Continue / Back scroll here: the steps line, clear of the fixed header. */
-#gco-steps { scroll-margin-top: calc(var(--header-h) + var(--frame) + 14px); }
+#gco-steps,
+#gco-pay { scroll-margin-top: calc(var(--header-h) + var(--frame) + 14px); }
 
 /* The message is short (it has to fit on the certificate), so its box is too. */
 .gco__form textarea { min-height: 84px; }

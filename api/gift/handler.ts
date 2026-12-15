@@ -1,7 +1,7 @@
 // StretchFLEX gift certificates: one Lambda behind CloudFront at /api/gift/*.
 //
-//   POST /api/gift/checkout  gift details → Square payment link URL
-//   GET  /api/gift/order     ?c=&t= → the gift, for the thank-you page (completes it if paid)
+//   POST /api/gift/checkout  gift details → the gift (c, t) and the Acuity product to pay for, on the gift page
+//   GET  /api/gift/order     ?c=&t=[&o=] → the gift, for the gift page and the thank-you page (completes it if paid)
 //   GET  /api/gift/view      ?c=&t= → certificate fields for the mobile certificate
 //   GET  /api/gift/pdf       ?c=&t= → printable PDF
 //   POST /api/gift/booking-answers  the questions asked after a booking is paid (./answers.ts)
@@ -10,12 +10,20 @@
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
 // minutes: completes paid gifts whose buyer closed the tab before returning,
 // and sends gifts whose delivery day has begun), { action: "deliver", code }
-// (sends one paid gift now, by hand), { action: "check" } (setup check).
+// (sends one paid gift now, by hand), { action: "complete", code, order }
+// (completes a gift with the Acuity order that paid for it, by hand),
+// { action: "check" } (setup check).
 //
-// When a gift is paid: its code is created in Acuity under the matching
-// private product (so it can be redeemed when booking online), the buyer gets a
-// receipt with the certificate, and the recipient's email goes now or, for a
-// later day, at 12 am (midnight) Perth time as that day begins.
+// Payment is Acuity's own checkout for the matching private product, shown in
+// a frame on the gift page (the studio's choice, 14 December 2026: payment
+// stays with Acuity, and nobody leaves the site). Acuity makes the code when it
+// is paid. The gift is then matched to that order: by the order number the
+// frame reports, or by the buyer's email. Its code goes on the certificate.
+//
+// When a gift is paid: the buyer gets a receipt with the certificate, and the
+// recipient's email goes now or, for a later day, at 12 am (midnight) Perth
+// time as that day begins. (Gifts begun before the change were paid on Square,
+// and their code is made in Acuity here; that path stays until they are done.)
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
@@ -24,7 +32,8 @@ import { bookDays, bookTimes, bookingStatus, startBooking, sweepBookings } from 
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
-  acuityCertificate, dueGifts, getGift, param, pendingGifts, putNewGift, sendMail, underLimit, square, squareLocation, squareOrderPaid, updateGift, type Gift,
+  acuityCertificate, acuityCodes, acuityOrders, claimOrder, dueGifts, getGift, looseOrder, orderClaimed, param, pendingGifts, putNewGift, redeemCode, sendMail, underLimit,
+  squareLocation, squareOrderPaid, updateGift, type AcuityCode, type Gift,
 } from "./services";
 
 type HttpEvent = {
@@ -36,6 +45,7 @@ type HttpEvent = {
   requestContext?: { domainName?: string; http?: { method: string; sourceIp?: string } };
   action?: string;
   code?: string;
+  order?: number;
 };
 
 const SITE = () => process.env.SITE_ORIGIN ?? "https://stretchflex.au";
@@ -81,7 +91,11 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
       const r = await bookingStatus(query.get("b") ?? "", t);
       return json(r.status, r.body);
     }
-    if (route === "GET /api/gift/order") return await order(c, t);
+    if (route === "GET /api/gift/order") {
+      // The gift page asks every few seconds while Acuity's checkout is open.
+      if (!(await underLimit(visitorIp(event), 1500, "order"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      return await order(c, t, query.get("o"));
+    }
     if (route === "GET /api/gift/view") return await view(c, t);
     if (route === "GET /api/gift/pdf") return await pdf(c, t);
     return notFound("Not found");
@@ -137,6 +151,25 @@ async function checkout(raw: string) {
   if (!EMAIL.test(fromEmail)) errors.push("Check your email address.");
   if (errors.length || !item) return json(400, { error: errors.join(" ") });
 
+  // The newest code under the product now: the one Acuity makes for this buyer will be a later one.
+  const product = acuityProductFor(choice)!;
+  let certAfter: number;
+  try {
+    certAfter = (await acuityCodes(product)).reduce((top, code) => Math.max(top, Number(code.id) || 0), 0);
+  } catch (e) {
+    console.error("checkout", e);
+    return json(502, { error: "We couldn’t start the payment. Please try again, or call us on 0432 569 077." });
+  }
+
+  // Going back to change the details and paying again starts a new gift. The one before is dropped,
+  // and the new one looks for a payment from as far back as it did. (A gift for another product is
+  // left as it is, so a payment already made for it can still be found.)
+  const before = await mine(clean(input.c, 20), clean(input.t, 60), true);
+  if (before?.status === "pending" && before.pay === "acuity" && before.product === product) {
+    certAfter = Math.min(certAfter, before.certAfter ?? certAfter);
+    await updateGift(before.code, { status: "void" }, "pending", "replaced by a new checkout");
+  }
+
   const now = new Date();
   const gift: Gift = {
     code: newCode(),
@@ -154,48 +187,65 @@ async function checkout(raw: string) {
     deliver,
     validUntil: validUntil(now),
     createdAt: now.toISOString(),
+    pay: "acuity",
+    product,
+    certAfter,
   };
   await putNewGift(gift);
-
-  const location = await squareLocation();
-  const back = `${SITE()}/gift-certificates/thank-you?c=${gift.code}&t=${gift.token}`;
-  const link = await square("online-checkout/payment-links", {
-    idempotency_key: gift.code,
-    order: {
-      location_id: location,
-      reference_id: gift.code,
-      line_items: [
-        {
-          name: `StretchFLEX gift certificate: ${item.title}`,
-          note: `For ${recipientName}. Code ${gift.code}. Valid 36 months.`,
-          quantity: "1",
-          base_price_money: { amount: Math.round(item.price * 100), currency: "AUD" },
-        },
-      ],
-      metadata: { site: "stretchflex-gift", gift_code: gift.code },
-    },
-    checkout_options: { redirect_url: back, ask_for_shipping_address: false, merchant_support_email: "info@stretchflex.au" },
-    pre_populated_data: { buyer_email: fromEmail },
-    payment_note: `StretchFLEX gift certificate ${gift.code}`,
-  });
-  await updateGift(gift.code, { squareOrder: link.payment_link?.order_id, squareLink: link.payment_link?.id });
-  return json(200, { url: link.payment_link?.url });
+  return json(200, { c: gift.code, t: gift.token, product });
 }
 
-/** Checks Square and, if paid, completes the gift. Safe to call any number of times. */
-async function settle(g: Gift): Promise<Gift> {
-  if (g.status !== "pending" || !g.squareOrder) return g;
-  if (!(await squareOrderPaid(g.squareOrder))) return g;
-  if (!(await updateGift(g.code, { status: "paid", paidAt: new Date().toISOString() }, "pending", "paid in Square"))) return (await getGift(g.code)) ?? g;
-  const paid: Gift = { ...g, status: "paid" };
+const sameEmail = (a: string | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
+const PAID = new Set(["paid", "delivered"]);
 
-  // The code in Acuity, so it can be redeemed when booking online.
-  try {
-    await acuityCertificate(acuityProductFor(g.choice)!, g.code, g.recipientEmail);
-    await updateGift(g.code, { acuity: true }, undefined, "code created in Acuity");
-  } catch (e) {
-    console.error("acuity", g.code, e);
-    await updateGift(g.code, { acuity: false }, undefined, `Acuity code not created: ${(e as Error).message}`);
+/** Codes bought and paid for under this gift's product since its checkout began, oldest first, with the buyer's email. */
+async function boughtSince(g: Gift): Promise<(AcuityCode & { orderID: number; buyer: string })[]> {
+  if (!g.product || g.certAfter === undefined) return [];
+  const codes = (await acuityCodes(g.product)).filter((c) => c.productID === g.product && c.id > g.certAfter! && Number(c.orderID) > 0 && !CODE.test(c.certificate));
+  if (!codes.length) return [];
+  const orders = new Map((await acuityOrders()).map((o) => [Number(o.id), o]));
+  // An order Acuity lists must be paid; one it doesn't list (it shows the latest hundred) has its code, which is only made once paid.
+  return codes
+    .filter((c) => !orders.has(Number(c.orderID)) || PAID.has(orders.get(Number(c.orderID))!.status))
+    .map((c) => ({ ...c, orderID: Number(c.orderID), buyer: orders.get(Number(c.orderID))?.email || c.email }))
+    .sort((a, b) => a.id - b.id);
+}
+
+/**
+ * The code Acuity made for this gift, once it is paid there: the order the gift
+ * page was told about (`reported`), or one bought with the buyer's email. An
+ * order belongs to one gift only.
+ */
+async function paidInAcuity(g: Gift, reported?: number): Promise<AcuityCode | null> {
+  const bought = await boughtSince(g);
+  const own = bought.filter((c) => c.orderID === reported);
+  const byEmail = bought.filter((c) => c.orderID !== reported && sameEmail(c.buyer, g.fromEmail));
+  for (const c of [...own, ...byEmail]) if (await claimOrder(c.orderID, g.code)) return c;
+  return null;
+}
+
+/** Checks whether the gift has been paid for and, if so, completes it. Safe to call any number of times. */
+async function settle(g: Gift, reported?: number): Promise<Gift> {
+  if (g.status !== "pending") return g;
+  let paid: Gift;
+  if (g.pay === "acuity") {
+    const code = await paidInAcuity(g, reported);
+    if (!code) return g;
+    const now = { status: "paid" as const, paidAt: new Date().toISOString(), redeem: code.certificate, acuityOrder: Number(code.orderID), acuity: true };
+    if (!(await updateGift(g.code, now, "pending", `paid in Acuity, order ${code.orderID}`))) return (await getGift(g.code)) ?? g;
+    paid = { ...g, ...now };
+  } else {
+    // Begun before payment moved to Acuity: paid on Square, and the code is made in Acuity here.
+    if (!g.squareOrder || !(await squareOrderPaid(g.squareOrder))) return g;
+    if (!(await updateGift(g.code, { status: "paid", paidAt: new Date().toISOString() }, "pending", "paid in Square"))) return (await getGift(g.code)) ?? g;
+    paid = { ...g, status: "paid" };
+    try {
+      await acuityCertificate(acuityProductFor(g.choice)!, g.code, g.recipientEmail);
+      await updateGift(g.code, { acuity: true }, undefined, "code created in Acuity");
+    } catch (e) {
+      console.error("acuity", g.code, e);
+      await updateGift(g.code, { acuity: false }, undefined, `Acuity code not created: ${(e as Error).message}`);
+    }
   }
 
   // The buyer's receipt first: it shouldn't depend on the recipient's address working.
@@ -211,14 +261,15 @@ async function settle(g: Gift): Promise<Gift> {
   return (await getGift(g.code)) ?? paid;
 }
 
-async function order(code: string, token: string) {
+async function order(code: string, token: string, reported?: string | null) {
   const g = await mine(code, token, true);
   if (!g) return notFound("We couldn’t find your order.");
-  const now = await settle(g);
+  // `reported`: Acuity's number for the order just paid, as its checkout told the gift page.
+  const now = await settle(g, reported && /^\d{1,15}$/.test(reported) ? Number(reported) : undefined);
   const done = now.status !== "pending";
   return json(200, {
     paid: done,
-    code: now.code,
+    code: redeemCode(now),
     title: now.title,
     recipientName: now.recipientName,
     recipientEmail: now.recipientEmail,
@@ -229,7 +280,7 @@ async function order(code: string, token: string) {
 }
 
 function fields(g: Gift): CertificateFields {
-  return { recipient: g.recipientName, from: g.fromName, title: g.title, detail: g.detail, message: g.message, code: g.code, validUntil: g.validUntil };
+  return { recipient: g.recipientName, from: g.fromName, title: g.title, detail: g.detail, message: g.message, code: redeemCode(g), validUntil: g.validUntil };
 }
 
 async function mailWithCertificate(g: Gift, to: string, mail: { subject: string; html: string; text: string }) {
@@ -240,7 +291,7 @@ async function mailWithCertificate(g: Gift, to: string, mail: { subject: string;
     replyTo: "info@stretchflex.au",
     files: [
       { name: "certificate.png", type: "image/png", data: png, inline: true },
-      { name: `StretchFLEX-gift-${g.code}.pdf`, type: "application/pdf", data: doc },
+      { name: `StretchFLEX-gift-${redeemCode(g)}.pdf`, type: "application/pdf", data: doc },
     ],
   });
 }
@@ -281,9 +332,40 @@ async function pdf(code: string, token: string) {
   return {
     statusCode: 200,
     isBase64Encoded: true,
-    headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="StretchFLEX-gift-${g.code}.pdf"`, "cache-control": "private, max-age=3600" },
+    headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="StretchFLEX-gift-${redeemCode(g).replace(/[^\w-]/g, "")}.pdf"`, "cache-control": "private, max-age=3600" },
     body: doc.toString("base64"),
   };
+}
+
+/* ───────────────────────────── paid, but whose? ───────────────────────────── */
+
+const STUDIO = "info@stretchflex.au";
+
+/**
+ * A gift paid for in Acuity that no gift on the site could be matched to (the
+ * buyer used another email there, and closed the page before it heard back):
+ * after 20 minutes the studio is told, once, with the gifts it may belong to.
+ * Acuity has already emailed the buyer its code.
+ */
+async function tellStudio(waiting: Gift[]) {
+  const seen = new Set<number>();
+  for (const g of waiting) {
+    for (const code of await boughtSince(g)) {
+      if (seen.has(code.orderID)) continue;
+      seen.add(code.orderID);
+      if ((await orderClaimed(code.orderID)) || (await looseOrder(code.orderID, 20)) !== "tell") continue;
+      const maybe = waiting.filter((w) => w.product === code.productID && (w.certAfter ?? Infinity) < code.id);
+      const text = `A gift certificate was paid for in Acuity, but the website could not tell which gift it belongs to, so the website's certificate has not been sent to the recipient.
+
+Acuity order ${code.orderID}: ${g.title}, code ${code.certificate}, bought with ${code.buyer}. Acuity has emailed that address the code, and it can be redeemed.
+
+Gifts started on the website that it may belong to:
+${maybe.map((w) => `- ${w.code}: from ${w.fromName} (${w.fromEmail}) for ${w.recipientName} (${w.recipientEmail}), ${w.deliver === "now" ? "send now" : `send on ${w.deliver}`}${w.message ? `, message "${w.message}"` : ""}`).join("\n")}
+
+To send the website's certificate, your web developer can complete the right gift with this order number.`;
+      await sendMail({ to: STUDIO, subject: `Gift paid in Acuity, not matched on the website: order ${code.orderID}`, text, html: `<pre style="font:14px/1.5 sans-serif;white-space:pre-wrap">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` });
+    }
+  }
 }
 
 /* ───────────────────────────── direct invokes ───────────────────────────── */
@@ -294,15 +376,28 @@ async function direct(event: HttpEvent) {
     if (g?.status === "paid") await deliver(g);
     return { ok: true };
   }
+  if (event.action === "complete" && event.code && event.order) {
+    // By hand: a gift the site couldn't match to its Acuity order (see tellStudio).
+    const g = await getGift(event.code);
+    return g ? { status: (await settle(g, Number(event.order))).status } : { ok: false };
+  }
   if (event.action === "sweep") {
-    const pending = await pendingGifts();
+    // Newest first: if one buyer began twice, the order goes to the gift they began last.
+    const pending = (await pendingGifts()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     let done = 0;
+    const waiting: Gift[] = [];
     for (const g of pending) {
       try {
         if ((await settle(g)).status !== "pending") done++;
+        else if (g.pay === "acuity") waiting.push(g);
       } catch (e) {
         console.error("sweep", g.code, e);
       }
+    }
+    try {
+      await tellStudio(waiting);
+    } catch (e) {
+      console.error("sweep loose", e);
     }
     // Gifts for a later day: sent at midnight Perth time as the day begins (the
     // 10-minute runs catch any the midnight run missed, and retry failed sends).

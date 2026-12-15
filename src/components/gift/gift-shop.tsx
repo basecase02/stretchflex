@@ -6,11 +6,35 @@ import { CertificateFace } from "./certificate-face";
 import { CUSTOM_AMOUNTS, GIFT_EXPERIENCES, GIFT_VALUES, SAMPLE_CODE, describe, validUntil, type GiftChoice } from "@/lib/gift/catalog";
 import { MESSAGE_MAX } from "@/lib/gift/certificate";
 import { giftSale } from "@/lib/gift/sale";
-import { trackCheckout } from "@/lib/track";
+import { isFrom, readBooked, trackCheckout } from "@/lib/track";
 
 const STEPS = ["Choose", "Personalise", "Delivery", "Review"] as const;
 const SAVE_KEY = "stretchflex-gift";
+/** The gift whose payment was last begun in this tab (its code and key), so beginning again replaces it. */
+const PAY_KEY = "stretchflex-gift-pay";
+/** Acuity's own checkout, opened on one gift product. */
+const ACUITY_SHOP = "https://app.acuityscheduling.com/catalog.php?owner=40885174&action=addCart&clear=1&ref=embedded_csp&id=";
+type Paying = { c: string; t: string; product: number };
+const thanks = (p: Paying) => `/gift-certificates/thank-you?c=${encodeURIComponent(p.c)}&t=${encodeURIComponent(p.t)}`;
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
+
+/** The gift last begun in this tab, if it is still on record. */
+function lastPaying(): Paying | null {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(PAY_KEY) ?? "null");
+    return saved && typeof saved.c === "string" && typeof saved.t === "string" ? { c: saved.c, t: saved.t, product: Number(saved.product) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Paid: the next visit to this page starts a new gift. */
+function forget() {
+  try {
+    sessionStorage.removeItem(PAY_KEY);
+    sessionStorage.removeItem(SAVE_KEY);
+  } catch {}
+}
 
 const GROUPS = [
   { name: "Assisted stretching", label: "Assisted stretching" },
@@ -21,8 +45,11 @@ const GROUPS = [
 /**
  * The gift checkout: four steps on the left (choose, personalise, delivery,
  * review), the cart on the right (the live certificate, the line item and the
- * total). It fills one screen; long steps scroll inside their card. Paying
- * opens Square checkout (/api/gift/checkout).
+ * total). Paying is the fifth step, on the same page: Acuity's own checkout
+ * for the gift, in a frame (the studio's choice, 14 December 2026: payment
+ * stays with Acuity, and nobody leaves the site). /api/gift/checkout keeps the
+ * gift's details; once Acuity has been paid the page moves on to the thank-you
+ * page, where the certificate is.
  */
 export function GiftShop() {
   const [step, setStep] = useState(0);
@@ -35,6 +62,10 @@ export function GiftShop() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState(false);
+  /** The gift being paid for, while Acuity's checkout is on the page. */
+  const [paying, setPaying] = useState<Paying | null>(null);
+  const [frameHeight, setFrameHeight] = useState<number | null>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -62,6 +93,69 @@ export function GiftShop() {
       sessionStorage.setItem(SAVE_KEY, JSON.stringify({ choice, custom, form, later, date, tab, step }));
     } catch {}
   }, [restored, choice, custom, form, later, date, tab, step]);
+
+  // Back on the page after paying (a reload, or the Back button): straight on to the certificate.
+  useEffect(() => {
+    const last = lastPaying();
+    if (!last) return;
+    fetch(`/api/gift/order?c=${encodeURIComponent(last.c)}&t=${encodeURIComponent(last.t)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data?.paid) return;
+        forget();
+        window.location.href = thanks(last);
+      })
+      .catch(() => {});
+  }, []);
+
+  // While Acuity's checkout is open: fit the frame to it, and watch for the payment.
+  useEffect(() => {
+    if (!paying) return;
+    toFrame();
+    let over = false;
+    let order = "";
+    let timer: ReturnType<typeof setTimeout>;
+    const began = Date.now();
+
+    const check = async () => {
+      const res = await fetch(`/api/gift/order?c=${encodeURIComponent(paying.c)}&t=${encodeURIComponent(paying.t)}${order ? `&o=${order}` : ""}`);
+      const data = await res.json().catch(() => ({}));
+      if (over || !res.ok || !data.paid) return;
+      over = true;
+      forget();
+      window.location.href = thanks(paying);
+    };
+    // Every 5 seconds for a quarter of an hour, then every 15, for an hour in all.
+    const again = () => {
+      const age = Date.now() - began;
+      if (over || age > 60 * 60_000) return;
+      timer = setTimeout(() => check().catch(() => {}).finally(again), age < 15 * 60_000 ? 5000 : 15_000);
+    };
+    again();
+
+    const onMessage = (event: MessageEvent) => {
+      if (!isFrom(event.source, frame.current)) return;
+      // Acuity's own messages: "sizing:<px>" and "scrollTo:<px>".
+      if (typeof event.data === "string") {
+        const [kind, value] = event.data.split(":");
+        const px = parseInt(value, 10);
+        if (kind === "sizing" && px > 150) setFrameHeight(px);
+        else if (kind === "scrollTo" && !Number.isNaN(px)) toFrame(true);
+        return;
+      }
+      // Paid: our tracking code inside Acuity gives the order's number.
+      const bought = readBooked(event.data);
+      if (!bought || bought.appointment || !/^\d{1,15}$/.test(bought.id)) return;
+      order = bought.id;
+      check().catch(() => {});
+    };
+    window.addEventListener("message", onMessage);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    };
+  }, [paying]);
 
   const item = choice ? describe(choice) : null;
   const price = item ? `$${item.price.toLocaleString("en-AU")}.00` : "$0.00";
@@ -122,8 +216,30 @@ export function GiftShop() {
     });
   }
 
+  /** Brings Acuity's checkout into view, clear of the fixed header: from the steps line on laptops, and on phones, where the order summary sits above it, from its own top. */
+  function toFrame(onlyIfHidden = false) {
+    requestAnimationFrame(() => {
+      const card = document.getElementById("gco-pay");
+      const top = card?.getBoundingClientRect().top;
+      if (!card || top === undefined || (onlyIfHidden && top > 0 && top < window.innerHeight * 0.6)) return;
+      const stacked = window.matchMedia("(max-width: 1000px)").matches;
+      (stacked ? card : document.getElementById("gco-steps") ?? card).scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  /** Back from the payment step to the gift's details. */
+  function leavePayment(to: number) {
+    setPaying(null);
+    setFrameHeight(null);
+    setBusy(false);
+    setError("");
+    setStep(to);
+    toTop();
+  }
+
   async function pay(e: FormEvent) {
     e.preventDefault();
+    if (paying) return;
     // Enter in a field, before the review step, means Continue (never straight to payment).
     if (step < 3) {
       go(step + 1);
@@ -144,12 +260,18 @@ export function GiftShop() {
       const res = await fetch("/api/gift/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...choice, ...form, deliver: later ? date : "now" }),
+        body: JSON.stringify({ ...choice, ...form, deliver: later ? date : "now", ...(lastPaying() ?? {}) }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.url) throw new Error(data.error || "We couldn’t start the payment. Please try again, or call us on 0432 569 077.");
+      if (!res.ok || !data.c || !data.t || !data.product) throw new Error(data.error || "We couldn’t start the payment. Please try again, or call us on 0432 569 077.");
       if (item) trackCheckout(giftSale(item.title));
-      window.location.href = data.url;
+      const next: Paying = { c: String(data.c), t: String(data.t), product: Number(data.product) };
+      try {
+        sessionStorage.setItem(PAY_KEY, JSON.stringify(next));
+      } catch {}
+      setFrameHeight(null);
+      setPaying(next);
+      setBusy(false);
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -180,17 +302,52 @@ export function GiftShop() {
           <ol className="gco__crumbs" id="gco-steps" aria-label="Checkout steps">
             {STEPS.map((name, i) => (
               <li key={name}>
-                <button type="button" className={`gco__crumb${i === step ? " gco__crumb--on" : ""}${i < step ? " gco__crumb--done" : ""}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)}>
+                <button
+                  type="button"
+                  className={`gco__crumb${!paying && i === step ? " gco__crumb--on" : ""}${paying || i < step ? " gco__crumb--done" : ""}`}
+                  aria-current={!paying && i === step ? "step" : undefined}
+                  onClick={() => (paying ? leavePayment(i) : go(i))}
+                >
                   {name}
                 </button>
               </li>
             ))}
+            <li>
+              <span className={`gco__crumb gco__crumb--last${paying ? " gco__crumb--on" : ""}`} aria-current={paying ? "step" : undefined}>
+                Pay
+              </span>
+            </li>
           </ol>
         </header>
 
         <form className="gco__grid" onSubmit={pay} noValidate>
+          {/* ───────── Payment: Acuity's checkout for this gift, in the page ───────── */}
+          {paying ? (
+            <div className="gco__card gco__card--pay" id="gco-pay">
+              <p className="gco__paying">
+                <span>
+                  <span className="gco__label caps">Paying for</span>
+                  <strong>
+                    {item?.title} for {form.recipientName.trim()}
+                  </strong>
+                </span>
+                <button type="button" className="gco__edit" onClick={() => leavePayment(3)}>
+                  Change details
+                </button>
+              </p>
+              <iframe
+                ref={frame}
+                className="gco__frame"
+                title="Secure payment for your gift"
+                src={`${ACUITY_SHOP}${paying.product}`}
+                style={{ height: frameHeight ?? undefined }}
+                onLoad={() => frame.current?.contentWindow?.postMessage("acuity:init", "*")}
+              />
+            </div>
+          ) : null}
+
           {/* ───────── The step ───────── */}
-          <div className="gco__card">
+          <div className="gco__card" hidden={Boolean(paying)}>
             <div className="gco__body" ref={body}>
               {step === 0 ? (
                 <>
@@ -369,7 +526,7 @@ export function GiftShop() {
           </div>
 
           {/* ───────── Back / Continue / Pay: pinned to the bottom of the window while the checkout is on screen ───────── */}
-          <div className="gco__foot">
+          <div className="gco__foot" hidden={Boolean(paying)}>
             {error ? (
               <p className="cform__msg cform__msg--failed gco__error" role="alert">
                 {error}

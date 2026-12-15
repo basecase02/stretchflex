@@ -1,7 +1,7 @@
 import { GiftThanks, GiftView } from "@/components/gift/gift-after";
 import type { PageContent } from "./types";
 
-/** Back from Square checkout. */
+/** After paying for a gift. */
 export const giftThanks: PageContent = {
   noindex: true,
   seo: { title: "Thank you | StretchFLEX gift certificates", description: "Your StretchFLEX gift certificate is confirmed." },

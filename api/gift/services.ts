@@ -85,6 +85,29 @@ export async function acuityCertificate(productID: number, code: string, email: 
   return acuity("certificates", { method: "POST", body: { productID, certificate: code, email } });
 }
 
+/** A gift code in Acuity. `orderID` is the order it was bought with (null for one made by the studio or through the API). */
+export type AcuityCode = { id: number; certificate: string; productID: number; orderID: number | null; email: string };
+
+/** One answer from Acuity serves every caller for 5 seconds, so a sweep over many gifts asks once per product. */
+const recent = new Map<string, { at: number; list: Promise<unknown[]> }>();
+function listed<T>(path: string): Promise<T[]> {
+  const kept = recent.get(path);
+  if (kept && Date.now() - kept.at < 5000) return kept.list as Promise<T[]>;
+  const list = acuity(path).then((r) => (Array.isArray(r) ? (r as unknown[]) : []));
+  recent.set(path, { at: Date.now(), list });
+  list.catch(() => recent.delete(path));
+  return list as Promise<T[]>;
+}
+
+/** Every code under a gift product. */
+export const acuityCodes = (productID: number) => listed<AcuityCode>(`certificates?productID=${productID}`);
+
+/** An order in Acuity's own checkout (packages and gifts): `status` is "paid", "unpaid" or "delivered". */
+export type AcuityOrder = { id: number; status: string; email: string };
+
+/** The latest orders, newest or oldest first (Acuity doesn't say which, so they are looked up by id). */
+export const acuityOrders = () => listed<AcuityOrder>("orders?max=100");
+
 /* ─────────────────────────────── Email (SES) ─────────────────────────────── */
 
 export type Attachment = { name: string; type: string; data: Buffer; inline?: boolean };
@@ -166,10 +189,21 @@ export type Gift = {
   sentAt?: string;
   squareOrder?: string;
   squareLink?: string;
+  /** Paid in Acuity's own checkout, shown on the gift page (from 14 December 2026). Gifts before that were paid on Square. */
+  pay?: "acuity";
+  /** The Acuity product being bought, and the newest code under it when the checkout began: the buyer's code is a later one. */
+  product?: number;
+  certAfter?: number;
+  /** Acuity's order for this gift, and the code Acuity made for it: the one to redeem, shown on the certificate. */
+  acuityOrder?: number;
+  redeem?: string;
   /** True once the code exists in Acuity (redeemable online). */
   acuity?: boolean;
   log?: { at: string; what: string }[];
 };
+
+/** The code to redeem: Acuity's own for a gift paid there, ours for an earlier one. */
+export const redeemCode = (g: Gift) => g.redeem || g.code;
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const TABLE = () => env("GIFT_TABLE");
@@ -306,6 +340,43 @@ export async function getGift(code: string): Promise<Gift | null> {
 
 export async function putNewGift(g: Gift) {
   await db.send(new PutCommand({ TableName: TABLE(), Item: g, ConditionExpression: "attribute_not_exists(code)" }));
+}
+
+/**
+ * One gift per Acuity order: true if this gift has the order (now, or from an
+ * earlier try), false if another gift does. The claim is a row of its own in
+ * the gift table, which no sweep picks up.
+ */
+export async function claimOrder(order: number, gift: string): Promise<boolean> {
+  const code = `ORD${order}`;
+  try {
+    await db.send(new PutCommand({ TableName: TABLE(), Item: { code, status: "claimed", gift, createdAt: new Date().toISOString() }, ConditionExpression: "attribute_not_exists(code)" }));
+    return true;
+  } catch (e) {
+    if ((e as Error).name !== "ConditionalCheckFailedException") throw e;
+    const r = await db.send(new GetCommand({ TableName: TABLE(), Key: { code } }));
+    return r.Item?.gift === gift;
+  }
+}
+
+export async function orderClaimed(order: number): Promise<boolean> {
+  const r = await db.send(new GetCommand({ TableName: TABLE(), Key: { code: `ORD${order}` } }));
+  return Boolean(r.Item);
+}
+
+/**
+ * For a paid Acuity order no gift has claimed: "new" the first time it is seen,
+ * "tell" once, when it has gone unclaimed for `minutes`, and "known" otherwise.
+ */
+export async function looseOrder(order: number, minutes: number): Promise<"new" | "tell" | "known"> {
+  const code = `LOOSE${order}`;
+  const r = await db.send(new GetCommand({ TableName: TABLE(), Key: { code } }));
+  if (!r.Item) {
+    await db.send(new PutCommand({ TableName: TABLE(), Item: { code, status: "seen", createdAt: new Date().toISOString() } }));
+    return "new";
+  }
+  if (r.Item.status !== "seen" || Date.now() - Date.parse(r.Item.createdAt) < minutes * 60_000) return "known";
+  return (await updateGift(code, { status: "told" } as unknown as Partial<Gift>, "seen" as unknown as Gift["status"])) ? "tell" : "known";
 }
 
 /** Gifts still waiting for payment, created in the last two days. */

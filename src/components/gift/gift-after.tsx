@@ -34,7 +34,7 @@ function Head({ kicker, title, hand, lead }: { kicker: string; title: string; ha
   );
 }
 
-/** Back from Square: confirms the gift (the API completes it once Square shows it paid). */
+/** After paying (in Acuity's checkout, on the gift page): confirms the gift. The API completes it once the payment shows. */
 export function GiftThanks() {
   type Order = { paid: boolean; code: string; title: string; recipientName: string; recipientEmail: string; deliver: string; pdf: string | null; view: string | null };
   const [order, setOrder] = useState<Order | null>(null);
@@ -76,7 +76,7 @@ export function GiftThanks() {
   if (!order.paid)
     return (
       <Panel>
-        <Head kicker="Almost there" title="Payment not confirmed yet" lead="Square hasn’t confirmed the payment yet. If it went through, your receipt will arrive by email within a few minutes." />
+        <Head kicker="Almost there" title="Payment not confirmed yet" lead="The payment hasn’t been confirmed yet. If it went through, your receipt will arrive by email within a few minutes." />
         <div className="giftActions">
           <a className="btn btn--red btn--caps" href="/gift-certificates#buy">
             Back to gift certificates
