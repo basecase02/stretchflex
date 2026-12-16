@@ -41,6 +41,9 @@
   --container: 1320px;
   --edge: max(var(--gutter), calc((100vw - var(--container)) / 2));
   --header-h: 68px;
+  /* The announcement bar: its height, and the room it takes above the menu (0 without one). */
+  --bar-h: 40px;
+  --bar-space: 0px;
   --section-y: clamp(64px, 10vh, 112px);
   --r-panel: clamp(28px, 3.3vw, 48px);
   --r-card: clamp(22px, 2.2vw, 32px);
@@ -330,16 +333,143 @@ button {
   font-size: 1.04rem;
 }
 
+/* ───────────────────────── Announcement bar ─────────────────────────
+   One navy strip above the menu (src/components/announce-bar.tsx). It is part
+   of the page, so it scrolls away; the menu below it then sticks to the top.
+   One short sentence on one line; it only wraps on the narrowest phones.
+   --bar-space is the room it takes, and is 0 when there is no bar or it has
+   been closed (data-bar-off on <html>, set before the page paints). --bar-h
+   is a first guess here; the bar then writes its real height into it. */
+
+html:not([data-bar-off]):has(.abar) {
+  --bar-space: calc(var(--bar-h) + var(--frame));
+}
+
+html[data-bar-off] .abar {
+  display: none;
+}
+
+.abar {
+  position: relative;
+  /* Above the phone menu's sheet, so it is still there while the menu is open. */
+  z-index: 51;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: var(--frame) var(--frame) 0;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--white);
+}
+
+.abar__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 48px;
+  border-radius: inherit;
+  font-size: 0.88rem;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.abar__mark {
+  flex: none;
+  width: auto;
+  height: 22px;
+}
+
+.abar__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--on-dark-soft);
+}
+
+.abar__text strong {
+  color: var(--white);
+  font-weight: 700;
+}
+
+.abar__link:hover .abar__text span {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.abar__close {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--white);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background-color 0.2s;
+}
+
+.abar__close:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.abar__close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.abar :focus-visible {
+  outline-color: var(--white);
+}
+
+/* Phones: the same one line; on the narrowest it wraps instead of being cut. */
+@media (max-width: 899.98px) {
+  .abar {
+    border-radius: 20px;
+  }
+
+  .abar__link {
+    gap: 10px;
+    padding: 4px 42px;
+  }
+
+  .abar__text {
+    overflow: visible;
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+
+@media print {
+  .abar {
+    display: none;
+  }
+}
+
 /* ───────────────────────── Header ─────────────────────────
    Sits inside the top of the first panel: colour logo, links in the middle,
    the booking button on the right. Once the page scrolls it becomes a white
-   bar that floats over the page. */
+   bar that floats over the page. It is sticky, so an announcement bar above
+   it scrolls away first; its negative bottom margin lets the first panel
+   start behind it, at the same height as the bar's own top. */
 
 .header {
-  position: fixed;
-  inset: var(--frame) var(--frame) auto;
+  position: sticky;
+  top: var(--frame);
   z-index: 50;
   height: var(--header-h);
+  margin: var(--frame) var(--frame) calc(-1 * (var(--header-h) + var(--frame)));
   color: var(--navy);
 }
 
@@ -637,7 +767,10 @@ button {
     justify-content: flex-start;
     gap: 28px;
     margin: 0;
-    padding: calc(2 * var(--frame) + var(--header-h) + 12px) var(--gutter) 40px;
+    /* The room the bar takes at the top of the sheet. --header-top is where the bar is when the
+       menu opens (site-header.tsx): lower while an announcement sits above it. */
+    --nav-top: calc(var(--header-top, var(--frame)) + var(--frame) + var(--header-h) + 12px);
+    padding: 0 var(--gutter) 40px;
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--blush);
@@ -651,6 +784,20 @@ button {
   .header[data-menu-open] .nav {
     opacity: 1;
     visibility: visible;
+  }
+
+  /* That room is a cover held at the top of the sheet: when the links are
+     scrolled they go under it, never across the logo and buttons. */
+  .nav::before {
+    content: "";
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex: none;
+    height: var(--nav-top);
+    margin: 0 calc(-1 * var(--gutter)) -28px;
+    background: linear-gradient(to bottom, var(--blush) calc(100% - 12px), transparent);
+    pointer-events: none;
   }
 
   .nav__list {
@@ -832,7 +979,7 @@ button {
   display: grid;
   grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
   gap: clamp(10px, 1.2vw, 18px);
-  height: calc(100svh - 2 * var(--frame));
+  height: calc(100svh - 2 * var(--frame) - var(--bar-space));
   min-height: 560px;
   max-height: 1000px;
   margin-top: var(--frame);

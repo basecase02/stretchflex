@@ -3,6 +3,7 @@
 import "@/styles/contact-form.css";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { rich } from "@/components/text";
+import { CLAIM_MESSAGES, type Claim } from "@/content/goodlife";
 import { EMAIL, PHONE } from "@/content/site";
 import { trackLead } from "@/lib/track";
 
@@ -33,6 +34,12 @@ function membershipMessage(): string {
   return `I'd like to join the ${value} membership.`;
 }
 
+/** "?claim=first" (from a Claim button on the Goodlife partnership page) → the claim, written out. */
+function claimMessage(): string {
+  const value = new URLSearchParams(window.location.search).get("claim") ?? "";
+  return Object.hasOwn(CLAIM_MESSAGES, value) ? CLAIM_MESSAGES[value as Claim] : "";
+}
+
 /**
  * The contact page's "Send us a message" form. With
  * NEXT_PUBLIC_CONTACT_ENDPOINT set it posts JSON {name, email, phone,
@@ -47,7 +54,7 @@ export function ContactForm({ note }: { note: string }) {
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    const message = membershipMessage();
+    const message = membershipMessage() || claimMessage();
     if (message) setFields((current) => (current.message ? current : { ...current, message }));
   }, []);
 
@@ -92,7 +99,7 @@ export function ContactForm({ note }: { note: string }) {
           return;
         }
         if (!response.ok) throw new Error(String(response.status));
-        trackLead(membershipMessage() ? "Membership enquiry" : "Contact form");
+        trackLead(membershipMessage() ? "Membership enquiry" : claimMessage() ? "Goodlife partnership claim" : "Contact form");
         setFields({ name: "", email: "", phone: "", message: "" });
         setStatus({
           kind: "sent",

@@ -1,0 +1,110 @@
+/**
+ * The Goodlife Health Clubs partnership (brochure "Goodlife x StretchFLEX
+ * Partnership", December 2026): the three privileges, what each session
+ * costs at the member rates, and the message the contact form starts with
+ * when someone claims one.
+ *
+ * Goodlife's wording rules (their Membership Manager's email of 4 March
+ * 2026): the club is "Goodlife Health Clubs", "Goodlife" or "Goodlife
+ * Brookfield Place", never any other name; their logo keeps its own colours
+ * (black and blue, or white and blue on a dark background).
+ */
+import { SESSIONS } from "./site";
+
+export const GOODLIFE_PATH = "/partnerships/goodlife";
+
+/** The announcement bar: one short sentence, its first words in bold. */
+export const GOODLIFE_BAR = {
+  /** Changing this shows the bar again to people who closed the last one. */
+  id: "goodlife-2026-12",
+  who: "Goodlife members",
+  line: "save up to 50%.",
+};
+
+export type Claim = "partner" | "first" | "member" | "goodlife";
+
+/** What the contact form's message starts with, by the claim in its address (?claim=first). */
+export const CLAIM_MESSAGES: Record<Claim, string> = {
+  partner: "I'd like to claim my Goodlife and StretchFLEX partnership rate.",
+  first: "I'm a new Goodlife Brookfield Place member and I'd like to claim 50% off my first StretchFLEX session.",
+  member: "I'm a Goodlife member and I'd like to claim my 20% member rate at StretchFLEX.",
+  goodlife: "I'm a StretchFLEX Inner Circle member and I'd like to claim 20% off a Goodlife Brookfield Place membership.",
+};
+
+export const claimHref = (claim: Claim) => `/contact-us?claim=${claim}#message`;
+
+export type Privilege = {
+  claim: Exclude<Claim, "partner">;
+  /** Who holds it. */
+  holder: string;
+  amount: string;
+  /** What the saving is on. */
+  on: string;
+  /** The condition, as the partnership terms give it. */
+  term: string;
+  /** Where it is used. */
+  at: "stretchflex" | "goodlife";
+};
+
+export const PRIVILEGES: Privilege[] = [
+  {
+    claim: "first",
+    holder: "New Goodlife Brookfield Place members",
+    amount: "50%",
+    on: "your first StretchFLEX session",
+    term: "Any service. First session only.",
+    at: "stretchflex",
+  },
+  {
+    claim: "member",
+    holder: "Every Goodlife member",
+    amount: "20%",
+    on: "every StretchFLEX service, every visit",
+    term: "For as long as your Goodlife membership is active.",
+    at: "stretchflex",
+  },
+  {
+    claim: "goodlife",
+    holder: "StretchFLEX Inner Circle members",
+    amount: "20%",
+    on: "a Goodlife Brookfield Place membership",
+    term: "An Inner Circle Club benefit.",
+    at: "goodlife",
+  },
+];
+
+export type Rate = { id: string; name: string; minutes: number; standard: number; note?: string };
+
+/** The sessions the brochure prices (ids from SESSIONS), and the one it marks. */
+const PRICED: { id: string; note?: string }[] = [
+  { id: "photobiotic-44" },
+  { id: "photobiotic-59", note: "Most requested" },
+  { id: "photobiotic-74" },
+  { id: "led-red-light-therapy" },
+];
+
+/**
+ * Nothing here is typed in twice. The name, length and standard price are the
+ * session's own (SESSIONS in src/content/site.ts); on the live site the
+ * standard price is then read from Acuity (GET /api/gift/prices), so a price
+ * changed there shows here without a new build. The member prices are always
+ * worked out from the standard price, on the page (priceAfter).
+ */
+export const RATES: Rate[] = PRICED.flatMap(({ id, note }) => {
+  const session = SESSIONS.find((s) => s.id === id);
+  return session ? [{ id, name: session.name, minutes: parseInt(session.duration, 10), standard: session.price, note }] : [];
+});
+
+/** The two savings, in per cent. */
+export const FIRST_SESSION_OFF = 50;
+export const MEMBER_OFF = 20;
+
+/** A price with a saving taken off, to the cent. */
+export const priceAfter = (standard: number, percentOff: number) => Math.round(standard * (100 - percentOff)) / 100;
+
+/** "$72.50", "$96": cents only when there are some. */
+export const dollars = (amount: number) => `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+
+/** The partnership's terms, word for word from the brochure. */
+export const GOODLIFE_TERMS =
+  "Partnership terms: the 50% offer applies to the first StretchFLEX session only, for new members who join through Goodlife Brookfield Place. The 20% StretchFLEX rate applies to existing Goodlife members, and to new members from their second session, while their Goodlife membership is active. The 20% Goodlife membership offer is an Inner Circle Club benefit for StretchFLEX members.";

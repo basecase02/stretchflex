@@ -1,0 +1,254 @@
+/* ==========================================================================
+   Partnerships (/partnerships)
+   --------------------------------------------------------------------------
+   A one-line heading, then one wide white card for each partnership: a studio
+   photo, both logos in their own colours (which is why the card is white),
+   the line, what members get, and a button. The whole card opens that
+   partnership's page.
+   ========================================================================== */
+
+/* The first panel on the page: its words start below the menu. */
+.blk.partners {
+  margin-top: var(--frame);
+  padding-top: calc(var(--header-h) + var(--frame) + clamp(22px, 4vh, 44px));
+}
+
+/* The heading, a rule, and its line in two even rows the height of the heading. */
+.partners__head {
+  display: grid;
+  gap: 8px;
+  margin-bottom: clamp(18px, 3vh, 30px);
+}
+
+.partners__title {
+  font-size: clamp(2rem, 1.2rem + 2.2vw, 3.2rem);
+  color: var(--navy);
+}
+
+.partners__line {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  text-wrap: balance;
+}
+
+@media (min-width: 900px) {
+  .partners__head {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(18px, 2vw, 28px);
+  }
+
+  .partners__line {
+    padding-left: clamp(18px, 2vw, 28px);
+    border-left: 1.5px solid var(--rule);
+  }
+
+  .partners__line span {
+    display: block;
+  }
+}
+
+.partners__list {
+  display: grid;
+  gap: clamp(14px, 2vw, 24px);
+}
+
+.pcard {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: clamp(10px, 1.2vw, 18px);
+  padding: clamp(10px, 1.2vw, 18px);
+  border-radius: var(--r-card);
+  background: var(--white);
+  color: var(--navy);
+  box-shadow: 0 30px 50px -36px rgb(6 49 78 / 0.5);
+  transition: transform 0.5s var(--ease);
+}
+
+@media (hover: hover) {
+  .pcard:hover {
+    transform: translateY(-4px);
+  }
+
+  .pcard:hover .pcard__go {
+    border-color: var(--navy);
+    background: var(--navy);
+  }
+
+  .pcard:hover .pcard__pic img {
+    transform: scale(1.03);
+  }
+}
+
+.pcard__pic {
+  position: relative;
+  min-height: clamp(240px, 34vw, 480px);
+  overflow: hidden;
+  border-radius: calc(var(--r-card) - 8px);
+  background: var(--navy);
+}
+
+.pcard__pic img {
+  object-fit: cover;
+  object-position: 46% 40%;
+  transition: transform 0.9s var(--ease);
+}
+
+.pcard__body {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: clamp(14px, 2.2vh, 22px);
+  padding: clamp(18px, 3vw, 44px);
+}
+
+/* Both logos at the same weight, side by side. */
+.pcard__logos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px clamp(12px, 1.4vw, 20px);
+}
+
+.pcard__pair {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.4vw, 20px);
+}
+
+.pcard__logo {
+  display: block;
+  width: auto;
+  height: clamp(20px, 1.9vw, 27px);
+}
+
+/* Our logo file has clear space around the word, so it is set a little taller to match. */
+.pcard__logo--ours {
+  height: clamp(26px, 2.5vw, 36px);
+}
+
+.pcard__x {
+  font-size: 1.3rem;
+  font-weight: 300;
+  line-height: 1;
+  color: rgb(6 49 78 / 0.5);
+}
+
+.pcard__title {
+  max-width: 12em;
+  font-size: clamp(1.9rem, 1rem + 2.5vw, 3.3rem);
+}
+
+.pcard__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The title's link covers the whole card. */
+.pcard__title a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.pcard__summary {
+  max-width: 52ch;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.pcard__perks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(12px, 1.8vw, 28px);
+  width: 100%;
+  padding: clamp(14px, 2.2vh, 20px) 0;
+  border-block: 1.5px solid var(--rule);
+}
+
+.pcard__perks li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.pcard__perks strong {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: clamp(2rem, 1rem + 2.4vw, 3.2rem);
+  font-weight: 400;
+  line-height: 0.85;
+  color: var(--blue);
+}
+
+.pcard__perks li:first-child strong {
+  color: var(--red);
+}
+
+.pcard__perks span {
+  font-size: 0.86rem;
+  line-height: 1.3;
+  color: var(--ink-soft);
+  text-wrap: balance;
+}
+
+@media (max-width: 899.98px) {
+  .pcard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pcard__pic {
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+  }
+}
+
+/* Phones: each saving is its own tinted row, the figure in one column and
+   what it is off beside it (the price rows on the partnership page look the
+   same). The button is as wide as the rows. */
+@media (max-width: 559.98px) {
+  .pcard__perks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  .pcard__perks li {
+    grid-template-columns: 4.7rem minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px 12px;
+    border-radius: 16px;
+    background: var(--rose);
+  }
+
+  .pcard__perks li:first-child {
+    background: rgb(239 64 54 / 0.09);
+  }
+
+  .pcard__perks strong {
+    font-size: 2.2rem;
+  }
+
+  .pcard__perks span {
+    font-size: 0.92rem;
+    color: var(--navy);
+  }
+
+  .pcard__go {
+    justify-self: stretch;
+    justify-content: center;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pcard,
+  .pcard__pic img {
+    transition: none;
+  }
+}

@@ -36,8 +36,11 @@ export function SiteHeader() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Mobile menu: lock the page behind it.
+  // Mobile menu: lock the page behind it. Its links start just below this bar,
+  // which sits lower while an announcement is still on screen above it.
   useEffect(() => {
+    const header = headerRef.current;
+    if (menuOpen && header) header.style.setProperty("--header-top", `${Math.max(0, Math.round(header.getBoundingClientRect().top))}px`);
     document.documentElement.classList.toggle("is-locked", menuOpen);
     return () => document.documentElement.classList.remove("is-locked");
   }, [menuOpen]);

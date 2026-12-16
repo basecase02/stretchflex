@@ -30,6 +30,8 @@ import { page as privacyPolicy } from "./privacy-policy";
 import { page as termsOfUse } from "./terms-of-use";
 import { page as giftCertificates } from "./gift-certificates";
 import { giftThanks, giftView } from "./gift-certificates-after";
+import { page as partnerships } from "./partnerships";
+import { page as goodlife } from "./goodlife";
 
 export const PAGES = {
   "/our-packages": ourPackages,
@@ -61,4 +63,6 @@ export const PAGES = {
   "/gift-certificates": giftCertificates,
   "/gift-certificates/thank-you": giftThanks,
   "/gift-certificates/view": giftView,
+  "/partnerships": partnerships,
+  "/partnerships/goodlife": goodlife,
 };

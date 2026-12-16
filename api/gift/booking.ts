@@ -60,7 +60,7 @@ const sessionOf = (id: unknown) => BOOKABLE.find((s) => s.id === id && s.acuityI
 
 /* ───────────────────────────── free times ───────────────────────────── */
 
-type TypeInfo = { calendars: number[]; minutes: number; before: number; after: number };
+type TypeInfo = { calendars: number[]; minutes: number; before: number; after: number; price: number | null };
 let types: { read: number; all: Map<number, TypeInfo> } | null = null;
 
 /** Which calendars offer a session and how long it takes, from Acuity (kept 10 minutes). */
@@ -72,12 +72,33 @@ async function typeInfo(typeId: number): Promise<TypeInfo | null> {
       all: new Map(
         list.map((t) => [
           Number(t.id),
-          { calendars: (t.calendarIDs ?? []).map(Number), minutes: Number(t.duration) || 30, before: Number(t.paddingBefore) || 0, after: Number(t.paddingAfter) || 0 },
+          {
+            calendars: (t.calendarIDs ?? []).map(Number),
+            minutes: Number(t.duration) || 30,
+            before: Number(t.paddingBefore) || 0,
+            after: Number(t.paddingAfter) || 0,
+            price: Number(t.price) > 0 ? Number(t.price) : null,
+          },
         ]),
       ),
     };
   }
   return types.all.get(typeId) ?? null;
+}
+
+/**
+ * What each session costs in Acuity today, by the site's session id (kept 10
+ * minutes with the rest of typeInfo). Pages that work prices out from these
+ * (the Goodlife partnership's member rates) read it, so a price changed in
+ * Acuity shows there without a new build.
+ */
+export async function sessionPrices(): Promise<{ status: number; body: { prices: Record<string, number> } }> {
+  const prices: Record<string, number> = {};
+  for (const session of BOOKABLE) {
+    const info = session.acuityId ? await typeInfo(session.acuityId) : null;
+    if (info?.price) prices[session.id] = info.price;
+  }
+  return { status: 200, body: { prices } };
 }
 
 const kept = new Map<string, { read: number; value: unknown }>();

@@ -31,7 +31,7 @@ import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
 import { saveAnswers } from "./answers";
-import { bookDays, bookTimes, bookingStatus, startBooking, sweepBookings } from "./booking";
+import { bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
@@ -83,6 +83,11 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     if (route === "GET /api/gift/book-days" || route === "GET /api/gift/book-times") {
       if (!(await underLimit(visitorIp(event), 400, "times"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
       const r = route.endsWith("days") ? await bookDays(query.get("s"), query.get("m")) : await bookTimes(query.get("s"), query.get("d"));
+      return json(r.status, r.body);
+    }
+    if (route === "GET /api/gift/prices") {
+      if (!(await underLimit(visitorIp(event), 400, "prices"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      const r = await sessionPrices();
       return json(r.status, r.body);
     }
     if (route === "POST /api/gift/book-start") {

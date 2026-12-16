@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Albert_Sans, Lilita_One, Qwitcher_Grypen } from "next/font/google";
 import { AdEvents } from "@/components/ad-events";
 import { Analytics, AnalyticsNoScript } from "@/components/analytics";
+import { AnnounceBar } from "@/components/announce-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { QuickActions } from "@/components/quick-actions";
@@ -10,6 +11,7 @@ import { ScrollReset } from "@/components/scroll-reset";
 import { JsonLd } from "@/components/text";
 import { sitewideSchema } from "@/content/schema";
 import { SITE_URL } from "@/content/site";
+import { BAR_SCRIPT } from "@/lib/announce";
 import { FEEDS, ROBOTS_INDEX, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
 import "@/styles/blocks.css";
@@ -72,14 +74,18 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-AU" className={`${sans.variable} ${display.variable} ${hand.variable}`}>
+    // suppressHydrationWarning: the script below may add data-bar-off to <html> before React starts.
+    <html lang="en-AU" className={`${sans.variable} ${display.variable} ${hand.variable}`} suppressHydrationWarning>
       <body>
+        {/* A closed announcement bar stays closed: decided before the page paints (src/lib/announce.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: BAR_SCRIPT }} />
         <AnalyticsNoScript />
         {/* The business, its sessions and people, on every page (src/content/schema.ts). */}
         <JsonLd data={sitewideSchema} />
         <a className="skip-link" href="#content">
           Skip to content
         </a>
+        <AnnounceBar />
         <SiteHeader />
         <ScrollReset />
         <main id="content">{children}</main>

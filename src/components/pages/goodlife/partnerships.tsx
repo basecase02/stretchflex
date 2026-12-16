@@ -1,0 +1,65 @@
+import "@/styles/partnerships.css";
+import Image from "next/image";
+import { images } from "@/content/images";
+import { PARTNERSHIPS } from "@/content/partnerships";
+
+/**
+ * /partnerships: a one-line heading, then every partnership as one wide card:
+ * a studio photo, both logos in their own colours, one line, what members
+ * get. The whole card opens that partnership's own page.
+ */
+export function PartnershipList() {
+  return (
+    <section className="blk blk--rose panel partners" id="partnerships">
+      <div className="wrap">
+        <header className="partners__head">
+          <h1 className="display partners__title">Partnerships</h1>
+          <p className="partners__line">
+            <span>The Perth businesses we work alongside,</span> <span>and what their members and ours get from it.</span>
+          </p>
+        </header>
+
+        <ul className="partners__list">
+          {PARTNERSHIPS.map((partner) => (
+            <li key={partner.slug}>
+              <article className="pcard">
+                <figure className="pcard__pic">
+                  <Image src={partner.photo.src} alt={partner.photo.alt} fill sizes="(min-width: 900px) 40vw, 100vw" priority />
+                </figure>
+                <div className="pcard__body">
+                  {/* Both logos as their owners draw them: Goodlife's black and blue, ours blue and red. */}
+                  <p className="pcard__logos">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img className="pcard__logo" src={partner.logo.src} alt={partner.name} width={partner.logo.width} height={partner.logo.height} />
+                    {/* The cross stays with our logo, so on a phone the second row reads "× StretchFLEX". */}
+                    <span className="pcard__pair">
+                      <span className="pcard__x" aria-hidden="true">
+                        ×
+                      </span>
+                      <Image className="pcard__logo pcard__logo--ours" src={images.logo} alt="StretchFLEX" sizes="200px" />
+                    </span>
+                  </p>
+                  <h2 className="display pcard__title">
+                    <a href={partner.href}>{partner.title}</a>
+                  </h2>
+                  <p className="pcard__summary">{partner.summary}</p>
+                  <ul className="pcard__perks">
+                    {partner.perks.map((perk) => (
+                      <li key={perk.on}>
+                        <strong>{perk.amount}</strong>
+                        <span>{perk.on}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <span className="btn btn--lg btn--red pcard__go" aria-hidden="true">
+                    View partnership
+                  </span>
+                </div>
+              </article>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}

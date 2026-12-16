@@ -94,8 +94,19 @@ export const NAV: NavItem[] = [
       { label: "$45 Intro Offer", href: "/first-time-visitors/intro-offer" },
     ],
   },
-  { label: "Membership", href: "/membership" },
-  { label: "Gift Certificates", href: "/gift-certificates" },
+  {
+    label: "Memberships",
+    href: "/membership",
+    children: [
+      { label: "StretchFLEX Memberships", href: "/membership" },
+      { label: "Gift Certificates", href: "/gift-certificates" },
+    ],
+  },
+  {
+    label: "Partnerships",
+    href: "/partnerships",
+    children: [{ label: "Goodlife", href: "/partnerships/goodlife" }],
+  },
   {
     label: "About",
     href: "/about",
