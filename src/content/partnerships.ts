@@ -1,4 +1,4 @@
-import { GOODLIFE_PATH, PRIVILEGES } from "./goodlife";
+import { GOODLIFE_INTRO, GOODLIFE_PATH, PRIVILEGES, type Fit } from "./goodlife";
 
 /**
  * Every partnership, as /partnerships lists it: a photo, the partner's logo,
@@ -17,6 +17,8 @@ export type Partnership = {
   photo: { src: string; alt: string };
   title: string;
   summary: string;
+  /** Set when the summary is to run edge to edge in full lines: its measured line widths (content/goodlife.ts). */
+  fit?: Fit;
   perks: { amount: string; on: string }[];
 };
 
@@ -31,7 +33,8 @@ export const PARTNERSHIPS: Partnership[] = [
       alt: "A StretchFLEX therapist guiding a client through an assisted hip extension stretch",
     },
     title: "Train at Goodlife. Recover at StretchFLEX.",
-    summary: "Goodlife Brookfield Place and StretchFLEX in Trinity Arcade are a short walk apart in the Perth CBD. Members of one are looked after at the other.",
+    summary: GOODLIFE_INTRO.text,
+    fit: GOODLIFE_INTRO.fit,
     perks: PRIVILEGES.map(({ amount, on }) => ({ amount, on: `off ${on}` })),
   },
 ];

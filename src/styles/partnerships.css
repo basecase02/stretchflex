@@ -154,8 +154,10 @@
   border-radius: inherit;
 }
 
+/* As wide as the rules under it. It is the container its full lines are sized from (fit-lines.css). */
 .pcard__summary {
-  max-width: 52ch;
+  container-type: inline-size;
+  width: 100%;
   line-height: 1.5;
   color: var(--ink-soft);
   text-wrap: pretty;

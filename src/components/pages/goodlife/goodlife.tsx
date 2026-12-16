@@ -1,8 +1,9 @@
 import "@/styles/goodlife.css";
+import "@/styles/fit-lines.css";
 import Image from "next/image";
 import Link from "next/link";
 import { images } from "@/content/images";
-import { FIRST_SESSION_OFF, GOODLIFE_TERMS, MEMBER_OFF, PRIVILEGES, RATES, claimHref, type Privilege } from "@/content/goodlife";
+import { FIRST_SESSION_OFF, GOODLIFE_INTRO, GOODLIFE_TERMS, MEMBER_OFF, PRIVILEGES, RATES, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
 import { SwipeDots } from "@/components/swipe-dots";
 import { RateRows } from "./rate-rows";
 
@@ -57,7 +58,9 @@ export function GoodlifeHero() {
         </h1>
 
         <p className="hero__intro glx-hero__intro">
-          Goodlife Brookfield Place and StretchFLEX in Trinity Arcade are a short walk apart in the Perth CBD. Members of one are looked after at the other.
+          <span className="fit-lines" style={fitStyle(GOODLIFE_INTRO.fit)}>
+            {GOODLIFE_INTRO.text}
+          </span>
         </p>
 
         <div className="blk__actions hero__actions glx-hero__actions">

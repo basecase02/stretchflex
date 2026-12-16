@@ -40,10 +40,10 @@
    partner's own logo. */
 .glx-lock {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.12fr);
+  /* One name at each end of the block, the rule halfway between them. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: clamp(16px, 2.6vw, 44px);
   width: 100%;
-  max-width: 780px;
   margin: 0;
   font-size: inherit;
   font-weight: inherit;
@@ -67,6 +67,7 @@
 }
 
 .glx-lock__rule {
+  justify-self: center;
   width: 1.5px;
   background: var(--rule-dark);
 }
@@ -87,20 +88,23 @@
   margin-top: 0.35em;
 }
 
-/* The names, the line under them and the buttons are one block: one left
-   edge, one right edge, and clear air between the logos and the line. */
+/* The names, the line under them and the buttons are one block: every row
+   runs from its left edge to its right edge, with clear air between the
+   logos and the line. Its width is what the line's type and the phone
+   lockup are sized from (container units). */
 .glx-hero__block {
+  container-type: inline-size;
   display: grid;
   justify-items: stretch;
   gap: clamp(16px, 3svh, 30px);
   width: 100%;
+  max-width: 780px;
 }
 
-/* Even lines, so no few words are left alone on the last one. */
+/* Full lines, edge to edge (fit-lines.css sets the size). */
 .glx-hero .glx-hero__intro {
   max-width: none;
   color: var(--on-dark-soft);
-  text-wrap: balance;
 }
 
 .glx-hero .glx-hero__actions {
@@ -110,23 +114,10 @@
   padding-top: 0;
 }
 
-/* Wide screens: the block is as wide as the two names, no wider. The line
-   takes that width without adding to it. */
-@media (min-width: 900px) {
-  .glx-hero__block {
-    width: fit-content;
-    max-width: 100%;
-  }
-
-  .glx-lock {
-    grid-template-columns: auto auto auto;
-  }
-
-  /* Sized with the names above it, so its three lines run close to their full width. */
-  .glx-hero .glx-hero__intro {
-    width: 0;
-    min-width: 100%;
-    font-size: clamp(1rem, min(1.5vw, 2.6svh), 1.45rem);
+/* A narrow block: one button under the other, each label on one line. */
+@container (max-width: 440px) {
+  .glx-hero .glx-hero__actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -191,43 +182,26 @@
 }
 
 @media (max-width: 899.98px) {
+  /* Sized from the block's width, so the two names always fit side by side:
+     on a phone, and in the half-width tile a tablet gives them. */
   .glx-lock {
-    gap: 14px;
+    gap: 4cqi;
   }
 
   .glx-lock__verb {
-    font-size: clamp(1.7rem, 8vw, 4rem);
+    font-size: min(11.2cqi, 4rem);
   }
 
   .glx-lock__logo--goodlife {
-    width: min(100%, 190px);
+    width: min(40cqi, 232px);
   }
 
   .glx-lock__logo--stretchflex {
-    width: min(100%, 220px);
+    width: min(45cqi, 272px);
   }
 
   .glx-hero .glx-hero__media {
     min-height: 300px;
-  }
-}
-
-/* Phones: one button under the other, each on one line. */
-@media (max-width: 559.98px) {
-  .glx-hero .glx-hero__actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* Tablets: the words' tile is half the screen (blocks.css), so the two names
-   are sized to fit side by side in it, and the buttons go one under the other. */
-@media (min-width: 700px) and (max-width: 899.98px) {
-  .glx-lock__verb {
-    font-size: 4.3vw;
-  }
-
-  .glx-hero .glx-hero__actions {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

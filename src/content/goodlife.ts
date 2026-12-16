@@ -21,6 +21,23 @@ export const GOODLIFE_BAR = {
   line: "save up to 50%.",
 };
 
+/**
+ * The line under the two names, also the partnership's summary on /partnerships.
+ * It is set in full lines that run edge to edge (styles/fit-lines.css), so the
+ * styles need its size: `fit` is the width, in em, of its longest line when it
+ * is broken into two, three and five lines (Albert Sans, regular). Measure
+ * again if the sentence changes.
+ */
+export const GOODLIFE_INTRO = {
+  text: "Goodlife Brookfield Place and StretchFLEX in Trinity Arcade are a short walk apart in the Perth CBD. Members of one are looked after at the other.",
+  fit: { two: 33.75, three: 23.67, five: 13.54 },
+};
+
+export type Fit = typeof GOODLIFE_INTRO.fit;
+
+/** The measured widths, as the custom properties fit-lines.css reads. */
+export const fitStyle = (fit: Fit) => ({ "--fit-2": fit.two, "--fit-3": fit.three, "--fit-5": fit.five }) as Record<string, number>;
+
 export type Claim = "partner" | "first" | "member" | "goodlife";
 
 /** What the contact form's message starts with, by the claim in its address (?claim=first). */

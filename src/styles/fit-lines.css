@@ -1,0 +1,31 @@
+/* ==========================================================================
+   A sentence set in full lines
+   --------------------------------------------------------------------------
+   Every line runs from the left edge of its container to the right edge,
+   like the row above it. The container is the nearest ancestor with
+   container-type: inline-size. --fit-2, --fit-3 and --fit-5 are the width in
+   em of the sentence's longest line when it is broken into two, three and
+   five lines (content/goodlife.ts). The type is sized so that line takes 97%
+   of the width; justification closes the rest.
+   ========================================================================== */
+
+.fit-lines {
+  display: block;
+  font-size: calc(97cqi / var(--fit-5));
+  line-height: 1.4;
+  text-align: justify;
+  text-align-last: justify;
+  text-wrap: wrap;
+}
+
+@container (min-width: 345px) {
+  .fit-lines {
+    font-size: calc(97cqi / var(--fit-3));
+  }
+}
+
+@container (min-width: 560px) {
+  .fit-lines {
+    font-size: calc(97cqi / var(--fit-2));
+  }
+}

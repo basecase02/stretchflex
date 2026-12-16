@@ -1,4 +1,6 @@
 import "@/styles/partnerships.css";
+import "@/styles/fit-lines.css";
+import { fitStyle } from "@/content/goodlife";
 import Image from "next/image";
 import { images } from "@/content/images";
 import { PARTNERSHIPS } from "@/content/partnerships";
@@ -42,7 +44,7 @@ export function PartnershipList() {
                   <h2 className="display pcard__title">
                     <a href={partner.href}>{partner.title}</a>
                   </h2>
-                  <p className="pcard__summary">{partner.summary}</p>
+                  <p className="pcard__summary">{partner.fit ? <span className="fit-lines" style={fitStyle(partner.fit)}>{partner.summary}</span> : partner.summary}</p>
                   <ul className="pcard__perks">
                     {partner.perks.map((perk) => (
                       <li key={perk.on}>

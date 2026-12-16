@@ -71,13 +71,12 @@ export function Collection(props: CollectionProps) {
         ) : null}
 
         <ol className="tiers">
-          {props.tiers.map((tier, i) => (
+          {props.tiers.map((tier) => (
             <li className={`tier tier--${tier.slug}`} id={tier.slug} key={tier.slug}>
               <div className="tier__card">
                 <MemberCard name={tier.name} slug={tier.slug} />
               </div>
               <div className="tier__info">
-                <p className="tier__num">{String(i + 1).padStart(2, "0")}</p>
                 <h3 className="display tier__name">{tier.name}</h3>
                 <p className="tier__tagline">{tier.tagline}</p>
                 <ul className="tier__list tier__list--top">
