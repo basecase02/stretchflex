@@ -262,7 +262,7 @@ export function breadcrumbs(path: string, trail: { label: string; href: string }
 /** SEO for a page the live site doesn't have, in the same format as the live pages. */
 export function newPageEntry(
   path: string,
-  seo: { title: string; description?: string; ogTitle?: string; ogDescription?: string },
+  seo: { title: string; description?: string; ogTitle?: string; ogDescription?: string; image?: string },
   noindex = false,
 ): SeoEntry {
   return {
@@ -276,7 +276,7 @@ export function newPageEntry(
     ogDescription: seo.ogDescription ?? seo.description ?? null,
     ogUrl: path,
     ogSiteName: SITE_NAME,
-    ogImage: TEAM_PHOTO,
+    ogImage: seo.image ? localImage(seo.image) : TEAM_PHOTO,
     publisher: SOCIAL.facebook,
     published: null,
     modified: null,

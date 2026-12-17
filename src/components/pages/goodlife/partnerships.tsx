@@ -3,6 +3,7 @@ import "@/styles/fit-lines.css";
 import type { CSSProperties } from "react";
 import { fitStyle } from "@/content/goodlife";
 import Image from "next/image";
+import { CircleArrow } from "@/components/circle-link";
 import { images } from "@/content/images";
 import { PARTNERSHIPS } from "@/content/partnerships";
 import { RossoModal } from "@/components/pages/rosso/rosso-modal";
@@ -54,7 +55,14 @@ export function PartnershipList() {
                     {partner.perks.map((perk) => (
                       <li key={perk.on}>
                         <strong>{perk.amount}</strong>
-                        <span>{perk.on}</span>
+                        {perk.href ? (
+                          <a className="pcard__perk" href={perk.href}>
+                            {perk.on}
+                            <CircleArrow />
+                          </a>
+                        ) : (
+                          <span>{perk.on}</span>
+                        )}
                       </li>
                     ))}
                   </ul>

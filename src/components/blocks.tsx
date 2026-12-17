@@ -36,7 +36,7 @@ const list = (value?: string | string[]) => (value === undefined ? [] : Array.is
 const plain = (text: string) => text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*/g, "");
 
 /** FAQPage structured data from the questions and answers shown on the page (Google requires them visible). */
-function faqData(items: { title: string; body: string | string[] }[]) {
+export function faqData(items: { title: string; body: string | string[] }[]) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",

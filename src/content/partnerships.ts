@@ -1,6 +1,7 @@
 import { GOODLIFE_INTRO, GOODLIFE_PATH, PRIVILEGES, type Fit } from "./goodlife";
 import { SENSE_HERO, SENSE_LOGO, SENSE_NAME, SENSE_OFF, SENSE_PATH, SENSE_SUMMARY } from "./sense";
 import { ROSSO_INTRO, ROSSO_LOGO, ROSSO_OFFERS, ROSSO_PATH } from "./rosso";
+import { CIRCLE_PATH } from "./site";
 
 /**
  * Every partnership, as /partnerships lists it: a photo, the partner's logo,
@@ -26,7 +27,8 @@ export type Partnership = {
   summary: string;
   /** Set when the summary is to run edge to edge in full lines: its measured line widths (content/goodlife.ts). */
   fit?: Fit;
-  perks: { amount: string; on: string }[];
+  /** `href` where a saving depends on something with a page of its own: the Inner Circle. */
+  perks: { amount: string; on: string; href?: string }[];
 };
 
 export const PARTNERSHIPS: Partnership[] = [
@@ -42,7 +44,7 @@ export const PARTNERSHIPS: Partnership[] = [
     title: "Train at Goodlife. Recover at StretchFLEX.",
     summary: GOODLIFE_INTRO.text,
     fit: GOODLIFE_INTRO.fit,
-    perks: PRIVILEGES.map(({ amount, on }) => ({ amount, on: `off ${on}` })),
+    perks: PRIVILEGES.map(({ amount, on, holder }) => ({ amount, on: `off ${on}`, href: holder.includes("Inner Circle") ? CIRCLE_PATH : undefined })),
   },
   {
     slug: "sense-dhara-dhevi",
@@ -54,8 +56,8 @@ export const PARTNERSHIPS: Partnership[] = [
     summary: SENSE_SUMMARY.text,
     fit: SENSE_SUMMARY.fit,
     perks: [
-      { amount: `${SENSE_OFF}%`, on: "off all treatments for StretchFLEX Inner Circle members" },
-      { amount: "Every", on: "visit to Chiang Mai, while your membership is active" },
+      { amount: `${SENSE_OFF}%`, on: "off all treatments for StretchFLEX Inner Circle members", href: CIRCLE_PATH },
+      { amount: "Every", on: "visit to Chiang Mai, while your membership is active", href: CIRCLE_PATH },
     ],
   },
   {

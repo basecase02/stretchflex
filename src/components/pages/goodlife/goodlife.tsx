@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { images } from "@/content/images";
 import { GOODLIFE_INTRO, GOODLIFE_TERMS, JOURNEY, PRIVILEGES, RATE_GROUPS, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
+import { CirclePill, CircleText } from "@/components/circle-link";
 import { SwipeDots } from "@/components/swipe-dots";
 import { RateCards } from "./rate-cards";
 
@@ -120,7 +121,9 @@ export function GoodlifePrivileges() {
             <li className="glx-passes__item" key={pass.claim}>
               <article className={`glx-pass glx-pass--${pass.claim}`}>
                 <div className="glx-pass__face">
-                  <p className="glx-pass__holder">{pass.holder}</p>
+                  <p className="glx-pass__holder">
+                    <CirclePill>{pass.holder}</CirclePill>
+                  </p>
                   <p className="glx-pass__amount">
                     <strong>{pass.amount}</strong>
                     <span>off</span>
@@ -257,7 +260,10 @@ export function GoodlifeClaim() {
           <li>
             <Image src={images.logoWhite} alt="StretchFLEX" sizes="150px" />
             <p>
-              <strong>StretchFLEX Inner Circle members.</strong> Present your Inner Circle membership at Goodlife Brookfield Place when you join.
+              <strong>
+                <CircleText>StretchFLEX Inner Circle members.</CircleText>
+              </strong>{" "}
+              Present your Inner Circle membership at Goodlife Brookfield Place when you join.
             </p>
           </li>
         </ul>

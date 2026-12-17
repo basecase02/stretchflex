@@ -15,7 +15,7 @@ export type PageContent = {
   /** A page title for pages without live SEO. */
   title?: string;
   /** SEO for a page the live site doesn't have. Pages that exist live always print the live SEO. */
-  seo?: { title: string; description: string; ogTitle?: string; ogDescription?: string };
+  seo?: { title: string; description: string; ogTitle?: string; ogDescription?: string; /** The picture shown when the page is shared; the team photo without one. */ image?: string };
   /** The pages above this one, for search, when it has no hero block to show them. */
   crumbs?: { label: string; href: string }[];
   /**

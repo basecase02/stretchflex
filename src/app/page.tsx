@@ -5,6 +5,7 @@ import { ContactPanel, CtaBand, ReviewsPanel } from "@/components/sections";
 import { SessionTabs } from "@/components/session-tabs";
 import { SessionFinder } from "@/components/session-finder";
 import { ClientStories } from "@/components/pages/video/client-stories";
+import { CircleHome } from "@/components/pages/inner-circle/summary";
 import { hand, JsonLd } from "@/components/text";
 import { SeoTags } from "@/components/seo-tags";
 import { images } from "@/content/images";
@@ -277,6 +278,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ───────── The Inner Circle: the loyalty program every membership includes ───────── */}
+      <CircleHome />
 
       {/* ───────── Quick answers ───────── */}
       <section className="blk blk--blush panel quick-faq">

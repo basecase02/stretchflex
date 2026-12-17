@@ -8,6 +8,7 @@
  * here: the member price is worked out from it on the page.
  */
 import type { Fit } from "./goodlife";
+import { CIRCLE_PATH } from "./site";
 
 export const SENSE_PATH = "/partnerships/sense-dhara-dhevi";
 export const SENSE_NAME = "Sense Dhara Dhevi Wellness Club";
@@ -45,7 +46,7 @@ export type SensePass = { id: "first" | "member" | "join"; holder: string; amoun
 export const SENSE_PASSES: SensePass[] = [
   { id: "first", holder: "StretchFLEX Inner Circle members", amount: `${SENSE_OFF}%`, unit: "off", on: `all treatments at ${SENSE_NAME}`, note: "An Inner Circle Club benefit. Treatments only.", cta: "Claim", href: "#claim" },
   { id: "member", holder: "Every visit to Chiang Mai", amount: "Every", unit: "time", on: "your member rate applies, for as long as your Inner Circle membership is active", cta: "Claim", href: "#claim" },
-  { id: "join", holder: "Not yet a member?", amount: "Join", unit: "now", on: "Become a StretchFLEX member to enter the Inner Circle", cta: "Join", href: "/membership" },
+  { id: "join", holder: "Not yet a member?", amount: "Join", unit: "now", on: "Become a StretchFLEX member to enter the Inner Circle", cta: "Join", href: CIRCLE_PATH },
 ];
 
 export const SENSE_JOURNEY = [

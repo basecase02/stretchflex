@@ -201,6 +201,7 @@
 }
 
 .pcard__perks li {
+  position: relative;
   display: grid;
   align-content: start;
   gap: 6px;
@@ -218,11 +219,33 @@
   color: var(--red);
 }
 
-.pcard__perks span {
+.pcard__perks span,
+.pcard__perk {
   font-size: 0.86rem;
   line-height: 1.3;
   color: var(--ink-soft);
   text-wrap: balance;
+}
+
+/* A saving for Inner Circle members opens that page: the figure and its words are one link, above the card's own. */
+.blk .pcard__perk:not(.btn) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.pcard__perk::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  z-index: 1;
+  border-radius: 16px;
+}
+
+.pcard__perk .circle-arrow {
+  display: inline-block;
+  margin-left: 3px;
+  vertical-align: -0.08em;
 }
 
 @media (max-width: 899.98px) {
@@ -269,9 +292,14 @@
     font-size: 1.75rem;
   }
 
-  .pcard__perks span {
+  .pcard__perks span,
+  .pcard__perk {
     font-size: 0.92rem;
     color: var(--navy);
+  }
+
+  .pcard__perk::after {
+    inset: 0;
   }
 
   .pcard__go {

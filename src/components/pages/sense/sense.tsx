@@ -27,6 +27,8 @@ import {
   SENSE_TREATMENTS,
   baht,
 } from "@/content/sense";
+import { CIRCLE_PATH } from "@/content/site";
+import { CirclePill, CircleText } from "@/components/circle-link";
 import { SwipeDots } from "@/components/swipe-dots";
 import { LannaTemple, PaperPlane, PerthSkyline, Pool } from "./drawings";
 
@@ -101,7 +103,7 @@ export function SenseHero() {
 
           <p className="hero__intro glx-hero__intro">
             <span className="fit-lines" style={fitStyle(SENSE_HERO.fit)}>
-              {SENSE_HERO.lead}
+              <CircleText>{SENSE_HERO.lead}</CircleText>
             </span>
           </p>
 
@@ -158,12 +160,16 @@ export function SensePrivileges() {
             <li className="glx-passes__item" key={pass.id}>
               <article className={`glx-pass sn-pass glx-pass--${pass.id}`}>
                 <div className="glx-pass__face">
-                  <p className="glx-pass__holder">{pass.holder}</p>
+                  <p className="glx-pass__holder">
+                    <CirclePill>{pass.holder}</CirclePill>
+                  </p>
                   <p className={/\d/.test(pass.amount) ? "glx-pass__amount" : "glx-pass__amount sn-pass__word"}>
                     <strong>{pass.amount}</strong>
                     <span>{pass.unit}</span>
                   </p>
-                  <p className="glx-pass__on">{pass.on}</p>
+                  <p className="glx-pass__on">
+                    <CircleText>{pass.on}</CircleText>
+                  </p>
                 </div>
                 <div className="glx-pass__stub">
                   <div className="glx-pass__where">
@@ -218,7 +224,7 @@ export function SenseJourney() {
 
         <div className="glx-strip">
           <p>{SENSE_JOURNEY_LINE}</p>
-          <a className="btn btn--lg btn--red" href="/membership">
+          <a className="btn btn--lg btn--red" href={CIRCLE_PATH}>
             Join the Inner Circle
           </a>
         </div>
@@ -368,12 +374,18 @@ export function SenseClaim() {
         <ul className="glx-claim__how sn-claim__how">
           <li>
             <p>
-              <strong>{member.title}</strong> {member.text}
+              <strong>
+                <CircleText>{member.title}</CircleText>
+              </strong>{" "}
+              {member.text}
             </p>
           </li>
           <li>
             <p>
-              <strong>{join.title}</strong> {join.text}
+              <strong>
+                <CircleText>{join.title}</CircleText>
+              </strong>{" "}
+              {join.text}
             </p>
             <a className="btn btn--outline" href="/membership">
               View memberships

@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { Collection, SmallPrint } from "@/components/pages/membership/collection";
+import { CircleTier } from "@/components/pages/inner-circle/summary";
 import { ASSISTED_TIERS, RECOVERY_TIERS } from "@/content/memberships";
 import { PHOTOS } from "@/content/photos";
 import { GOOGLE_RATING_LINK, PHONE } from "@/content/site";
@@ -71,6 +72,7 @@ export const page: PageContent = {
         note: "All Performance & Recovery Memberships have a minimum four-week commitment. Minimum total cost: Bronze $1,000, Silver $1,180, Gold $1,320. Prices are in AUD, include GST and are billed weekly by direct debit.",
       }),
     },
+    { type: "node", node: createElement(CircleTier) },
     {
       type: "cards",
       id: "why",

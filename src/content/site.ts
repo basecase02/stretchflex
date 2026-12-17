@@ -100,6 +100,7 @@ export const NAV: NavItem[] = [
     href: "/membership",
     children: [
       { label: "StretchFLEX Memberships", href: "/membership" },
+      { label: "Inner Circle", href: "/inner-circle" },
       { label: "Gift Certificates", href: "/gift-certificates" },
     ],
   },
@@ -279,6 +280,9 @@ export const SESSIONS: Session[] = [
 
 /** The intro offer's page (listed under First Time Visitors). */
 export const INTRO_OFFER_URL = "/first-time-visitors/intro-offer";
+
+/** The Inner Circle, the loyalty program every membership includes (src/content/inner-circle.ts). */
+export const CIRCLE_PATH = "/inner-circle";
 
 /**
  * The first-visit offer: The Revive Stretch for $45 instead of $65. Kept out

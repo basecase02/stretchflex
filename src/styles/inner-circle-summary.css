@@ -1,0 +1,162 @@
+/* ==========================================================================
+   The Inner Circle in short: a section on the homepage and a box on
+   /membership (components/pages/inner-circle/summary.tsx). The card:
+   vip-card.css. The box is a membership's own box (membership.css).
+   ========================================================================== */
+
+/* ───────── Homepage ─────────
+   Plain navy and short words: the card is the one bright thing. */
+
+.ic-home__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 96px);
+}
+
+.ic-home__card {
+  width: min(100%, 520px);
+  justify-self: center;
+}
+
+.ic-home__copy {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.ic-home .kicker {
+  margin-bottom: 2px;
+}
+
+.ic-home__title {
+  font-size: clamp(2.9rem, 1.2rem + 4.6vw, 5.4rem);
+  line-height: 0.9;
+  color: var(--white);
+}
+
+.ic-home__title span {
+  color: var(--red);
+}
+
+.ic-home__sub {
+  max-width: 34ch;
+  font-size: clamp(1.05rem, 0.95rem + 0.35vw, 1.25rem);
+  line-height: 1.45;
+  color: var(--on-dark-soft);
+  text-wrap: pretty;
+}
+
+.ic-home__points {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 8px;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.ic-home__points li {
+  position: relative;
+  padding-left: 30px;
+}
+
+/* A plain tick in a ring. */
+.ic-home__points li::before {
+  content: "";
+  position: absolute;
+  top: 0.05em;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid rgb(255 255 255 / 0.5);
+  border-radius: 50%;
+}
+
+.ic-home__points li::after {
+  content: "";
+  position: absolute;
+  top: calc(0.05em + 5px);
+  left: 7.5px;
+  width: 5px;
+  height: 9px;
+  border: solid var(--white);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+@media (max-width: 899.98px) {
+  .ic-home__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .ic-home__card {
+    width: min(80%, 400px);
+  }
+}
+
+@media (max-width: 599.98px) {
+  .ic-home__copy {
+    gap: 12px;
+  }
+
+  .ic-home__btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* ───────── /membership ─────────
+   The box comes after the heading, so membership.css treats it as an even one:
+   its card is on the right, opposite Gold's just above it. */
+
+.ic-tier .tier {
+  --metal: var(--gold);
+}
+
+.ic-tier .tier__card .vip {
+  width: min(100%, 460px);
+  margin-inline: auto;
+}
+
+.ic-tier__list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 18px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 719.98px) {
+  .ic-tier .tier {
+    padding: 22px 18px 24px;
+  }
+
+  .ic-tier .tier__card {
+    width: 76%;
+  }
+
+  .ic-tier .blk__head {
+    margin-bottom: 22px;
+  }
+
+  /* Short phones: a smaller card, so the box still fits one screen. */
+  @media (max-height: 800px) {
+    .ic-tier .tier__card {
+      width: 64%;
+    }
+  }
+
+  .ic-tier__list {
+    gap: 6px 14px;
+    margin-top: 14px;
+    margin-bottom: 18px;
+    font-size: 0.92rem;
+  }
+
+  .ic-tier .btn {
+    width: 100%;
+    min-height: 48px;
+    justify-content: center;
+  }
+}

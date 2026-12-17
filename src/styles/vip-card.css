@@ -1,0 +1,164 @@
+/* ==========================================================================
+   The Inner Circle member card (components/pages/inner-circle/vip-card.tsx)
+   --------------------------------------------------------------------------
+   Navy with a gold edge, tilted as if held up; a mouse resting on it turns it
+   to face you. Every size is in cqi (a hundredth of the card's width), so the
+   card looks the same at 280px and at 560px.
+   The gold here is the program's own colour and appears only with it.
+   ========================================================================== */
+
+:root {
+  --gold: #f6bb06;
+  --gold-soft: #ffd966;
+  --gold-coin: linear-gradient(135deg, #ffe48a 0%, var(--gold) 52%, #c48f00 100%);
+}
+
+.vip {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  aspect-ratio: 1.586;
+  perspective: 1200px;
+  color: var(--white);
+}
+
+.vip__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 5.2cqi;
+  background: linear-gradient(135deg, #14588a 0%, var(--navy) 45%, #021624 100%);
+  box-shadow:
+    inset 0 0 0 max(1px, 0.32cqi) rgb(246 187 6 / 0.55),
+    0 9cqi 13cqi -6cqi rgb(2 18 32 / 0.8);
+  transform: rotateY(-13deg) rotateX(7deg);
+  transition: transform 0.7s var(--ease);
+}
+
+/* Light crossing the card, now and then. */
+.vip__face::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, rgb(255 255 255 / 0) 42%, rgb(255 255 255 / 0.2) 50%, rgb(255 255 255 / 0) 58%);
+  transform: translateX(-70%);
+  animation: vip-sheen 7s ease-in-out infinite;
+}
+
+@keyframes vip-sheen {
+  0%,
+  55% {
+    transform: translateX(-70%);
+  }
+  100% {
+    transform: translateX(70%);
+  }
+}
+
+.vip__face > span {
+  position: absolute;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Our logo: white, with FLEX in red. The cut follows the slope of the F. */
+.vip__face > .vip__logo {
+  top: 8.6cqi;
+  left: 7cqi;
+  width: 34cqi;
+  aspect-ratio: 1223 / 260;
+  background: var(--red);
+  -webkit-mask: var(--logo) 0 0 / 100% 100% no-repeat;
+  mask: var(--logo) 0 0 / 100% 100% no-repeat;
+}
+
+.vip__logo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--white);
+  clip-path: polygon(0 0, 61.7% 0, 57.5% 100%, 0 100%);
+}
+
+.vip__tier {
+  top: 7.4cqi;
+  right: 7cqi;
+  padding: 2.1cqi 2.4cqi 2.1cqi 2.9cqi;
+  border: max(1px, 0.26cqi) solid rgb(246 187 6 / 0.7);
+  border-radius: 99px;
+  color: var(--gold);
+  font-size: 2.75cqi;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.vip__chip {
+  top: 22cqi;
+  left: 7cqi;
+  width: 10.6cqi;
+  height: 8cqi;
+  border-radius: 1.6cqi;
+  background: var(--gold-coin);
+  box-shadow: inset 0 0 0 max(1px, 0.2cqi) rgb(0 0 0 / 0.22);
+}
+
+.vip__mark {
+  top: 22cqi;
+  right: 7cqi;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: 10cqi;
+  color: var(--gold);
+}
+
+.vip__name {
+  bottom: 12.4cqi;
+  left: 7cqi;
+  font-family: var(--font-hand), cursive;
+  font-size: 12cqi;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.vip__line {
+  bottom: 7.4cqi;
+  left: 7cqi;
+  font-size: 2.5cqi;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.74);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .vip:hover .vip__face {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vip__face::after {
+    animation: none;
+  }
+}
+
+/* A benefit on a gold coin, the same gold as the card's chip. */
+.ic-coin {
+  --coin: 60px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--coin);
+  height: var(--coin);
+  border-radius: 50%;
+  background: var(--gold-coin);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.4),
+    0 10px 18px -8px rgb(2 18 32 / 0.6);
+  color: var(--navy);
+}
+
+.ic-coin svg {
+  width: 52%;
+  height: 52%;
+}

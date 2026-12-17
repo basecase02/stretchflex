@@ -1,0 +1,1421 @@
+/* ==========================================================================
+   The Inner Circle (/inner-circle)
+   --------------------------------------------------------------------------
+   The partnership pages' design (navy slat tile, dotted route, strips:
+   goodlife.css) with the program's own idea, the circle: benefits travelling
+   round the card, benefits sitting on a ring, rings behind the last panel.
+   Gold is used only here, with the card (vip-card.css).
+   ========================================================================== */
+
+/* ───────────────────────── First screen ───────────────────────── */
+
+.ic-hero__card {
+  justify-items: start;
+}
+
+.ic-hero__name {
+  display: grid;
+  justify-items: start;
+  gap: clamp(8px, 1.6svh, 16px);
+}
+
+.hero--page .ic-hero__kicker,
+.ic-hero__kicker {
+  color: var(--gold-soft);
+}
+
+.ic-hero__title {
+  font-size: clamp(4rem, min(9vw, 15.5svh), 9.4rem);
+  line-height: 0.84;
+  color: var(--white);
+}
+
+.ic-hero__title > span:not(.sr-only) {
+  display: block;
+  color: var(--red);
+}
+
+.ic-hero__sub {
+  margin-top: 4px;
+  font-size: clamp(1.05rem, 0.9rem + 0.55vw, 1.4rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--gold);
+}
+
+.ic-hero__points {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.ic-hero__points li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.ic-hero__points li::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+/* The card, with the benefits going round it. cqmin: a hundredth of the
+   tile's shorter side, so it all keeps its shape in a tall tile or a square one. */
+.ic-hero .ic-orbit {
+  container-type: size;
+  background:
+    radial-gradient(62% 52% at 50% 50%, #2b9be6 0%, rgb(43 155 230 / 0) 100%),
+    var(--blue-panel);
+}
+
+.ic-orbit__rings i,
+.ic-orbit__path {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  translate: -50% -50%;
+}
+
+.ic-orbit__rings i {
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border: 1.5px solid rgb(255 255 255 / 0.2);
+}
+
+.ic-orbit__rings i:nth-child(1) {
+  --r: 27cqmin;
+}
+
+.ic-orbit__rings i:nth-child(2) {
+  --r: 57cqmin;
+}
+
+.ic-orbit__rings i:nth-child(3) {
+  --r: 73cqmin;
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.ic-orbit__path {
+  --r: 41cqmin;
+  width: calc(var(--r) * 2);
+  height: calc(var(--r) * 2);
+  border: 2px solid rgb(255 217 102 / 0.75);
+  animation: ic-round 70s linear infinite;
+}
+
+/* Each stop is turned to its place on the ring; its coin is turned back, so it stays upright. */
+.ic-orbit__stop {
+  position: absolute;
+  inset: 0;
+  rotate: var(--at);
+}
+
+.ic-orbit__stop .ic-coin {
+  --coin: 13cqmin;
+  position: absolute;
+  top: calc(var(--coin) / -2);
+  left: calc(50% - var(--coin) / 2);
+  rotate: calc(-1 * var(--at));
+  animation: ic-round 70s linear infinite reverse;
+}
+
+@keyframes ic-round {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ic-orbit__card {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 78cqmin;
+  translate: -50% -50%;
+}
+
+/* Short laptops: the name on one line, so the buttons stay on the first screen. */
+@media (min-width: 900px) and (max-height: 780px) {
+  .ic-hero__title {
+    font-size: clamp(3.4rem, min(6.9vw, 14svh), 6rem);
+  }
+
+  .ic-hero__title > span:not(.sr-only) {
+    display: inline;
+  }
+}
+
+/* Phones: the card first, then the name, both on the first screen. */
+@media (max-width: 899.98px) {
+  .ic-hero__title {
+    font-size: clamp(3.6rem, 12cqi, 6rem);
+  }
+}
+
+@media (max-width: 699.98px) {
+  .ic-hero.hero {
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+
+  .ic-hero .ic-orbit {
+    order: -1;
+    min-height: 0;
+    aspect-ratio: 4 / 3;
+  }
+
+  .ic-hero .hero__card.ic-hero__card {
+    gap: 16px;
+    padding: 24px 22px 26px;
+  }
+
+  .ic-hero__name {
+    gap: 8px;
+  }
+
+  .ic-hero__title {
+    font-size: clamp(3.2rem, 17vw, 5.4rem);
+  }
+
+  .ic-hero .ic-hero__actions .btn {
+    min-height: 52px;
+  }
+
+  /* Each point is said again further down; on phones they make way for the card. */
+  .ic-hero__points {
+    display: none;
+  }
+
+  @media (max-height: 800px) {
+    .ic-hero .ic-orbit {
+      aspect-ratio: 16 / 10;
+    }
+  }
+
+  .ic-hero .ic-hero__actions {
+    display: grid;
+    width: 100%;
+  }
+
+  .ic-hero .ic-hero__actions .btn {
+    justify-content: center;
+  }
+}
+
+/* ───────────────────────── Why, and four figures ───────────────────────── */
+
+.ic-why__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(30px, 5.4vw, 92px);
+}
+
+.ic-why__copy {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+
+.ic-why .kicker {
+  color: var(--red-deep);
+}
+
+.ic-why__copy .blk__title {
+  margin-bottom: 6px;
+  font-size: clamp(2.1rem, 1.1rem + 2.8vw, 3.8rem);
+}
+
+.ic-why__copy > p:not(.kicker) {
+  font-size: clamp(1.05rem, 0.95rem + 0.4vw, 1.3rem);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+
+.ic-why__figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 1.1vw, 16px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-why__figures li {
+  display: grid;
+  align-content: space-between;
+  gap: 18px;
+  min-height: clamp(170px, 15vw, 220px);
+  padding: clamp(18px, 2vw, 30px);
+  border-radius: var(--r-card);
+  background: var(--white);
+}
+
+.ic-why__figures strong {
+  font-size: clamp(3.2rem, 1.6rem + 4.2vw, 6.2rem);
+  line-height: 0.84;
+}
+
+.ic-why__figures span {
+  font-size: clamp(0.92rem, 0.86rem + 0.24vw, 1.06rem);
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.ic-why__figures li:nth-child(1) {
+  background: var(--navy);
+  color: var(--white);
+}
+
+.ic-why__figures li:nth-child(1) strong {
+  color: var(--gold);
+}
+
+.ic-why__figures li:nth-child(2) {
+  background: linear-gradient(165deg, var(--red) 0%, #d42f25 100%);
+  color: var(--white);
+}
+
+.ic-why__figures li:nth-child(3) strong {
+  color: var(--blue);
+}
+
+.ic-why__figures li:nth-child(4) {
+  background: var(--blue-panel);
+  color: var(--white);
+}
+
+@media (max-width: 899.98px) {
+  .ic-why__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 699.98px) {
+  .ic-why__copy {
+    gap: 12px;
+  }
+
+  .ic-why__figures li {
+    min-height: 0;
+    gap: 12px;
+    padding: 16px 16px 18px;
+    border-radius: 22px;
+  }
+
+  .ic-why__figures strong {
+    font-size: clamp(2.6rem, 13vw, 3.4rem);
+  }
+
+  .ic-why__figures span {
+    font-size: 0.9rem;
+  }
+}
+
+/* ───────────────────────── The six benefits ───────────────────────── */
+
+.ic-ben__disc {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto clamp(26px, 4vh, 40px);
+  text-align: center;
+}
+
+.ic-ben .kicker {
+  color: var(--red-deep);
+}
+
+.ic-ben__title {
+  max-width: 11em;
+  font-size: clamp(2.1rem, 1rem + 3.4vw, 3.4rem);
+}
+
+.ic-ben__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-ben__item {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 24px 22px 26px;
+  border-radius: var(--r-card);
+  background: var(--rose);
+}
+
+.ic-ben__item h3 {
+  margin-bottom: 8px;
+  font-size: clamp(1.35rem, 1.1rem + 0.7vw, 1.75rem);
+}
+
+.ic-ben__item p {
+  line-height: 1.5;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+/* Laptops: the title on a navy disc, and the benefits on a gold ring round
+   it, three a side. --r is the ring; the top and bottom coins are 0.66r above
+   and below the middle, which puts them 0.249r further in. */
+@media (min-width: 1080px) {
+  .ic-ben__grid {
+    --r: clamp(232px, 21.4vw, 310px);
+    --coin: 68px;
+    display: grid;
+    align-items: center;
+  }
+
+  .ic-ben__disc,
+  .ic-ben__list {
+    grid-area: 1 / 1;
+  }
+
+  .ic-ben__disc {
+    position: relative;
+    justify-self: center;
+    width: calc(var(--r) * 1.56);
+    height: calc(var(--r) * 1.56);
+    margin: 0;
+    padding: 0 calc(var(--r) * 0.14);
+    border-radius: 50%;
+    background:
+      radial-gradient(80% 80% at 70% 12%, rgb(15 117 188 / 0.75) 0%, rgb(15 117 188 / 0) 70%),
+      var(--navy);
+    color: var(--white);
+  }
+
+  /* The ring. */
+  .ic-ben__disc::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    border: 2.5px solid var(--gold);
+    border-radius: 50%;
+    translate: -50% -50%;
+  }
+
+  .ic-ben__disc .kicker {
+    color: var(--gold-soft);
+    font-size: clamp(2.2rem, 2.9vw, 3.1rem);
+  }
+
+  .ic-ben__title {
+    font-size: calc(var(--r) * 0.158);
+  }
+
+  .ic-ben__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: calc(var(--r) * 0.66);
+    gap: 0 calc(var(--r) * 2 - var(--coin));
+    pointer-events: none;
+  }
+
+  .ic-ben__item {
+    --in: 0px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    translate: calc(-1 * var(--in));
+    pointer-events: auto;
+  }
+
+  .ic-ben__item:nth-child(odd) {
+    flex-direction: row-reverse;
+    text-align: right;
+    translate: var(--in);
+  }
+
+  .ic-ben__item:nth-child(-n + 2),
+  .ic-ben__item:nth-child(n + 5) {
+    --in: calc(var(--r) * 0.249);
+  }
+
+  .ic-ben__item .ic-coin {
+    --coin: 68px;
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.4),
+      0 0 0 8px var(--white),
+      0 12px 20px -6px rgb(6 49 78 / 0.4);
+  }
+
+  .ic-ben__item > div {
+    max-width: 320px;
+  }
+
+  .ic-ben__item h3 {
+    margin-bottom: 6px;
+    font-size: clamp(1.3rem, 0.8rem + 0.85vw, 1.7rem);
+  }
+
+  .ic-ben__item p {
+    font-size: clamp(0.92rem, 0.8rem + 0.25vw, 1.02rem);
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 719.98px) {
+  .ic-ben__list {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .ic-ben__list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ic-ben__item {
+    flex: 0 0 78%;
+    scroll-snap-align: start;
+  }
+}
+
+/* ───────────────────────── Partners ───────────────────────── */
+
+.ic-partners .blk__head .kicker {
+  color: var(--gold-soft);
+}
+
+.ic-partners .blk__title .hand {
+  color: var(--gold-soft);
+}
+
+.ic-partners__head {
+  justify-items: start;
+}
+
+.ic-partners__label {
+  margin-top: 6px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.ic-passes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 2vw, 28px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-passes__item {
+  transition: transform 0.5s var(--ease);
+}
+
+@media (hover: hover) {
+  .ic-passes__item:hover {
+    transform: translateY(-6px);
+  }
+}
+
+.ic-pass {
+  --stub: 132px;
+  --notch: 12px;
+  --tear: calc(100% - var(--stub));
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr var(--stub);
+  height: 100%;
+  border-radius: 28px;
+  background: var(--white);
+  color: var(--navy);
+  overflow: hidden;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at 0 var(--tear), #0000 96%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--tear), #0000 96%, #000) right / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--tear), #0000 96%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--tear), #0000 96%, #000) right / 51% 100% no-repeat;
+}
+
+.ic-pass__top {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  height: clamp(130px, 11vw, 168px);
+  background: #0b4a76;
+}
+
+.ic-pass__top > img[data-nimg] {
+  z-index: -2;
+  object-fit: cover;
+}
+
+/* Navy over the photo, so the partner's logo reads clearly. */
+.ic-pass__top::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(6 49 78 / 0.7);
+}
+
+.ic-pass__top--rosso {
+  background: radial-gradient(90% 120% at 50% 0%, #d42a20 0%, #a3140d 100%);
+}
+
+.ic-pass__top--rosso::after {
+  content: none;
+}
+
+.ic-pass__logo {
+  width: auto;
+  height: 68px;
+}
+
+.ic-pass__top--sense .ic-pass__logo {
+  height: 100px;
+}
+
+.ic-pass__top--rosso .ic-pass__logo {
+  width: min(62%, 200px);
+  height: auto;
+}
+
+.ic-pass__face {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 18px 22px 16px;
+}
+
+.ic-pass__place {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.ic-pass__name {
+  font-size: clamp(1.35rem, 1.1rem + 0.6vw, 1.7rem);
+}
+
+.ic-pass .ic-pass__name a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole pass opens the partnership. */
+.ic-pass__name a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.ic-pass:has(a:focus-visible) {
+  box-shadow: inset 0 0 0 4px var(--blue);
+}
+
+.ic-pass__stub {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  margin-inline: 16px;
+  padding: 22px 6px 0;
+  border-top: 2px dashed rgb(6 49 78 / 0.24);
+}
+
+.ic-pass__stub strong {
+  font-size: clamp(2.2rem, 1.7rem + 1vw, 2.8rem);
+  line-height: 0.85;
+  color: var(--red);
+}
+
+.ic-pass__stub span {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+/* Phones and small tablets: the cards swipe. */
+@media (max-width: 899.98px) {
+  .ic-passes {
+    display: flex;
+    align-items: stretch;
+    gap: 14px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .ic-passes::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ic-passes__item {
+    flex: 0 0 min(80%, 320px);
+    scroll-snap-align: start;
+  }
+}
+
+/* ───────────────────────── How it works ───────────────────────── */
+
+.ic-steps .blk__title {
+  color: var(--white);
+}
+
+.ic-steps .blk__lead,
+.ic-ways .blk__lead {
+  text-wrap: balance;
+}
+
+.ic-steps .blk__head .kicker {
+  color: var(--gold-soft);
+}
+
+.ic-steps .glx-trip__steps {
+  --stop: 156px;
+  --half: 124px;
+}
+
+.ic-steps .glx-trip__route {
+  left: calc(50% + var(--half));
+  width: calc(100% + var(--gap) - 2 * var(--half));
+}
+
+.ic-steps .glx-trip__route path {
+  stroke: var(--gold-soft);
+}
+
+/* Three membership cards, fanned. */
+.ic-fan {
+  position: relative;
+  display: block;
+  width: 190px;
+  height: 132px;
+}
+
+.ic-fan img {
+  position: absolute;
+  bottom: 4px;
+  left: 21px;
+  width: 148px;
+  height: auto;
+  border-radius: 8px;
+  filter: drop-shadow(0 8px 10px rgb(2 18 32 / 0.4));
+  transform-origin: 50% 130%;
+}
+
+.ic-fan img:nth-child(1) {
+  transform: rotate(17deg);
+}
+
+.ic-fan img:nth-child(2) {
+  transform: rotate(2deg);
+}
+
+.ic-fan img:nth-child(3) {
+  transform: rotate(-13deg);
+}
+
+.ic-steps__card {
+  width: 206px;
+}
+
+.ic-steps__coins {
+  display: flex;
+}
+
+.ic-steps__coins .ic-coin {
+  --coin: 84px;
+  margin-inline: -8px;
+}
+
+.ic-steps__coins .ic-coin:nth-child(2) {
+  z-index: 1;
+  translate: 0 -14px;
+}
+
+.ic-steps__num {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--red);
+  color: var(--white);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.ic-steps .glx-trip__title {
+  margin-top: 12px;
+}
+
+@media (min-width: 760px) and (max-width: 1099.98px) {
+  .ic-steps .glx-trip__route {
+    display: none;
+  }
+}
+
+/* Phones: each step a row, the picture on the left with its number. */
+@media (max-width: 759.98px) {
+  .ic-steps .glx-trip__step {
+    position: relative;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+    text-align: left;
+  }
+
+  .ic-steps .glx-trip__stop {
+    height: 84px;
+    margin: 0;
+  }
+
+  .ic-steps .glx-trip__step:not(:last-child)::after {
+    grid-column: 1;
+    height: 30px;
+    margin: 8px auto;
+    background: radial-gradient(circle, var(--gold-soft) 2.4px, transparent 2.9px) 50% 0 / 6px 12px repeat-y;
+  }
+
+  .ic-steps__num {
+    position: absolute;
+    top: -8px;
+    left: -6px;
+    z-index: 2;
+    width: 32px;
+    height: 32px;
+    font-size: 1.05rem;
+  }
+
+  .ic-steps .glx-trip__title {
+    margin: 0 0 4px;
+    font-size: 1.3rem;
+  }
+
+  .ic-steps .glx-trip__words p {
+    max-width: none;
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  .ic-fan {
+    width: 112px;
+    height: 84px;
+  }
+
+  .ic-fan img {
+    left: 16px;
+    width: 80px;
+    border-radius: 5px;
+  }
+
+  .ic-steps__card {
+    width: 108px;
+  }
+
+  .ic-steps__coins .ic-coin {
+    --coin: 44px;
+    margin-inline: -5px;
+  }
+
+  .ic-steps__coins .ic-coin:nth-child(2) {
+    translate: 0 -8px;
+  }
+}
+
+/* ───────────────────────── The memberships ───────────────────────── */
+
+.ic-ways__sets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.8vw, 26px);
+}
+
+.ic-ways__set {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: start;
+  padding: clamp(22px, 2.2vw, 34px);
+  border-radius: var(--r-card);
+  background: var(--white);
+}
+
+.ic-ways__name {
+  font-size: clamp(1.5rem, 1.1rem + 1vw, 2.1rem);
+}
+
+.ic-ways__sub {
+  margin-top: 6px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.ic-ways__list {
+  display: grid;
+  align-content: start;
+  width: 100%;
+  margin: 10px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.ic-ways__list li + li {
+  border-top: 1.5px solid var(--rule);
+}
+
+.blk .ic-ways__list a {
+  display: grid;
+  grid-template-columns: clamp(76px, 7vw, 104px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(14px, 1.4vw, 20px);
+  padding: 11px 0;
+  text-decoration: none;
+}
+
+.ic-ways__list img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  box-shadow: 0 12px 18px -12px rgb(6 49 78 / 0.7);
+  transition: transform 0.45s var(--ease);
+}
+
+.ic-ways__list a:hover img {
+  transform: translateY(-4px) rotate(-2deg);
+}
+
+.ic-ways__list span {
+  font-size: 0.93rem;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.ic-ways__list strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 1.1rem;
+  line-height: 1.2;
+  color: var(--navy);
+}
+
+/* Laptops: the heading on the left, the two collections beside it. */
+@media (min-width: 1100px) {
+  .ic-ways .wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 2fr);
+    align-items: center;
+    gap: clamp(30px, 3.4vw, 56px);
+  }
+
+  .ic-ways .blk__head {
+    justify-items: start;
+    margin: 0;
+    text-align: left;
+  }
+
+  .ic-ways .blk__title {
+    font-size: clamp(2.3rem, 1rem + 2vw, 3.3rem);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .ic-ways__set .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Phones: the two collections swipe. */
+@media (max-width: 699.98px) {
+  .ic-ways .blk__head {
+    margin-bottom: 22px;
+  }
+
+  .ic-ways__sets {
+    display: flex;
+    align-items: stretch;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0 var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    scrollbar-width: none;
+  }
+
+  .ic-ways__sets::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ic-ways__set {
+    flex: 0 0 min(88%, 360px);
+    padding: 20px 18px;
+    scroll-snap-align: start;
+  }
+
+  .ic-ways__set .btn {
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+
+  .ic-ways__list strong {
+    font-size: 1.05rem;
+  }
+
+  .ic-ways__list span {
+    font-size: 0.9rem;
+  }
+
+  /* Short phones: smaller cards in the rows. */
+  @media (max-height: 800px) {
+    .blk .ic-ways__list a {
+      grid-template-columns: 62px minmax(0, 1fr);
+      padding-block: 8px;
+    }
+
+    .ic-ways__sub {
+      font-size: 0.9rem;
+    }
+  }
+}
+
+/* ───────────────────────── The first visit: a ticket, its price on the stub ───────────────────────── */
+
+.ic-ticket {
+  --stub: clamp(290px, 27vw, 380px);
+  --notch: 14px;
+  --tear: calc(100% - var(--stub));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  border-radius: var(--r-card);
+  overflow: hidden;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0) var(--tear), var(--white) var(--tear)), var(--blue-panel);
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--tear) 0, #0000 96%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--tear) 100%, #0000 96%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--tear) 0, #0000 96%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--tear) 100%, #0000 96%, #000) bottom / 100% 51% no-repeat;
+}
+
+.ic-ticket__words {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(28px, 4vw, 60px);
+  color: var(--white);
+}
+
+.ic-ticket .kicker {
+  color: var(--gold-soft);
+}
+
+.ic-ticket__title {
+  font-size: clamp(2rem, 1.1rem + 2.6vw, 3.7rem);
+}
+
+.ic-ticket__words > p:last-child {
+  max-width: 40ch;
+  font-size: clamp(1rem, 0.94rem + 0.25vw, 1.15rem);
+  line-height: 1.5;
+  color: var(--on-dark-soft);
+  text-wrap: pretty;
+}
+
+.ic-ticket__stub {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  margin-block: 22px;
+  padding: clamp(18px, 2vw, 30px);
+  border-left: 2px dashed rgb(6 49 78 / 0.28);
+  text-align: center;
+}
+
+.ic-ticket__label {
+  font-weight: 700;
+}
+
+.ic-ticket__price strong {
+  display: block;
+  font-size: clamp(5rem, 8vw, 7.4rem);
+  line-height: 0.84;
+  color: var(--red);
+}
+
+.ic-ticket__price s {
+  display: inline-block;
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+/* Phones: the ticket stands up, its stub at the foot. */
+@media (max-width: 759.98px) {
+  .ic-ticket {
+    --stub: 250px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto var(--stub);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0) var(--tear), var(--white) var(--tear)), var(--blue-panel);
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at 0 var(--tear), #0000 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--tear), #0000 96%, #000) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at 0 var(--tear), #0000 96%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle var(--notch) at 100% var(--tear), #0000 96%, #000) right / 51% 100% no-repeat;
+  }
+
+  .ic-ticket__words {
+    padding: 30px 22px 28px;
+  }
+
+  .ic-ticket__stub {
+    gap: 10px;
+    margin: 0 20px;
+    padding: 18px 4px;
+    border-top: 2px dashed rgb(6 49 78 / 0.28);
+    border-left: 0;
+  }
+
+  .ic-ticket__price strong {
+    font-size: 4.4rem;
+  }
+
+  .ic-ticket__price s {
+    margin-top: 6px;
+  }
+
+  .ic-ticket__stub .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* Small phones: the long labels keep to one line. */
+@media (max-width: 379.98px) {
+  .ic-ways .btn--lg,
+  .ic-start .btn--lg {
+    padding-inline: 14px;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+}
+
+/* ───────────────────────── The motto ───────────────────────── */
+
+.ic-quote {
+  padding-block: clamp(26px, 4.6vh, 48px);
+  background: var(--navy);
+  color: var(--white);
+  overflow: hidden;
+}
+
+.ic-quote .marquee {
+  font-size: clamp(2.4rem, min(6vw, 10vh), 5.6rem);
+}
+
+.ic-quote .marquee__sep {
+  background: var(--gold);
+}
+
+.ic-quote__live {
+  color: var(--red);
+}
+
+/* ───────────────────────── Questions: only the questions show until one is tapped ───────────────────────── */
+
+.ic-faq__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: clamp(24px, 5vw, 80px);
+}
+
+.ic-faq .blk__head {
+  margin: 0;
+}
+
+.ic-faq__list {
+  display: grid;
+  gap: 8px;
+}
+
+.ic-q {
+  border-radius: 18px;
+  background: var(--white);
+}
+
+.ic-q summary {
+  position: relative;
+  padding: 18px 58px 18px 22px;
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.35;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ic-q summary::-webkit-details-marker {
+  display: none;
+}
+
+.ic-q summary::after {
+  content: "+";
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: -15px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--white);
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: rotate 0.25s var(--ease);
+}
+
+.ic-q[open] summary::after {
+  rotate: 45deg;
+  background: var(--red);
+}
+
+.ic-q summary:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 18px;
+}
+
+.ic-q p {
+  max-width: 66ch;
+  padding: 0 22px 18px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 899.98px) {
+  .ic-faq__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .ic-q summary {
+    padding: 15px 54px 15px 18px;
+    font-size: 1rem;
+  }
+
+  .ic-q p {
+    padding: 0 18px 16px;
+    font-size: 0.95rem;
+  }
+}
+
+/* ───────────────────────── The last word ───────────────────────── */
+
+.ic-final {
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    radial-gradient(60% 90% at 50% 42%, rgb(15 117 188 / 0.62) 0%, rgb(15 117 188 / 0) 72%),
+    var(--navy);
+}
+
+/* Rings on both sides of the words, never behind them (so none on phones). */
+@media (min-width: 900px) {
+  .ic-final::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: repeating-radial-gradient(circle at 50% 42%, rgb(246 187 6 / 0) 0 88px, rgb(246 187 6 / 0.3) 89px 90px, rgb(246 187 6 / 0) 91px);
+    -webkit-mask: radial-gradient(circle at 50% 42%, #0000 0 490px, #000 640px);
+    mask: radial-gradient(circle at 50% 42%, #0000 0 490px, #000 640px);
+  }
+}
+
+.ic-final__in {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  text-align: center;
+}
+
+.ic-final .kicker {
+  color: var(--gold-soft);
+}
+
+.ic-final__title {
+  font-size: clamp(2.7rem, 1rem + 6vw, 6.4rem);
+  color: var(--white);
+}
+
+.ic-final__title span {
+  display: block;
+  color: var(--red);
+}
+
+.ic-final .blk__lead {
+  text-wrap: balance;
+}
+
+.ic-final__actions {
+  justify-content: center;
+}
+
+.ic-final__terms {
+  display: grid;
+  gap: 6px;
+  max-width: 96ch;
+  margin-top: clamp(22px, 4vh, 40px);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.72);
+  text-wrap: balance;
+}
+
+@media (max-width: 599.98px) {
+  .ic-final__actions {
+    display: grid;
+    width: 100%;
+  }
+
+  .ic-final__actions .btn {
+    justify-content: center;
+  }
+}
+
+/* ───────────────────────── Phones: the Join bar (join-bar.tsx) ───────────────────────── */
+
+.ic-bar {
+  display: none;
+}
+
+@media (max-width: 639.98px) {
+  .ic-bar {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    left: 10px;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 8px 8px 22px;
+    border-radius: 999px;
+    background: var(--navy);
+    box-shadow:
+      inset 0 0 0 1.5px rgb(246 187 6 / 0.5),
+      0 20px 44px -14px rgb(2 18 32 / 0.75);
+    color: var(--white);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(140%);
+    transition:
+      transform 0.5s var(--ease),
+      opacity 0.3s;
+  }
+
+  .ic-bar[data-shown] {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .ic-bar p {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .ic-bar p span {
+    font-size: 0.74rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--gold);
+  }
+
+  .ic-bar strong {
+    font-size: clamp(0.95rem, 4.4vw, 1.15rem);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .ic-bar .btn {
+    flex: none;
+    min-height: 46px;
+    padding-inline: 20px;
+    white-space: nowrap;
+  }
+
+  /* The call and offer buttons step aside for it, as they do for the booking bar. */
+  body:has(.ic-bar[data-shown]) .quick,
+  .is-locked .ic-bar {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(140%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ic-bar {
+    transition: opacity 0.2s;
+  }
+
+  .ic-orbit__path,
+  .ic-orbit__stop .ic-coin {
+    animation: none;
+  }
+
+  .ic-passes__item,
+  .ic-ways__list img,
+  .ic-q summary::after {
+    transition: none;
+  }
+}
