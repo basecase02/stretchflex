@@ -108,7 +108,6 @@ export const NAV: NavItem[] = [
     href: "/partnerships",
     children: [
       { label: "Goodlife", href: "/partnerships/goodlife" },
-      { label: "Rosso Espresso", href: "/partnerships#rosso-espresso" },
     ],
   },
   {

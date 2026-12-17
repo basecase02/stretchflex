@@ -5,8 +5,8 @@ import { ROSSO_INTRO, ROSSO_LOGO, ROSSO_OFFERS, ROSSO_PATH } from "./rosso";
  * Every partnership, as /partnerships lists it: a photo, the partner's logo,
  * one line, what members get, and where it opens: a page of its own
  * (Goodlife) or a pop-up on /partnerships (Rosso Espresso). A new partnership
- * is one more entry here, its page or pop-up, and a link under "Partnerships"
- * in the menu (NAV in src/content/site.ts).
+ * is one more entry here and its page or pop-up; a page also gets a link under
+ * "Partnerships" in the menu (NAV in src/content/site.ts), a pop-up does not.
  */
 export type Partnership = {
   slug: string;

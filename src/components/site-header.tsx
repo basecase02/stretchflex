@@ -54,16 +54,9 @@ export function SiteHeader() {
     const onPointer = (event: PointerEvent) => {
       if (!headerRef.current?.contains(event.target as Node)) setOpenSub(null);
     };
-    // A link to something on this same page (a partnership's pop-up): the menu has done its job.
-    const onHash = () => {
-      setMenuOpen(false);
-      setOpenSub(null);
-    };
     document.addEventListener("keydown", onKey);
     document.addEventListener("pointerdown", onPointer);
-    window.addEventListener("hashchange", onHash);
     return () => {
-      window.removeEventListener("hashchange", onHash);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onPointer);
     };

@@ -12,7 +12,7 @@ import type { Fit } from "./goodlife";
  *
  * Shown as a pop-up on /partnerships (components/pages/rosso/rosso-modal.tsx).
  * Its address is /partnerships#rosso-espresso, which opens it straight away:
- * use that for the menu, links and the QR code on the card.
+ * use that for links and the QR code on the card. It is not in the menu.
  *
  * There is also a full page for it, hidden for now (content/pages/
  * rosso-espresso.tsx says how to bring it back).
