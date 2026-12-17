@@ -119,7 +119,7 @@ function studioEmail(appt: Record<string, any>, online: boolean, told: boolean) 
     `Email: ${text(appt.email, 120) || "(not given)"}`,
     `Acuity booking: ${appt.id}, now under ${now}`,
     online
-      ? `Please call them, then move the booking to Biljana or Ray in Acuity. If they answer online before you call, it moves by itself, so check Acuity first. ${told ? "They have been emailed their booking details." : "Their booking details couldn't be emailed to them."}`
+      ? `Please call them soon, then move the booking to Biljana or Ray in Acuity: until then, other clients can still book that time. If they answer online before you call, it moves by itself, so check Acuity first. ${told ? "They have been emailed their booking details." : "Their booking details couldn't be emailed to them."}`
       : "It was paid with a gift code or a package, so it may be one you made yourself. If not, please call them and check the therapist in Acuity.",
   ];
   return {
