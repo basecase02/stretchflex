@@ -3,7 +3,7 @@ import "@/styles/fit-lines.css";
 import Image from "next/image";
 import Link from "next/link";
 import { images } from "@/content/images";
-import { FIRST_SESSION_OFF, GOODLIFE_INTRO, GOODLIFE_TERMS, MEMBER_OFF, PRIVILEGES, RATES, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
+import { FIRST_SESSION_OFF, GOODLIFE_INTRO, GOODLIFE_TERMS, MEMBER_OFF, PRIVILEGES, RATE_GROUPS, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
 import { SwipeDots } from "@/components/swipe-dots";
 import { RateRows } from "./rate-rows";
 
@@ -169,10 +169,10 @@ export function GoodlifeRates() {
               </th>
             </tr>
           </thead>
-          <RateRows rates={RATES} />
+          <RateRows groups={RATE_GROUPS} />
         </table>
 
-        <p className="glx-rates__note">Member pricing applies to every StretchFLEX service. Prices in AUD, including GST.</p>
+        <p className="glx-rates__note">Partnership pricing applies to every StretchFLEX single session. Prices in AUD, including GST.</p>
       </div>
     </section>
   );

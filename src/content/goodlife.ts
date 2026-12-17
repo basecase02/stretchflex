@@ -9,7 +9,7 @@
  * Brookfield Place", never any other name; their logo keeps its own colours
  * (black and blue, or white and blue on a dark background).
  */
-import { SESSIONS } from "./site";
+import { SESSIONS, SESSION_GROUPS } from "./site";
 
 export const GOODLIFE_PATH = "/partnerships/goodlife";
 
@@ -91,26 +91,27 @@ export const PRIVILEGES: Privilege[] = [
 ];
 
 export type Rate = { id: string; name: string; minutes: number; standard: number; note?: string };
+export type RateGroup = { id: string; title: string; rates: Rate[] };
 
-/** The sessions the brochure prices (ids from SESSIONS), and the one it marks. */
-const PRICED: { id: string; note?: string }[] = [
-  { id: "photobiotic-44" },
-  { id: "photobiotic-59", note: "Most requested" },
-  { id: "photobiotic-74" },
-  { id: "led-red-light-therapy" },
-];
+/** The session the brochure marks. */
+const NOTES: Record<string, string> = { "photobiotic-59": "Most requested" };
 
 /**
+ * Every single session, in the site's three groups (SESSION_GROUPS).
  * Nothing here is typed in twice. The name, length and standard price are the
  * session's own (SESSIONS in src/content/site.ts); on the live site the
  * standard price is then read from Acuity (GET /api/gift/prices), so a price
  * changed there shows here without a new build. The member prices are always
  * worked out from the standard price, on the page (priceAfter).
  */
-export const RATES: Rate[] = PRICED.flatMap(({ id, note }) => {
-  const session = SESSIONS.find((s) => s.id === id);
-  return session ? [{ id, name: session.name, minutes: parseInt(session.duration, 10), standard: session.price, note }] : [];
-});
+export const RATE_GROUPS: RateGroup[] = SESSION_GROUPS.map(({ id, title, sessionIds }) => ({
+  id,
+  title,
+  rates: sessionIds.flatMap((sessionId) => {
+    const session = SESSIONS.find((s) => s.id === sessionId);
+    return session ? [{ id: session.id, name: session.name, minutes: parseInt(session.duration, 10), standard: session.price, note: NOTES[session.id] }] : [];
+  }),
+}));
 
 /** The two savings, in per cent. */
 export const FIRST_SESSION_OFF = 50;
