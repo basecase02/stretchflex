@@ -1,4 +1,4 @@
-import { GoodlifeClaim, GoodlifeHero, GoodlifePrivileges, GoodlifeRates } from "@/components/pages/goodlife/goodlife";
+import { GoodlifeClaim, GoodlifeHero, GoodlifeJourney, GoodlifePrivileges, GoodlifeRates } from "@/components/pages/goodlife/goodlife";
 import type { PageContent } from "./types";
 
 /** /partnerships/goodlife: the Goodlife Health Clubs partnership (src/content/goodlife.ts). */
@@ -12,6 +12,7 @@ export const page: PageContent = {
   blocks: [
     { type: "node", node: <GoodlifeHero /> },
     { type: "node", node: <GoodlifePrivileges /> },
+    { type: "node", node: <GoodlifeJourney /> },
     { type: "node", node: <GoodlifeRates /> },
     { type: "node", node: <GoodlifeClaim /> },
   ],

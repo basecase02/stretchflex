@@ -48,7 +48,7 @@ export function RateCards({ groups }: { groups: RateGroup[] }) {
                   First session <span>{FIRST_SESSION_OFF}% off</span>
                 </th>
                 <th scope="col" className="glx-table__member">
-                  Goodlife member <span>{MEMBER_OFF}% off</span>
+                  Every visit after <span>{MEMBER_OFF}% off</span>
                 </th>
               </tr>
             </thead>

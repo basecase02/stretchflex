@@ -90,6 +90,13 @@ export const PRIVILEGES: Privilege[] = [
   },
 ];
 
+/** A new member's way in, word for word from the brochure. `amount` is the pass they hold at that step. */
+export const JOURNEY: { title: string; text: string; amount?: string }[] = [
+  { title: "Join Goodlife Brookfield Place", text: "Sign up as a new member. Your partnership benefits begin from day one." },
+  { title: "First session at 50% off", text: "Book any StretchFLEX service at Trinity Arcade and experience it at half price.", amount: "50%" },
+  { title: "20% off, every visit after", text: "Your member rate applies to every session that follows, while your Goodlife membership is active.", amount: "20%" },
+];
+
 export type Rate = { id: string; name: string; lead: string; minutes: number; standard: number; note?: string };
 export type RateGroup = { id: string; title: string; photo: GroupPhoto; rates: Rate[] };
 

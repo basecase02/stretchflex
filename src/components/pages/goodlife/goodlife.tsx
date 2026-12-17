@@ -3,7 +3,7 @@ import "@/styles/fit-lines.css";
 import Image from "next/image";
 import Link from "next/link";
 import { images } from "@/content/images";
-import { FIRST_SESSION_OFF, GOODLIFE_INTRO, GOODLIFE_TERMS, MEMBER_OFF, PRIVILEGES, RATE_GROUPS, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
+import { GOODLIFE_INTRO, GOODLIFE_TERMS, JOURNEY, PRIVILEGES, RATE_GROUPS, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
 import { SwipeDots } from "@/components/swipe-dots";
 import { RateCards } from "./rate-cards";
 
@@ -18,6 +18,7 @@ import { RateCards } from "./rate-cards";
 
 const GOODLIFE_STACKED_WHITE = "/images/partners/goodlife-health-clubs-stacked-white.svg";
 const GOODLIFE_LINE_WHITE = "/images/partners/goodlife-health-clubs-line-white.svg";
+const GOODLIFE_HEX = "/images/partners/goodlife-g-hex-white.svg";
 const GOODLIFE_LINE = "/images/partners/goodlife-health-clubs-line.svg";
 
 /** The first screen: both names, side by side, and a studio photo. */
@@ -145,6 +146,61 @@ export function GoodlifePrivileges() {
   );
 }
 
+/**
+ * A new member's three steps, as a short walk: from Goodlife's mark, along a
+ * dotted route, to the pass they use first and the one they keep.
+ */
+export function GoodlifeJourney() {
+  return (
+    <section className="blk blk--navy on-dark panel glx-trip" id="journey">
+      <div className="wrap">
+        <div className="blk__head">
+          <h2 className="display blk__title">
+            Your member <span className="hand">journey</span>
+          </h2>
+        </div>
+
+        <ol className="glx-trip__steps">
+          {JOURNEY.map((step, i) => (
+            <li className="glx-trip__step" key={step.title}>
+              <div className="glx-trip__stop" aria-hidden="true">
+                {step.amount ? (
+                  <span className="glx-trip__pass">
+                    <strong>{step.amount}</strong>
+                    <span>off</span>
+                  </span>
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="glx-trip__mark" src={GOODLIFE_HEX} alt="" width={79} height={88} loading="lazy" />
+                )}
+                {i < JOURNEY.length - 1 ? (
+                  <svg className="glx-trip__route" viewBox="0 0 100 40" preserveAspectRatio="none" fill="none">
+                    <path d="M0 20C28 -8 66 48 100 20" vectorEffect="non-scaling-stroke" />
+                  </svg>
+                ) : null}
+              </div>
+              <div className="glx-trip__words">
+                <span className="glx-trip__num" aria-hidden="true">
+                  0{i + 1}
+                </span>
+                <h3 className="display glx-trip__title">{step.title}</h3>
+                <p>{step.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="glx-strip">
+          <p>Goodlife Brookfield Place and StretchFLEX are a short walk apart in the Perth CBD.</p>
+          <a className="btn btn--lg btn--red" href={claimHref("first")}>
+            Book at stretchflex.au
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** What each session costs: the standard price, the first session, and every visit after (rate-cards.tsx). */
 export function GoodlifeRates() {
   return (
@@ -159,6 +215,15 @@ export function GoodlifeRates() {
         <RateCards groups={RATE_GROUPS} />
 
         <p className="glx-rates__note">Partnership pricing applies to every StretchFLEX single session. Prices in AUD, including GST.</p>
+
+        <div className="glx-strip glx-strip--red on-dark">
+          <p>
+            <strong>Show your Goodlife app or key tag at StretchFLEX.</strong> Your rate is applied at your appointment.
+          </p>
+          <a className="btn btn--lg glx-strip__btn" href={claimHref("member")}>
+            Book at stretchflex.au
+          </a>
+        </div>
       </div>
     </section>
   );
