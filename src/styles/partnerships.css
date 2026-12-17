@@ -104,6 +104,17 @@
   padding: clamp(18px, 3vw, 44px);
 }
 
+/* The photo changes sides from card to card: right on the first, left on the second, and so on. */
+@media (min-width: 900px) {
+  .partners__list > li:nth-child(odd) .pcard {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
+  }
+
+  .partners__list > li:nth-child(odd) .pcard__pic {
+    order: 2;
+  }
+}
+
 /* Both logos at the same weight, side by side. */
 .pcard__logos {
   display: flex;
@@ -127,6 +138,15 @@
 /* Our logo file has clear space around the word, so it is set a little taller to match. */
 .pcard__logo--ours {
   height: clamp(26px, 2.5vw, 36px);
+}
+
+/* A logo that only comes in white: on a red label, as tall as its neighbour. */
+.pcard__logo--label {
+  box-sizing: content-box;
+  height: clamp(26px, 2.3vw, 33px);
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--red-deep);
 }
 
 .pcard__x {

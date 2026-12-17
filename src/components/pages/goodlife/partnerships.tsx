@@ -4,11 +4,13 @@ import { fitStyle } from "@/content/goodlife";
 import Image from "next/image";
 import { images } from "@/content/images";
 import { PARTNERSHIPS } from "@/content/partnerships";
+import { RossoModal } from "@/components/pages/rosso/rosso-modal";
 
 /**
  * /partnerships: a one-line heading, then every partnership as one wide card:
  * a studio photo, both logos in their own colours, one line, what members
- * get. The whole card opens that partnership's own page.
+ * get. The whole card opens that partnership: Goodlife's own page, or Rosso's
+ * pop-up on this one.
  */
 export function PartnershipList() {
   return (
@@ -26,13 +28,13 @@ export function PartnershipList() {
             <li key={partner.slug}>
               <article className="pcard">
                 <figure className="pcard__pic">
-                  <Image src={partner.photo.src} alt={partner.photo.alt} fill sizes="(min-width: 900px) 40vw, 100vw" priority />
+                  <Image src={partner.photo.src} alt={partner.photo.alt} fill sizes="(min-width: 900px) 40vw, 100vw" priority style={{ objectPosition: partner.photo.position }} />
                 </figure>
                 <div className="pcard__body">
-                  {/* Both logos as their owners draw them: Goodlife's black and blue, ours blue and red. */}
+                  {/* Both logos as their owners draw them: Goodlife's black and blue, Rosso's white (on a red label), ours blue and red. */}
                   <p className="pcard__logos">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img className="pcard__logo" src={partner.logo.src} alt={partner.name} width={partner.logo.width} height={partner.logo.height} />
+                    <img className={partner.logo.white ? "pcard__logo pcard__logo--label" : "pcard__logo"} src={partner.logo.src} alt={partner.name} width={partner.logo.width} height={partner.logo.height} />
                     {/* The cross stays with our logo, so on a phone the second row reads "× StretchFLEX". */}
                     <span className="pcard__pair">
                       <span className="pcard__x" aria-hidden="true">
@@ -42,7 +44,9 @@ export function PartnershipList() {
                     </span>
                   </p>
                   <h2 className="display pcard__title">
-                    <a href={partner.href}>{partner.title}</a>
+                    <a href={partner.href.replace(/^\/partnerships(?=#)/, "")} aria-haspopup={partner.href.includes("#") ? "dialog" : undefined}>
+                      {partner.title}
+                    </a>
                   </h2>
                   <p className="pcard__summary">{partner.fit ? <span className="fit-lines" style={fitStyle(partner.fit)}>{partner.summary}</span> : partner.summary}</p>
                   <ul className="pcard__perks">
@@ -62,6 +66,8 @@ export function PartnershipList() {
           ))}
         </ul>
       </div>
+
+      <RossoModal />
     </section>
   );
 }

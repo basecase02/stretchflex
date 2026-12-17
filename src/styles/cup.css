@@ -1,0 +1,78 @@
+/* ==========================================================================
+   The coffee drawings (components/pages/rosso/drawings.tsx)
+   ========================================================================== */
+
+/* ───────────────────────── The cup ─────────────────────────
+   What it says is real text on its sleeve, and everything on it is sized
+   from the cup's own width (cqi), so the same cup works small on the photo
+   and large on the counter. */
+
+.rx-cup {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+}
+
+.rx-cup__art {
+  width: 100%;
+  height: auto;
+}
+
+.rx-cup__paper {
+  fill: #fbfdff;
+}
+
+.rx-cup__lid {
+  fill: #ffffff;
+}
+
+.rx-cup--red .rx-cup__sleeve {
+  fill: var(--red);
+}
+
+.rx-cup--navy .rx-cup__sleeve {
+  fill: var(--navy);
+}
+
+.rx-cup--blue .rx-cup__sleeve {
+  fill: var(--blue);
+}
+
+/* The sleeve's face, between its curved top and bottom edges. */
+.rx-cup__says {
+  position: absolute;
+  inset: 36% 15% 18%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3.4cqi;
+  color: var(--white);
+  text-align: center;
+}
+
+.rx-cup__says strong {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: 23cqi;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  line-height: 0.85;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rx-cup__says span {
+  font-size: 7.6cqi;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* ───────────────────────── The glass ───────────────────────── */
+
+.rx-glass__wall {
+  stroke: var(--navy);
+}
+
+.rx-glass__shine {
+  stroke: rgb(255 255 255 / 0.42);
+}
