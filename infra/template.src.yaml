@@ -534,6 +534,18 @@ __EDGE_CODE__
         RoleArn: !GetAtt GiftSchedulerRole.Arn
         Input: '{"action":"sweep"}'
 
+  # Every minute: online bookings with no gender answer 5 minutes after they were made (api/gift/unanswered.ts).
+  GiftUnanswered:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub raymancini-stretchflex-${Env}-gift-unanswered
+      ScheduleExpression: rate(1 minute)
+      FlexibleTimeWindow: { Mode: "OFF" }
+      Target:
+        Arn: !GetAtt GiftFunction.Arn
+        RoleArn: !GetAtt GiftSchedulerRole.Arn
+        Input: '{"action":"unanswered"}'
+
   # At 12 am Perth time every day: emails the gifts set for that day, as it begins.
   GiftMidnight:
     Type: AWS::Scheduler::Schedule

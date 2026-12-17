@@ -13,7 +13,9 @@
 // receipt that didn't go), { action: "deliver", code }
 // (sends one paid gift now, by hand), { action: "complete", code, order }
 // (completes a gift with the Acuity order that paid for it, by hand),
-// { action: "check" } (setup check).
+// { action: "unanswered" } (every minute: online bookings whose client didn't
+// answer the questions after payment, ./unanswered.ts), { action: "check" }
+// (setup check).
 //
 // Payment is Acuity's own checkout for the matching private product, shown in
 // a frame on the gift page (the studio's choice, 14 December 2026: payment
@@ -31,6 +33,7 @@ import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
 import { saveAnswers } from "./answers";
+import { sweepUnanswered } from "./unanswered";
 import { bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
@@ -502,6 +505,7 @@ async function direct(event: HttpEvent, timeLeft: () => number) {
     }
     return { pending: pending.length, completed: done, delivered: sent, receipts, bookings };
   }
+  if (event.action === "unanswered") return await sweepUnanswered();
   if (event.action === "check") {
     // Setup check: which connections work (no secrets returned).
     const out: Record<string, string> = {};

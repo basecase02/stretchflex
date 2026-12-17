@@ -10,18 +10,19 @@
 // forms; if Acuity refuses that, into its notes; if that fails too, they are
 // emailed to the studio, so they are never lost.
 //
-// The gender answer also decides the therapist: see assignTherapist.
+// The gender answer also decides the therapist: see assignTherapist. A booking
+// that gets no answer is dealt with in ./unanswered.ts.
 import { ASKING_TYPES, FIELDS, GENDERS, HEARD_FROM, LIGHT_TYPES, STRETCH_TYPES, type Answers } from "../../src/lib/session-questions";
 import { acuity, sendMail } from "./services";
 
-const STUDIO = "info@stretchflex.au";
-const MARK = "Before your session (answered online after payment)";
+export const STUDIO = "info@stretchflex.au";
+export const MARK = "Before your session (answered online after payment)";
 
 type Result = { status: number; body: Record<string, unknown> };
 const ok = (body: Record<string, unknown> = {}): Result => ({ status: 200, body: { ok: true, ...body } });
 const no = (status: number, error: string): Result => ({ status, body: { error } });
 
-const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f<>]/g, " ").trim().slice(0, max);
+export const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u0008\u000b-\u001f\u007f<>]/g, " ").trim().slice(0, max);
 
 /** The answers as the page sent them, checked; null if a required one is missing. */
 function read(input: Record<string, unknown>, stretch: boolean): Answers | null {
@@ -42,7 +43,7 @@ function read(input: Record<string, unknown>, stretch: boolean): Answers | null 
 }
 
 /** What a booking holds for one question, "" if nothing. */
-const held = (appt: Record<string, any>, field: number) =>
+export const held = (appt: Record<string, any>, field: number) =>
   String(((appt.forms ?? []) as any[]).flatMap((f) => f.values ?? []).find((v: any) => Number(v.fieldID) === field)?.value ?? "").trim();
 
 /** The same answers as lines of text, for notes and the email. */
@@ -61,24 +62,36 @@ function lines(a: Answers, stretch: boolean, light = false) {
 
 /**
  * Who stretches whom (client's rule, December 2026): women with Biljana,
- * everyone else with Ray. The numbers are their calendars in Acuity
- * (Availability → the calendar, the number in its link).
+ * everyone else with Ray. A booking whose therapist is already booked then is
+ * kept under StretchFLEX, never with the other one. The numbers are calendars
+ * in Acuity (Availability → the calendar, the number in its link); StretchFLEX
+ * has the stretch sessions but no open hours, so clients can't book it.
  */
-const BILJANA = { name: "Biljana", calendar: 14862428 };
-const RAY = { name: "Ray", calendar: 14862429 };
+export const BILJANA = { name: "Biljana", calendar: 14862428 };
+export const RAY = { name: "Ray", calendar: 14862429 };
+export const STRETCHFLEX = { name: "StretchFLEX", calendar: 14880151 };
 const WOMAN: (typeof GENDERS)[number] = "Woman or female";
 const therapistFor = (gender: string) => (gender === WOMAN ? BILJANA : RAY);
+
+/** Moves a booking to another calendar at the same time, without an email to the client; true if Acuity did it. */
+export async function moveBooking(appt: Record<string, any>, calendar: number): Promise<boolean> {
+  const moved = await acuity(`appointments/${appt.id}/reschedule?admin=true&noEmail=true`, {
+    method: "PUT",
+    body: { datetime: String(appt.datetime), calendarID: calendar, timezone: "Australia/Perth" },
+  });
+  return Number(moved.calendarID) === calendar;
+}
 
 /**
  * Acuity gives a booking to whichever therapist is free, before anyone has
  * been asked their gender. Once they answer, the booking moves to the right
  * therapist, at the same time and without an email to the client. If that
- * therapist isn't free then, the studio is emailed to sort it out. Whatever
- * happens here, the answers are still saved.
+ * therapist isn't free then, it goes under StretchFLEX and the studio is
+ * emailed to sort it out. Whatever happens here, the answers are still saved.
  */
-async function assignTherapist(appt: Record<string, any>, gender: string) {
+export async function assignTherapist(appt: Record<string, any>, gender: string) {
   const right = therapistFor(gender);
-  const now = [BILJANA, RAY].find((t) => t.calendar === Number(appt.calendarID));
+  let now = [BILJANA, RAY, STRETCHFLEX].find((t) => t.calendar === Number(appt.calendarID));
   if (!now || now === right) return;
   const time = String(appt.datetime);
   let why = `${right.name} isn't free at that time`;
@@ -88,22 +101,25 @@ async function assignTherapist(appt: Record<string, any>, gender: string) {
     )) as unknown as any[];
     if (free.some((t) => new Date(t.time).getTime() === new Date(time).getTime())) {
       why = "it couldn't be moved automatically";
-      await acuity(`appointments/${appt.id}/reschedule?admin=true&noEmail=true`, {
-        method: "PUT",
-        body: { datetime: time, calendarID: right.calendar, timezone: "Australia/Perth" },
-      });
-      const moved = await acuity(`appointments/${appt.id}`);
-      if (Number(moved.calendarID) === right.calendar) return;
+      if (await moveBooking(appt, right.calendar)) return;
     }
   } catch (e) {
     why = "it couldn't be moved automatically";
     console.error("assign therapist", appt.id, e);
   }
+  if (now !== STRETCHFLEX) {
+    try {
+      if (await moveBooking(appt, STRETCHFLEX.calendar)) now = STRETCHFLEX;
+    } catch (e) {
+      console.error("keep under StretchFLEX", appt.id, e);
+    }
+  }
   const who = `${text(appt.firstName, 60)} ${text(appt.lastName, 60)}`.trim() || `booking ${appt.id}`;
-  const body = `${who}, ${text(appt.type, 80)}, ${text(appt.date, 40)} ${text(appt.time, 20)} (Acuity booking ${appt.id}) is booked with ${now.name} but should be with ${right.name}, and ${why}. Please move it in Acuity, or call the client on ${text(appt.phone, 30) || "(no phone given)"} to choose another time.`;
+  const where = now === STRETCHFLEX ? "It is kept at that time under StretchFLEX, with no therapist yet." : `It is still with ${now.name}.`;
+  const body = `${who}, ${text(appt.type, 80)}, ${text(appt.date, 40)} ${text(appt.time, 20)} (Acuity booking ${appt.id}) should be with ${right.name}, but ${why}. ${where} Please move it in Acuity, or call the client on ${text(appt.phone, 30) || "(no phone given)"} to choose another time.`;
   await sendMail({
     to: STUDIO,
-    subject: `Should be with ${right.name}, not ${now.name}: ${who}`,
+    subject: `Needs ${right.name}, now under ${now.name}: ${who}`,
     text: body,
     html: `<p style="font:15px/1.5 sans-serif">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`,
   }).catch((e) => console.error("assign therapist email", appt.id, e));
