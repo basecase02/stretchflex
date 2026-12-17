@@ -90,15 +90,24 @@ export const PRIVILEGES: Privilege[] = [
   },
 ];
 
-export type Rate = { id: string; name: string; minutes: number; standard: number; note?: string };
-export type RateGroup = { id: string; title: string; rates: Rate[] };
+export type Rate = { id: string; name: string; lead: string; minutes: number; standard: number; note?: string };
+export type RateGroup = { id: string; title: string; photo: GroupPhoto; rates: Rate[] };
+
+type GroupPhoto = { src: string; alt: string; position: string };
+
+/** A studio photo for each group, so it is clear at a glance what the sessions are. */
+const GROUP_PHOTOS: Record<(typeof SESSION_GROUPS)[number]["id"], GroupPhoto> = {
+  stretch: { src: "/images/stretch/stretch-side-reach.jpg", alt: "A StretchFLEX therapist guiding a client through an assisted side stretch on the treatment table", position: "50% 45%" },
+  photobiotic: { src: "/wp-content/uploads/2026/06/StretchFLEX-123.webp", alt: "A client standing between two red light therapy panels", position: "50% 5%" },
+  recovery: { src: "/images/recovery-lounge.jpg", alt: "A client resting in compression boots in the StretchFLEX recovery lounge", position: "62% 60%" },
+};
 
 /** The session the brochure marks. */
 const NOTES: Record<string, string> = { "photobiotic-59": "Most requested" };
 
 /**
  * Every single session, in the site's three groups (SESSION_GROUPS).
- * Nothing here is typed in twice. The name, length and standard price are the
+ * Nothing here is typed in twice. The name, description, length and standard price are the
  * session's own (SESSIONS in src/content/site.ts); on the live site the
  * standard price is then read from Acuity (GET /api/gift/prices), so a price
  * changed there shows here without a new build. The member prices are always
@@ -107,9 +116,10 @@ const NOTES: Record<string, string> = { "photobiotic-59": "Most requested" };
 export const RATE_GROUPS: RateGroup[] = SESSION_GROUPS.map(({ id, title, sessionIds }) => ({
   id,
   title,
+  photo: GROUP_PHOTOS[id],
   rates: sessionIds.flatMap((sessionId) => {
     const session = SESSIONS.find((s) => s.id === sessionId);
-    return session ? [{ id: session.id, name: session.name, minutes: parseInt(session.duration, 10), standard: session.price, note: NOTES[session.id] }] : [];
+    return session ? [{ id: session.id, name: session.name, lead: session.lead, minutes: parseInt(session.duration, 10), standard: session.price, note: NOTES[session.id] }] : [];
   }),
 }));
 

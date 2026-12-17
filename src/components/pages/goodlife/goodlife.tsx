@@ -5,7 +5,7 @@ import Link from "next/link";
 import { images } from "@/content/images";
 import { FIRST_SESSION_OFF, GOODLIFE_INTRO, GOODLIFE_TERMS, MEMBER_OFF, PRIVILEGES, RATE_GROUPS, claimHref, fitStyle, type Privilege } from "@/content/goodlife";
 import { SwipeDots } from "@/components/swipe-dots";
-import { RateRows } from "./rate-rows";
+import { RateCards } from "./rate-cards";
 
 /*
  * The Goodlife Health Clubs partnership page (/partnerships/goodlife). Four panels and
@@ -145,7 +145,7 @@ export function GoodlifePrivileges() {
   );
 }
 
-/** What each session costs: the standard price, the first session, and every visit after (rows: rate-rows.tsx). */
+/** What each session costs: the standard price, the first session, and every visit after (rate-cards.tsx). */
 export function GoodlifeRates() {
   return (
     <section className="blk panel glx-rates" id="rates">
@@ -156,21 +156,7 @@ export function GoodlifeRates() {
           </h2>
         </div>
 
-        <table className="glx-table">
-          <thead>
-            <tr>
-              <th scope="col">Session</th>
-              <th scope="col">Standard</th>
-              <th scope="col">
-                First session <span>{FIRST_SESSION_OFF}% off</span>
-              </th>
-              <th scope="col" className="glx-table__member">
-                Goodlife member <span>{MEMBER_OFF}% off</span>
-              </th>
-            </tr>
-          </thead>
-          <RateRows groups={RATE_GROUPS} />
-        </table>
+        <RateCards groups={RATE_GROUPS} />
 
         <p className="glx-rates__note">Partnership pricing applies to every StretchFLEX single session. Prices in AUD, including GST.</p>
       </div>
