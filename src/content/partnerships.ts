@@ -1,10 +1,11 @@
 import { GOODLIFE_INTRO, GOODLIFE_PATH, PRIVILEGES, type Fit } from "./goodlife";
+import { SENSE_HERO, SENSE_LOGO, SENSE_NAME, SENSE_OFF, SENSE_PATH, SENSE_SUMMARY } from "./sense";
 import { ROSSO_INTRO, ROSSO_LOGO, ROSSO_OFFERS, ROSSO_PATH } from "./rosso";
 
 /**
  * Every partnership, as /partnerships lists it: a photo, the partner's logo,
  * one line, what members get, and where it opens: a page of its own
- * (Goodlife) or a pop-up on /partnerships (Rosso Espresso). A new partnership
+ * (Goodlife, Sense) or a pop-up on /partnerships (Rosso Espresso). A new partnership
  * is one more entry here and its page or pop-up; a page also gets a link under
  * "Partnerships" in the menu (NAV in src/content/site.ts), a pop-up does not.
  */
@@ -16,10 +17,10 @@ export type Partnership = {
   href: string;
   /**
    * The partner's logo, in its own colours and unchanged, with its size. The
-   * card is white: `white` marks a logo that only comes in white, and is
-   * then shown on a red label.
+   * card is white: `label` marks a logo that is only drawn for dark, and is
+   * the colour it is then shown on (Rosso's red, our navy for Sense).
    */
-  logo: { src: string; width: number; height: number; white?: boolean };
+  logo: { src: string; width: number; height: number; label?: "red" | "navy" };
   photo: { src: string; alt: string; position?: string };
   title: string;
   summary: string;
@@ -44,10 +45,24 @@ export const PARTNERSHIPS: Partnership[] = [
     perks: PRIVILEGES.map(({ amount, on }) => ({ amount, on: `off ${on}` })),
   },
   {
+    slug: "sense-dhara-dhevi",
+    name: SENSE_NAME,
+    href: SENSE_PATH,
+    logo: { ...SENSE_LOGO, label: "navy" },
+    photo: { src: SENSE_HERO.photo.src, alt: SENSE_HERO.photo.alt, position: "66% 50%" },
+    title: "Recover in Perth. Restore in Thailand.",
+    summary: SENSE_SUMMARY.text,
+    fit: SENSE_SUMMARY.fit,
+    perks: [
+      { amount: `${SENSE_OFF}%`, on: "off all treatments for StretchFLEX Inner Circle members" },
+      { amount: "Every", on: "visit to Chiang Mai, while your membership is active" },
+    ],
+  },
+  {
     slug: "rosso-espresso",
     name: "Rosso Espresso",
     href: ROSSO_PATH,
-    logo: { ...ROSSO_LOGO, white: true },
+    logo: { ...ROSSO_LOGO, label: "red" },
     photo: {
       src: "/images/stretch/stretch-forward-fold.jpg",
       alt: "A StretchFLEX therapist guiding a client through an assisted forward fold",

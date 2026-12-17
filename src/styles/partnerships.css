@@ -140,13 +140,21 @@
   height: clamp(26px, 2.5vw, 36px);
 }
 
-/* A logo that only comes in white: on a red label, as tall as its neighbour. */
+/* A logo drawn only for dark: on a dark label. */
 .pcard__logo--label {
   box-sizing: content-box;
   height: clamp(26px, 2.3vw, 33px);
   padding: 10px 14px;
   border-radius: 10px;
   background: var(--red-deep);
+}
+
+/* Sense's logo is stacked, so it needs more height to be read. */
+.pcard__logo--navy {
+  height: clamp(76px, 6.6vw, 92px);
+  padding: 13px 17px 11px;
+  border-radius: 16px;
+  background: var(--navy);
 }
 
 .pcard__x {
@@ -185,7 +193,7 @@
 
 .pcard__perks {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--perks, 3), minmax(0, 1fr));
   gap: clamp(12px, 1.8vw, 28px);
   width: 100%;
   padding: clamp(14px, 2.2vh, 20px) 0;
@@ -254,6 +262,11 @@
 
   .pcard__perks strong {
     font-size: 2.2rem;
+  }
+
+  /* "Every" is a word, not a figure: a little smaller, to fit its column. */
+  .pcard__perks[style*="--perks:2"] strong {
+    font-size: 1.75rem;
   }
 
   .pcard__perks span {

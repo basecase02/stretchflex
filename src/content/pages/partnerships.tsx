@@ -6,7 +6,7 @@ export const page: PageContent = {
   seo: {
     title: "Partnerships | StretchFLEX Perth CBD",
     description:
-      "StretchFLEX partnerships in the Perth CBD with Goodlife Health Clubs and Rosso Espresso: what members and customers get, and how it works.",
+      "StretchFLEX partnerships with Goodlife Health Clubs, Sense Dhara Dhevi in Chiang Mai and Rosso Espresso: what members and customers get, and how it works.",
   },
   blocks: [{ type: "node", node: <PartnershipList /> }],
 };

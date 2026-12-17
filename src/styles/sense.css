@@ -1,0 +1,839 @@
+/* ==========================================================================
+   Sense Dhara Dhevi Wellness Club partnership (/partnerships/sense-dhara-dhevi)
+   --------------------------------------------------------------------------
+   The Goodlife page's design (goodlife.css): the same first screen, passes,
+   journey, strips and claim panel, in the same colours. Here is only what
+   that page has no match for: the flame on the photo, the drawn places on
+   the journey, the club itself, and the treatment cards.
+   Most of the photos are small files (341 px wide): they are shown small.
+   ========================================================================== */
+
+/* ───────────────────────── First screen ───────────────────────── */
+
+.sn-hero .glx-hero__intro {
+  color: var(--white);
+}
+
+/* Both logos in a row of the same height, each with its city under it. */
+.sn-lock__logo {
+  display: flex;
+  align-items: center;
+  height: clamp(74px, 13svh, 116px);
+}
+
+.sn-lock__logo img {
+  width: clamp(150px, 15vw, 244px);
+  height: auto;
+}
+
+.sn-lock__logo--sense img {
+  width: auto;
+  height: 100%;
+}
+
+.sn-lock__place {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--sky);
+}
+
+/* The photo is placed by its flame, so the flame and the sparks stay
+   together at every size. 1600 × 914; the middle of what shows is 58.5% across. */
+.sn-hero__media {
+  container-type: size;
+}
+
+.sn-hero__scene {
+  --w: max(175.1cqh, 121cqw);
+  position: absolute;
+  top: 0;
+  left: calc(50cqw - 0.585 * var(--w));
+  width: var(--w);
+  aspect-ratio: 1600 / 914;
+}
+
+.sn-hero__scene img {
+  width: 100%;
+  height: 100%;
+}
+
+/* Darkens the foot of the photo, for its name. */
+.sn-hero__scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(6 20 32 / 0.78) 0%, rgb(6 20 32 / 0) 34%);
+}
+
+/* The light the fire throws. */
+.sn-hero__glow {
+  position: absolute;
+  top: 54%;
+  left: 60.5%;
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 150 50 / 0.5) 0%, rgb(255 120 40 / 0.2) 34%, rgb(255 110 30 / 0) 68%);
+  mix-blend-mode: screen;
+  transform: translate(-50%, -50%);
+}
+
+.sn-hero__sparks i {
+  position: absolute;
+  top: 60%;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #ffd596;
+  box-shadow: 0 0 8px 2px rgb(255 140 40 / 0.85);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sn-hero__glow {
+    animation: sn-flicker 2.6s ease-in-out infinite;
+  }
+
+  .sn-hero__sparks i {
+    animation: sn-spark var(--time) linear var(--wait) infinite;
+  }
+}
+
+@keyframes sn-flicker {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  18% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.68;
+  }
+  55% {
+    opacity: 0.95;
+  }
+  76% {
+    opacity: 0.8;
+  }
+}
+
+@keyframes sn-spark {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+  10% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.85;
+    transform: translate(calc(var(--drift) * 0.9), -170px) scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), -290px) scale(0.3);
+  }
+}
+
+.sn-hero__place {
+  position: absolute;
+  top: clamp(14px, 1.8vw, 26px);
+  left: clamp(14px, 1.8vw, 26px);
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--navy);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sn-hero__cap {
+  position: absolute;
+  right: clamp(16px, 2.4vw, 34px);
+  bottom: clamp(18px, 2.4vw, 34px);
+  display: grid;
+  justify-items: end;
+  gap: 11px;
+  color: var(--white);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sn-hero__cap .hand {
+  margin: 0;
+  font-size: clamp(2rem, 2.8vw, 3rem);
+}
+
+/* Short laptops: a size down, so the buttons stay on the first screen. */
+@media (min-width: 900px) and (max-height: 780px) {
+  .sn-hero .glx-hero__card {
+    gap: 12px;
+    padding-block: 18px;
+  }
+
+  .sn-hero .glx-hero__block {
+    gap: 14px;
+  }
+
+  .sn-hero .glx-lock__side {
+    gap: 9px;
+  }
+
+  .sn-hero .glx-lock__verb {
+    font-size: clamp(2.2rem, 3.8vw, 3.6rem);
+  }
+
+  .sn-lock__logo {
+    height: 76px;
+  }
+
+  .sn-hero .fit-lines {
+    font-size: max(0.92rem, 97cqi / var(--fit-2));
+    line-height: 1.38;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .sn-lock__logo {
+    height: clamp(64px, 23cqi, 100px);
+  }
+
+  .sn-lock__logo:not(.sn-lock__logo--sense) img {
+    width: min(43cqi, 220px);
+  }
+}
+
+/* Phones: nearly all of the photo, and words at an easy size with a plain right edge. */
+@media (max-width: 699.98px) {
+  .sn-hero.hero {
+    height: auto;
+    grid-template-rows: auto auto;
+  }
+
+  .sn-hero .sn-hero__media {
+    min-height: 0;
+    aspect-ratio: 10 / 7;
+  }
+
+  .sn-hero__sparks i {
+    scale: 0.6;
+  }
+
+  .sn-hero .fit-lines {
+    font-size: 1.06rem;
+    line-height: 1.5;
+    text-align: left;
+    text-align-last: left;
+    text-wrap: pretty;
+  }
+
+  .sn-lock__place {
+    font-size: 0.84rem;
+  }
+
+  .sn-hero .glx-stamp__in {
+    padding: 11px 17px 12px 16px;
+    border-radius: 14px;
+  }
+
+  .sn-hero .glx-stamp strong {
+    font-size: 2rem;
+  }
+
+  .sn-hero .glx-stamp span span {
+    font-size: 0.74rem;
+  }
+
+  .sn-hero__place {
+    padding: 6px 12px;
+    font-size: 0.72rem;
+  }
+
+  .sn-hero__cap {
+    gap: 8px;
+    font-size: 0.76rem;
+  }
+
+  .sn-hero__cap .hand {
+    font-size: 1.7rem;
+  }
+}
+
+/* ───────────────────────── The passes ───────────────────────── */
+
+/* "Every" and "Join" are words, so they are set smaller than a figure, on the same line. */
+.sn-pass .sn-pass__word {
+  align-items: baseline;
+  height: 0.8em;
+}
+
+.sn-pass .sn-pass__word strong {
+  font-size: 0.68em;
+  line-height: 1.18;
+}
+
+.sn-pass .sn-pass__word span {
+  font-size: 0.26em;
+}
+
+.sn-pass .glx-pass__on {
+  max-width: 24ch;
+}
+
+.sn-pass .sn-pass__logo {
+  height: 26px;
+}
+
+/* ───────────────────────── The journey ─────────────────────────
+   Goodlife's dotted walk, as a trip: Perth, a paper plane, Chiang Mai. The
+   plane flies in from Perth as the section scrolls up. */
+
+.sn-trip__steps {
+  --gap: clamp(20px, 3vw, 48px);
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  view-timeline: --sn-trip;
+}
+
+.sn-trip__step {
+  text-align: center;
+}
+
+.sn-trip__stop {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 168px;
+  margin-bottom: 24px;
+}
+
+.sn-place {
+  flex: none;
+  width: 206px;
+  height: auto;
+  color: rgb(255 255 255 / 0.92);
+}
+
+/* The plane is at the top of its flight. */
+.sn-plane {
+  flex: none;
+  align-self: flex-start;
+  width: 104px;
+  height: auto;
+  filter: drop-shadow(0 16px 12px rgb(0 0 0 / 0.28));
+}
+
+.sn-trip__route {
+  position: absolute;
+  top: 34px;
+  left: calc(50% + 112px);
+  width: calc(100% + var(--gap) - 112px - 66px);
+  height: 74px;
+  overflow: visible;
+}
+
+.sn-trip__step:nth-child(2) .sn-trip__route {
+  left: calc(50% + 66px);
+}
+
+.sn-trip__route path {
+  stroke: var(--sky);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 15;
+}
+
+@supports (animation-timeline: view()) {
+  @media (min-width: 760px) and (prefers-reduced-motion: no-preference) {
+    .sn-plane {
+      animation: sn-fly linear both;
+      animation-timeline: --sn-trip;
+      animation-range: entry 70% cover 46%;
+    }
+  }
+}
+
+@keyframes sn-fly {
+  from {
+    transform: translate(calc(-0.62 * (100cqi + var(--gap)) / 3), 62px) rotate(-12deg) scale(0.7);
+  }
+}
+
+.sn-trip__title {
+  margin: 8px 0 10px;
+  font-size: clamp(1.35rem, 1rem + 1vw, 1.95rem);
+}
+
+.sn-trip__step p {
+  max-width: 36ch;
+  margin-inline: auto;
+  line-height: 1.5;
+  color: var(--on-dark-soft);
+  text-wrap: balance;
+}
+
+@media (max-width: 759.98px) {
+  .sn-trip__steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .sn-trip__stop {
+    height: auto;
+    margin-bottom: 14px;
+  }
+
+  .sn-place {
+    width: 152px;
+  }
+
+  .sn-plane {
+    width: 78px;
+  }
+
+  .sn-trip__route {
+    display: none;
+  }
+
+  .sn-trip__step:not(:last-child)::after {
+    content: "";
+    display: block;
+    width: 6px;
+    height: 56px;
+    margin: 20px auto 16px;
+    background: radial-gradient(circle, var(--sky) 2.4px, transparent 2.9px) 50% 0 / 6px 14px repeat-y;
+  }
+}
+
+/* ───────────────────────── The club ───────────────────────── */
+
+.sn-club__title {
+  font-size: clamp(1.45rem, 1.05rem + 1.1vw, 2.1rem);
+}
+
+.sn-club__lead {
+  margin-top: 8px;
+  font-size: clamp(1.02rem, 0.96rem + 0.25vw, 1.15rem);
+  line-height: 1.5;
+}
+
+.sn-lanna {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.84fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: center;
+}
+
+.sn-lanna ul {
+  margin-top: clamp(14px, 2.4vh, 22px);
+  border-bottom: 1.5px solid var(--rule);
+}
+
+/* The name as they say it, and what it is. */
+.sn-lanna li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding: clamp(11px, 1.7vh, 16px) 0;
+  border-top: 1.5px solid var(--rule);
+}
+
+.sn-lanna strong {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: clamp(1.3rem, 0.95rem + 1.05vw, 2rem);
+  font-weight: 400;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.sn-lanna li span {
+  font-size: clamp(1rem, 0.95rem + 0.2vw, 1.14rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink-soft);
+}
+
+.sn-lanna__pic {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-card);
+}
+
+.sn-lanna__pic img {
+  object-position: 24% 50%;
+  object-fit: cover;
+}
+
+.sn-thermal {
+  margin-top: clamp(34px, 6vh, 60px);
+  text-align: center;
+}
+
+.sn-thermal ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px clamp(14px, 2.4vw, 36px);
+  margin-top: clamp(20px, 3.4vh, 32px);
+}
+
+.sn-thermal li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 14px;
+  width: clamp(126px, 15vw, 190px);
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.sn-pool {
+  --water: #3fa39c;
+  --ring: rgb(255 255 255 / 0.5);
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 14px 12px rgb(6 49 78 / 0.26));
+  transition: rotate 1.4s var(--ease);
+}
+
+.sn-pool__water {
+  fill: var(--water);
+}
+
+.sn-pool__rings {
+  stroke: var(--ring);
+  stroke-linecap: round;
+}
+
+.sn-pool--salt {
+  --water: #e59a86;
+  --ring: rgb(255 240 232 / 0.72);
+}
+
+.sn-pool--volcanic {
+  --water: #4b4a55;
+  --ring: rgb(255 178 94 / 0.8);
+}
+
+.sn-pool--baths {
+  --water: #2f8f92;
+  --ring: rgb(220 248 240 / 0.66);
+}
+
+.sn-pool--steam {
+  --water: #8ea489;
+  --ring: rgb(255 255 255 / 0.62);
+}
+
+.sn-pool--sauna {
+  --water: #c9772f;
+  --ring: rgb(255 232 190 / 0.72);
+}
+
+@media (hover: hover) {
+  .sn-thermal li:hover .sn-pool {
+    rotate: 40deg;
+  }
+}
+
+.sn-facts {
+  display: grid;
+  grid-template-columns: 1.35fr 1.1fr 1fr 0.8fr;
+  gap: clamp(16px, 2.4vw, 36px);
+  margin: clamp(34px, 6vh, 56px) 0 0;
+  padding: clamp(18px, 2.4vw, 28px) clamp(20px, 2.6vw, 34px);
+  border-radius: var(--r-card);
+  background: var(--white);
+}
+
+.sn-facts dt {
+  margin-bottom: 4px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.sn-facts dd {
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.sn-facts a,
+.sn-club__note a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.sn-club__note {
+  margin-top: 18px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 899.98px) {
+  .sn-lanna {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  /* The room first, then what happens in it. */
+  .sn-lanna__pic {
+    order: -1;
+    aspect-ratio: 16 / 10;
+  }
+
+  .sn-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 600px) and (max-width: 899.98px) {
+  .sn-lanna {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+
+  .sn-lanna__pic {
+    order: 0;
+    aspect-ratio: 4 / 5;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .sn-thermal ul {
+    gap: 20px 12px;
+  }
+
+  .sn-thermal li {
+    gap: 10px;
+    width: calc((100% - 24px) / 3);
+    font-size: 0.86rem;
+  }
+
+  .sn-pool {
+    width: 78px;
+  }
+
+  .sn-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 6px 20px;
+    border-radius: 22px;
+  }
+
+  .sn-facts > div {
+    padding: 13px 0;
+  }
+
+  .sn-facts > div + div {
+    border-top: 1.5px solid var(--rule);
+  }
+}
+
+/* ───────────────────────── What you'll pay ───────────────────────── */
+
+/* Clear of the handwritten word's tail. */
+.sn-rates .blk__lead {
+  max-width: none;
+  margin-top: 16px;
+}
+
+.sn-treats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 22px);
+}
+
+.sn-treat {
+  display: grid;
+  grid-template-columns: clamp(130px, 14vw, 196px) minmax(0, 1fr);
+  gap: clamp(16px, 1.8vw, 26px);
+  padding: 10px;
+  border-radius: var(--r-card);
+  background: var(--rose);
+}
+
+.sn-treat figure {
+  position: relative;
+  overflow: hidden;
+  min-height: clamp(190px, 17vw, 232px);
+  border-radius: calc(var(--r-card) - 8px);
+  background: var(--navy);
+}
+
+.sn-treat figure img {
+  object-fit: cover;
+}
+
+/* How long it is, on the photo. */
+.sn-treat figcaption {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--navy);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sn-treat__words {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(8px, 1vw, 14px) clamp(8px, 1vw, 16px) clamp(8px, 1vw, 12px) 0;
+}
+
+.sn-treat h3 {
+  font-size: clamp(1.2rem, 0.95rem + 0.75vw, 1.6rem);
+}
+
+.sn-treat__words > p {
+  margin-top: 8px;
+  font-size: 0.95rem;
+  line-height: 1.42;
+  color: var(--ink-soft);
+  text-wrap: pretty;
+}
+
+.sn-treat dl {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  margin: auto 0 0;
+  padding-top: 14px;
+}
+
+.sn-treat dt {
+  margin-bottom: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+
+.sn-treat dd {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: clamp(1.15rem, 1rem + 0.4vw, 1.4rem);
+  line-height: 1;
+  color: rgb(6 49 78 / 0.58);
+}
+
+.sn-baht {
+  margin-right: 0.05em;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.82em;
+  font-weight: 700;
+}
+
+.sn-treat s {
+  text-decoration-thickness: 2px;
+}
+
+.sn-treat__member {
+  text-align: right;
+}
+
+.sn-treat__member dt {
+  color: var(--navy);
+}
+
+.sn-treat__member dd {
+  font-size: clamp(1.9rem, 1.3rem + 1.4vw, 2.7rem);
+  color: var(--red);
+}
+
+.sn-rates__note {
+  max-width: 96ch;
+  line-height: 1.5;
+}
+
+@media (max-width: 899.98px) {
+  .sn-treats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .sn-treat {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 14px;
+    padding: 8px;
+    border-radius: 22px;
+  }
+
+  .sn-treat figure {
+    min-height: 0;
+    border-radius: 16px;
+  }
+
+  .sn-treat figcaption {
+    top: 7px;
+    left: 7px;
+    padding: 4px 9px;
+    font-size: 0.7rem;
+  }
+
+  .sn-treat__words {
+    padding: 6px 8px 6px 0;
+  }
+
+  .sn-treat h3 {
+    font-size: 1.1rem;
+  }
+
+  .sn-treat__words > p {
+    margin-top: 5px;
+    font-size: 0.88rem;
+    line-height: 1.38;
+  }
+
+  .sn-treat dl {
+    padding-top: 12px;
+  }
+
+  .sn-treat dt {
+    margin-bottom: 5px;
+    font-size: 0.74rem;
+  }
+
+  .sn-treat dd {
+    font-size: 1.05rem;
+  }
+
+  .sn-treat__member dd {
+    font-size: 1.65rem;
+  }
+}
+
+/* ───────────────────────── How to claim ───────────────────────── */
+
+/* Each way in has its name on its own line, as the brochure has it. */
+.sn-claim__how strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 1.12rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sn-pool {
+    transition: none;
+  }
+}
