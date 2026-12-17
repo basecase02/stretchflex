@@ -20,12 +20,13 @@ export const BOOK_URL = "/book-your-session";
  * Who stretches whom (client's request, December 2026): Biljana takes women,
  * Ray takes everyone else. Since 14 December 2026 the booking page shows both
  * therapists' times together and Acuity books whichever is free. The gender
- * question is the last one on Acuity's "Your information" form, for stretch
- * sessions only, so the studio sees the answer and can move a booking. It is
- * worded as the Australian Bureau of Statistics does (2020 Standard): "How do
- * you describe your gender?" Man or male / Woman or female / Non-binary /
- * I use a different term / Prefer not to answer. Red light and De-Compression
- * (no stretching) stay on the "StretchFLEX Perth" calendar.
+ * question is the last one after payment, for stretch sessions only, and the
+ * answer moves the booking to the right therapist (assignTherapist in
+ * api/gift/answers.ts). It is worded as the Australian Bureau of Statistics
+ * does (2020 Standard): "How do you describe your gender?" Man or male /
+ * Woman or female / Non-binary / I use a different term / Prefer not to
+ * answer. Red light and De-Compression (no stretching) stay on the
+ * "StretchFLEX Perth" calendar.
  */
 export const ACUITY_URL = "https://app.acuityscheduling.com/schedule.php?owner=40885174";
 
