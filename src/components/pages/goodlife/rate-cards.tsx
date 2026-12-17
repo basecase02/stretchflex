@@ -65,11 +65,15 @@ export function RateCards({ groups }: { groups: RateGroup[] }) {
                       </span>
                       <span className="glx-table__lead">{rate.lead}</span>
                     </th>
-                    <td className="glx-table__was">
+                    <td className="glx-table__was" data-label="Standard">
                       <s>{dollars(standard)}</s>
                     </td>
-                    <td className="glx-table__first">{dollars(priceAfter(standard, FIRST_SESSION_OFF))}</td>
-                    <td className="glx-table__member">{dollars(priceAfter(standard, MEMBER_OFF))}</td>
+                    <td className="glx-table__first" data-label="First session" data-off={`${FIRST_SESSION_OFF}% off`}>
+                      {dollars(priceAfter(standard, FIRST_SESSION_OFF))}
+                    </td>
+                    <td className="glx-table__member" data-label="Goodlife member" data-off={`${MEMBER_OFF}% off`}>
+                      {dollars(priceAfter(standard, MEMBER_OFF))}
+                    </td>
                   </tr>
                 );
               })}

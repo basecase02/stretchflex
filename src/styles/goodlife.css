@@ -652,60 +652,39 @@
   }
 }
 
-/* Phones: the session across the full width, its three prices in one line
-   below it. What each price is, is said once, at the top of the card. */
+/* Phones: the session with its standard price beside it, then its two member
+   prices in a box each. Every box says whose price it is and how much is off
+   (data-label, data-off), so no column headings are needed. */
 @media (max-width: 599.98px) {
   .glx-table,
-  .glx-table thead,
   .glx-table tbody {
     display: block;
   }
 
-  .glx-table tr {
-    display: grid;
-    grid-template-columns: 0.72fr 1fr 1fr;
-    gap: 8px;
-  }
-
-  .glx-table tbody tr {
-    padding: 14px 0;
-    border-top: 1.5px solid var(--rule);
-  }
-
-  .glx-table thead th,
-  .glx-table thead th:nth-child(2) {
-    display: grid;
-    align-content: end;
-    width: auto;
-    padding: 8px 12px;
-    font-size: 0.76rem;
-    text-align: left;
-  }
-
-  .glx-table thead th:nth-child(2) {
-    padding-left: 0;
-  }
-
-  .glx-table thead th:first-child {
+  .glx-table thead {
     position: absolute;
     width: 1px;
     height: 1px;
-    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
   }
 
-  .glx-table thead tr {
-    padding-bottom: 10px;
+  .glx-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 8px;
+    padding: 16px 0;
+    border-top: 1.5px solid var(--rule);
   }
 
-  .glx-table thead th.glx-table__member {
-    border-radius: 12px;
+  .glx-table tbody tr:first-child {
+    border-top: 0;
+    padding-top: 8px;
   }
 
   .glx-table tbody th {
-    grid-column: 1 / -1;
-    padding: 0;
+    grid-area: 1 / 1 / 2 / 3;
+    padding: 0 72px 0 0;
     border: 0;
   }
 
@@ -713,38 +692,69 @@
     font-size: 1.2rem;
   }
 
-  .glx-table__meta {
-    display: inline-flex;
-    margin-right: 6px;
-  }
-
-  .glx-table__lead {
-    display: inline;
-  }
-
-  .glx-table td,
-  .glx-table td.glx-table__was {
+  .glx-table td {
     display: grid;
-    align-content: center;
-    min-height: 44px;
-    padding: 0 12px;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 7px 8px;
+    padding: 11px 12px 12px;
     border: 0;
-    border-radius: 12px;
-    font-size: 1.35rem;
+    border-radius: 14px;
+    font-size: clamp(1.15rem, 5.9vw, 1.5rem);
     text-align: left;
   }
 
-  .glx-table td.glx-table__was {
-    padding-left: 0;
-    font-size: 1.1rem;
+  .glx-table td::before {
+    content: attr(data-label);
+    grid-column: 1 / -1;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--navy);
+  }
+
+  .glx-table td[data-off]::after {
+    content: attr(data-off);
+    justify-self: end;
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: var(--navy);
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--white);
   }
 
   .glx-table td.glx-table__first {
     background: rgb(239 64 54 / 0.09);
   }
 
+  .glx-table td.glx-table__first::after {
+    background: var(--red-deep);
+  }
+
+  .glx-table tbody tr td.glx-table__member,
   .glx-table tbody tr:last-child td.glx-table__member {
-    border-radius: 12px;
+    border-radius: 14px;
+  }
+
+  /* The standard price: top right, beside the session's name. */
+  .glx-table td.glx-table__was {
+    grid-area: 1 / 2;
+    grid-template-columns: auto;
+    align-self: start;
+    justify-self: end;
+    justify-items: end;
+    gap: 4px;
+    padding: 2px 0 0;
+    font-size: 1.1rem;
+  }
+
+  .glx-table td.glx-table__was::before {
+    font-size: 0.7rem;
+    color: var(--ink-soft);
   }
 }
 
