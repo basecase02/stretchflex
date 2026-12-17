@@ -71,7 +71,7 @@ export function RateCards({ groups }: { groups: RateGroup[] }) {
                     <td className="glx-table__first" data-label="First session" data-off={`${FIRST_SESSION_OFF}% off`}>
                       {dollars(priceAfter(standard, FIRST_SESSION_OFF))}
                     </td>
-                    <td className="glx-table__member" data-label="Goodlife member" data-off={`${MEMBER_OFF}% off`}>
+                    <td className="glx-table__member" data-label="Every visit after" data-off={`${MEMBER_OFF}% off`}>
                       {dollars(priceAfter(standard, MEMBER_OFF))}
                     </td>
                   </tr>
