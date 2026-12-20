@@ -429,6 +429,59 @@ __EDGE_CODE__
       PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
       SSESpecification: { SSEEnabled: true }
 
+  # Name, phone and email typed on the booking page before payment (api/gift/unfinished.ts).
+  # Rows delete themselves after a year. The studio's list: api/gift/unfinished-page.ts.
+  UnfinishedTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub raymancini-stretchflex-${Env}-unfinished
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+      SSESpecification: { SSEEnabled: true }
+
+  # Who can sign in to the page of unfinished bookings: only people added here or in the Cognito
+  # console (nobody can sign themselves up). The first one is the studio; on creation Cognito
+  # emails it a temporary password.
+  StudioUsers:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub raymancini-stretchflex-${Env}-studio
+      UsernameAttributes: [email]
+      UsernameConfiguration: { CaseSensitive: false }
+      AutoVerifiedAttributes: [email]
+      AccountRecoverySetting: { RecoveryMechanisms: [{ Name: verified_email, Priority: 1 }] }
+      Policies: { PasswordPolicy: { MinimumLength: 10, RequireLowercase: true, RequireUppercase: false, RequireNumbers: true, RequireSymbols: false, TemporaryPasswordValidityDays: 30 } }
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+        InviteMessageTemplate:
+          EmailSubject: Your StretchFLEX sign-in
+          EmailMessage: !Sub "<p>You can now see the unfinished bookings at <a href=\"${SiteOrigin}/unfinished-bookings\">${SiteOrigin}/unfinished-bookings</a></p><p>Email: {username}<br>Temporary password: {####}</p><p>You will be asked to choose your own password the first time.</p>"
+      VerificationMessageTemplate:
+        DefaultEmailOption: CONFIRM_WITH_CODE
+        EmailSubject: Your StretchFLEX code
+        EmailMessage: "<p>Your code to choose a new password is {####}</p><p>If you didn't ask for it, ignore this email.</p>"
+  StudioUsersClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref StudioUsers
+      ClientName: unfinished-bookings
+      GenerateSecret: false
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      PreventUserExistenceErrors: ENABLED
+  StudioUser:
+    Type: AWS::Cognito::UserPoolUser
+    Properties:
+      UserPoolId: !Ref StudioUsers
+      Username: !Ref ContactEmail
+      DesiredDeliveryMediums: [EMAIL]
+      UserAttributes: [{ Name: email, Value: !Ref ContactEmail }, { Name: email_verified, Value: "true" }]
+
   GiftRole:
     Type: AWS::IAM::Role
     Properties:
@@ -448,6 +501,9 @@ __EDGE_CODE__
               - Effect: Allow
                 Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Scan]
                 Resource: !GetAtt GiftTable.Arn
+              - Effect: Allow   # details typed before payment, and the studio's list of them
+                Action: [dynamodb:GetItem, dynamodb:UpdateItem, dynamodb:Scan]
+                Resource: !GetAtt UnfinishedTable.Arn
               - Effect: Allow   # checkout attempts per visitor
                 Action: dynamodb:UpdateItem
                 Resource: !GetAtt ContactRateTable.Arn
@@ -497,6 +553,8 @@ __EDGE_CODE__
         Variables:
           GIFT_TABLE: !Ref GiftTable
           RATE_TABLE: !Ref ContactRateTable
+          UNFINISHED_TABLE: !Ref UnfinishedTable
+          STUDIO_CLIENT_ID: !Ref StudioUsersClient
           SITE_ORIGIN: !Ref SiteOrigin
           MAIL_FROM: !Ref MailFrom
           SQUARE_TOKEN_PARAM: !Sub /raymancini/${Env}/stretchflex/square-token

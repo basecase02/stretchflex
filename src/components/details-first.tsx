@@ -1,0 +1,95 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Details } from "@/lib/booking-visit";
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+const PAUSE_MS = 800;
+
+/**
+ * Step 2 on the site: name, phone and email, saved as they are typed
+ * (src/lib/booking-visit.ts), so the studio has them even if the client never
+ * pays. Acuity keeps nothing before payment and its frame can't be read from
+ * here, so the details have to be asked on the page; Acuity's scheduler then
+ * opens with the name and phone filled in (it won't take the email).
+ *
+ * No <form>, so the ad pixels on the page don't read what is typed here.
+ */
+export function DetailsFirst({
+  value, onChange, onSave, onContinue,
+}: {
+  value: Details;
+  onChange: (value: Details) => void;
+  /** Called with what is typed so far; calling it again with the same is harmless. */
+  onSave: (value: Details) => void;
+  onContinue: () => void;
+}) {
+  const [error, setError] = useState("");
+  const saveRef = useRef(() => {});
+  saveRef.current = () => onSave(value);
+
+  // Saved when they pause…
+  useEffect(() => {
+    const timer = setTimeout(() => saveRef.current(), PAUSE_MS);
+    return () => clearTimeout(timer);
+  }, [value]);
+
+  // …and at once when they leave the page, switch app or go back a step.
+  useEffect(() => {
+    const leave = () => document.visibilityState === "hidden" && saveRef.current();
+    const gone = () => saveRef.current();
+    document.addEventListener("visibilitychange", leave);
+    window.addEventListener("pagehide", gone);
+    return () => {
+      document.removeEventListener("visibilitychange", leave);
+      window.removeEventListener("pagehide", gone);
+      gone();
+    };
+  }, []);
+
+  const next = () => {
+    if (!value.firstName.trim() || !value.lastName.trim()) return setError("Add your first and last name.");
+    if (!EMAIL.test(value.email.trim())) return setError("Check your email address.");
+    onSave(value);
+    onContinue();
+  };
+
+  const field = (key: keyof Details, label: string, type: string, autoComplete: string, optional = false) => (
+    <label className="bf__field">
+      <span>
+        {label} {optional && <small>Optional</small>}
+      </span>
+      <input
+        type={type}
+        name={`bf-${key}`}
+        autoComplete={autoComplete}
+        inputMode={type === "tel" ? "tel" : type === "email" ? "email" : undefined}
+        maxLength={key === "email" ? 120 : 60}
+        value={value[key]}
+        onChange={(e) => (onChange({ ...value, [key]: e.target.value }), setError(""))}
+        onKeyDown={(e) => e.key === "Enter" && next()}
+      />
+    </label>
+  );
+
+  return (
+    <div className="bf">
+      <h2 className="pick__title">Your details</h2>
+      <p className="bf__lead">We save these as you type, so we can help if you don&rsquo;t finish booking.</p>
+      <div className="bf__fields">
+        {field("firstName", "First name", "text", "given-name")}
+        {field("lastName", "Last name", "text", "family-name")}
+        {field("phone", "Phone", "tel", "tel", true)}
+        {field("email", "Email", "email", "email")}
+      </div>
+      {error && (
+        <p className="sq__alert" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="btn btn--lg bf__pay" onClick={next}>
+        Continue
+      </button>
+    </div>
+  );
+}

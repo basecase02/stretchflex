@@ -287,6 +287,52 @@ export async function dropLock(name: string) {
     .catch((e) => console.error("lock", e));
 }
 
+/* ─────────────────────────────── Unfinished bookings ─────────────────────────────── */
+
+/** Saves details typed on the booking page (./unfinished.ts). With `n`, only if nothing later has been saved already. */
+export async function saveUnfinished(id: string, fields: Record<string, unknown>, n?: number) {
+  const all = Object.entries(n === undefined ? fields : { ...fields, n });
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: env("UNFINISHED_TABLE"),
+        Key: { id },
+        UpdateExpression: "SET " + all.map((_, i) => `#f${i} = :v${i}`).join(", "),
+        ExpressionAttributeNames: Object.fromEntries([...all.map(([k], i) => [`#f${i}`, k]), ...(n === undefined ? [] : [["#n", "n"]])]),
+        ExpressionAttributeValues: Object.fromEntries(all.map(([, v], i) => [`:v${i}`, v])),
+        ...(n === undefined ? {} : { ConditionExpression: `attribute_not_exists(#n) OR #n < :v${all.length - 1}` }),
+      }),
+    );
+  } catch (e) {
+    if ((e as Error).name !== "ConditionalCheckFailedException") throw e;
+  }
+}
+
+export type Unfinished = {
+  id: string; firstName?: string; lastName?: string; phone?: string; email?: string; time?: string; device?: string;
+  /** The session's id in BOOKABLE, and how far the visit got (VISIT_STEP, src/lib/booking-visit.ts). */
+  session?: string; step?: number;
+  booked?: string; contacted?: string; updatedAt: string; expires: number;
+};
+
+/** Every row of typed details (not the sign-in rows, which have no `n`). */
+export async function allUnfinished(): Promise<Unfinished[]> {
+  const out: Unfinished[] = [];
+  let start: Record<string, any> | undefined;
+  do {
+    const r = await db.send(
+      new ScanCommand({ TableName: env("UNFINISHED_TABLE"), FilterExpression: "attribute_exists(#n)", ExpressionAttributeNames: { "#n": "n" }, ExclusiveStartKey: start }),
+    );
+    out.push(...((r.Items as Unfinished[]) ?? []));
+    start = r.LastEvaluatedKey;
+  } while (start);
+  return out;
+}
+
+export async function getUnfinished(id: string) {
+  return (await db.send(new GetCommand({ TableName: env("UNFINISHED_TABLE"), Key: { id }, ConsistentRead: true }))).Item;
+}
+
 /* ─────────────────────────────── Bookings ───────────────────────────────
    Sessions booked and paid for on the site (./booking.ts). They share the gift
    table; their codes start with BK and their statuses are their own, so the

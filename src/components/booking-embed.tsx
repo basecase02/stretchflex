@@ -3,9 +3,11 @@
 import "@/styles/booking.css";
 import { useEffect, useRef, useState } from "react";
 import { BookFlow, whenText, type SiteBooked } from "@/components/book-flow";
+import { DetailsFirst } from "@/components/details-first";
 import { SessionPicker } from "@/components/session-picker";
 import { SessionQuestions, asksQuestions } from "@/components/session-questions";
 import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
+import { finishVisit, keptDetails, saveVisit, VISIT_STEP, type Details } from "@/lib/booking-visit";
 import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
 
 /**
@@ -42,6 +44,15 @@ import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
  */
 const SITE_CHECKOUT = false;
 
+/**
+ * Name, phone and email asked on the site (DetailsFirst) before Acuity opens
+ * with the name and phone filled in, so they are saved even if the client never
+ * pays. Off until the studio agrees to what it adds: one more tap, and the
+ * email typed again in Acuity. ?details=first shows it. How far each visit gets
+ * is saved with it, for the studio's page (src/lib/booking-visit.ts).
+ */
+const DETAILS_FIRST = false;
+
 /** Acuity's scheduler by its own address, which can open on a chosen time. */
 const ACUITY_AT = "https://app.acuityscheduling.com/schedule/3754a413";
 
@@ -59,6 +70,10 @@ export function BookingEmbed() {
   const [siteStep, setSiteStep] = useState(1);
   /** The time chosen in the site's picker, as Acuity writes it; the scheduler opens on it. */
   const [picked, setPicked] = useState<string | null>(null);
+  const [detailsFirst, setDetailsFirst] = useState(DETAILS_FIRST);
+  const [details, setDetails] = useState<Details>({ firstName: "", lastName: "", phone: "", email: "" });
+  /** The details as they were handed to Acuity; null while they are still being asked. */
+  const [given, setGiven] = useState<Details | null>(null);
   const [lastDay, setLastDay] = useState("");
   /** Acuity's whole scheduler, its own time picker included. */
   const [plain, setPlain] = useState(false);
@@ -79,6 +94,11 @@ export function BookingEmbed() {
       // Back from Square's checkout (b, t) is always the site's own flow.
       setOnSite(query.get("pay") === "square" || Boolean(query.get("b") && query.get("t")) || (SITE_CHECKOUT && query.get("pay") !== "code"));
       setPlain(query.get("pay") === "code");
+      if (DETAILS_FIRST || query.get("details") === "first") {
+        setDetailsFirst(true);
+        setDetails(keptDetails());
+      }
+      setGiven(null);
       setPicked(null);
     };
     read();
@@ -93,9 +113,13 @@ export function BookingEmbed() {
 
   const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
   // calendarID=any: Acuity's "Any available", so it opens on the times, not on "Select calendar".
+  // Acuity fills in the name and phone from its address, but not the email (tried 20 December 2026), so that isn't sent.
+  const filled = given
+    ? `&${new URLSearchParams(Object.entries({ firstName: given.firstName.trim(), lastName: given.lastName.trim(), phone: given.phone.trim() }).filter(([, v]) => v))}`
+    : "";
   const src =
     session && picked
-      ? `${ACUITY_AT}/appointment/${session.acuityId}/calendar/any/datetime/${encodeURIComponent(picked)}?appointmentTypeIds%5B%5D=${session.acuityId}&calendarIds=any&ref=embedded_csp`
+      ? `${ACUITY_AT}/appointment/${session.acuityId}/calendar/any/datetime/${encodeURIComponent(picked)}?appointmentTypeIds%5B%5D=${session.acuityId}&calendarIds=any&ref=embedded_csp${filled}`
       : `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}&calendarID=any` : ""}&ref=embedded_csp`;
 
   // A new scheduler starts at its own height again.
@@ -159,6 +183,8 @@ export function BookingEmbed() {
       const id = known?.id ?? booked.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       trackPurchase({ id, name: booked.name, value: booked.value ?? known?.price ?? 0 }, booked.order, booked.appointment);
 
+      if (/^\d{1,12}$/.test(booked.id)) finishVisit(booked.id);
+
       // Step 4: the questions, in place of the scheduler.
       const typeId = known?.acuityId ?? sessionRef.current?.acuityId;
       if (!booked.appointment || !/^\d{1,12}$/.test(booked.id) || !asksQuestions(typeId)) return;
@@ -211,6 +237,8 @@ export function BookingEmbed() {
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$/.test(time)) return setPlain(true);
     setLastDay(time.slice(0, 10));
     setPicked(time);
+    setGiven(null);
+    if (detailsFirst && session) saveVisit({ step: VISIT_STEP.details, session: session.id, time });
     toSteps();
   };
 
@@ -245,7 +273,18 @@ export function BookingEmbed() {
   const choosing = Boolean(session) && !booked && (onSite || (!picked && !plain));
   const step = booked ? (answered ? STEPS.length + 1 : STEPS.length) : !session ? 0 : onSite ? siteStep : picked ? frameStep : plain ? 0 : 1;
   // The scheduler stays loaded under step 4, and comes back once it's done (Acuity's confirmation, with add to calendar).
-  const showFrame = ready && session && !booked?.restored && !onSite && (Boolean(picked) || plain);
+  const asking = Boolean(session && picked) && !booked && !onSite && detailsFirst && !given;
+  const showFrame = ready && session && !booked?.restored && !onSite && !asking && (Boolean(picked) || plain);
+
+  // How far this visit got: looking at times, and later Acuity's payment step (as far as its height tells, see frameStep).
+  const looking = detailsFirst && choosing && !onSite ? session?.id : undefined;
+  useEffect(() => {
+    if (looking) saveVisit({ step: VISIT_STEP.time, session: looking });
+  }, [looking]);
+  const paying = detailsFirst && Boolean(given) && showFrame && !booked && frameStep === 3;
+  useEffect(() => {
+    if (paying) saveVisit({ step: VISIT_STEP.pay });
+  }, [paying]);
 
   return (
     <section id="book" className="blk panel booking">
@@ -348,6 +387,13 @@ export function BookingEmbed() {
               onTime={onSite ? undefined : pickTime}
               onFail={onSite ? undefined : () => setPlain(true)}
               startDay={lastDay || undefined}
+            />
+          ) : session && picked && asking ? (
+            <DetailsFirst
+              value={details}
+              onChange={setDetails}
+              onSave={(typed) => saveVisit({ step: VISIT_STEP.details, details: typed })}
+              onContinue={() => (saveVisit({ step: VISIT_STEP.confirm }), setGiven(details), toSteps())}
             />
           ) : showFrame ? (
             <iframe

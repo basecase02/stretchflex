@@ -1,0 +1,224 @@
+// How the studio's page of unfinished bookings looks (./unfinished-page.ts for
+// what it does, ./unfinished-report.ts for the numbers). The site's colours,
+// typeface and logo. Every control is a link or a form that works by itself;
+// SCRIPT, the only script the page allows, makes searching, filtering and
+// sorting instant.
+import { DAYS, digits, findable, isEmail, linkTo, matches, nameOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, stepOf, STEPS, TABS, type Ask, type Person, type Report, type Sort, type Tab } from "./unfinished-report";
+
+export const PATH = "/api/gift/unfinished";
+export const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+
+/** One set of line icons, 24 by 24. */
+const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7.5 8 6 8-6"/>',
+  phone: '<path d="M6.5 3.5h3l1.5 4.5-2 1.5a12 12 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4.5 5.700a2 2 0 0 1 2-2.2Z"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.500A2.500 2.500 0 0 0 12.500 4h-6A2.500 2.500 0 0 0 4 6.500v6A2.500 2.500 0 0 0 6.500 15H9"/>',
+  check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
+  undo: '<path d="M9 7 4.500 11.500 9 16"/><path d="M5 11.500h9a5 5 0 0 1 0 10h-2"/>',
+  down: '<path d="m6 9.500 6 6 6-6"/>',
+  sort: '<path d="M12 19V5M6.500 10.500 12 5l5.500 5.500"/>',
+  download: '<path d="M12 4v11M7.500 11 12 15.500 16.500 11M5 20h14"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8.500-8.500M16 7l3 3"/>',
+  out: '<path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h7M10.500 12H21M17.500 8.500 21 12l-3.500 3.500"/>',
+  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.200v.1"/>',
+  eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>',
+};
+const icon = (name: keyof typeof ICONS) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+
+const STYLE = `
+@font-face{font-family:Albert;font-weight:400;font-display:swap;src:url(${PATH}/font-400) format("truetype")}
+@font-face{font-family:Albert;font-weight:600;font-display:swap;src:url(${PATH}/font-600) format("truetype")}
+:root{--blue:#0f75bc;--blue-deep:#0b5c95;--red:#ef4036;--red-ink:#b9241b;--navy:#06314e;--soft:#43606f;--ground:#e6eff8;--sky:#d4e6f5;--rule:#d3dfe9;--tint:#f3f8fc;--ease:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--ground);color:var(--navy);font:400 1rem/1.5 Albert,"Helvetica Neue",Arial,sans-serif;caret-color:var(--blue)}
+::selection{background:var(--sky)}[hidden]{display:none!important}h1,h2,p,ol,ul,dl,dd,table{margin:0;padding:0}ol,ul{list-style:none}b,strong,h1,h2,th{font-weight:600}
+h1{font-size:1.9rem;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}h2{font-size:1.25rem;line-height:1.3;letter-spacing:-.01em}
+a{color:var(--blue-deep);text-underline-offset:3px;text-decoration-thickness:1px}.soft{color:var(--soft)}.small{font-size:.875rem}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.i{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:var(--blue);color:#fff;font:600 .95rem/1 Albert,"Helvetica Neue",Arial,sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .18s,color .18s,transform .18s var(--ease)}
+.btn:hover{background:var(--navy)}.btn:active{transform:scale(.97)}.btn[disabled]{opacity:.7;cursor:progress}.btn.quiet{background:var(--ground);color:var(--navy)}.btn.quiet:hover{background:var(--sky)}
+.icon{display:inline-grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;color:var(--blue-deep);cursor:pointer;transition:background .18s}.icon:hover{background:var(--sky)}.icon .i{width:18px;height:18px}.icon.done{color:#1b7a43}
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--rule)}.top>div{display:flex;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:10px 24px}.top img{display:block;width:150px;height:auto}
+.me{position:relative}.me summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px 4px 4px;border-radius:24px;cursor:pointer;list-style:none;transition:background .18s}.me summary::-webkit-details-marker{display:none}.me summary:hover,.me[open] summary{background:var(--ground)}.me summary>.i{width:16px;height:16px;transition:transform .2s var(--ease)}.me[open] summary>.i{transform:rotate(180deg)}
+.face{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--sky);color:var(--navy);font-weight:600;font-size:.875rem;letter-spacing:.01em}.me .face{background:var(--navy);color:#fff}
+.menu{position:absolute;right:0;top:calc(100% + 8px);width:280px;padding:8px;border-radius:16px;background:#fff;box-shadow:0 14px 40px -8px rgb(6 49 78/.28),0 2px 6px rgb(6 49 78/.08)}.menu>p{padding:8px 12px 12px;border-bottom:1px solid var(--rule);margin-bottom:8px;overflow-wrap:anywhere}
+.menu a,.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--navy);font:inherit;text-align:left;text-decoration:none;cursor:pointer}.menu a:hover,.menu button:hover{background:var(--ground)}.menu form button{color:var(--red-ink)}.menu form button:hover{background:#fdeeed}
+main{max-width:1280px;margin:0 auto;padding:32px 24px 72px}.head{display:flex;flex-wrap:wrap;gap:20px 32px;align-items:flex-end;justify-content:space-between}.head p{max-width:62ch;margin-top:8px;font-size:1.0625rem;color:var(--soft)}.head p b{color:var(--navy)}
+.seg{display:flex;padding:4px;border-radius:24px;background:#fff}.seg a{display:grid;place-items:center;min-height:40px;padding:0 16px;border-radius:20px;color:var(--navy);font-size:.95rem;text-decoration:none;white-space:nowrap;transition:background .18s}.seg a:hover{background:var(--ground)}.seg a[aria-current]{background:var(--navy);color:#fff;font-weight:600}
+.panel{margin-top:20px;padding:24px;border-radius:20px;background:#fff}.row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.875rem;color:var(--soft)}.key span{display:inline-flex;align-items:center;gap:7px}.key i{width:12px;height:12px;border-radius:3px;background:var(--blue)}.key .l{background:var(--red)}.key .r{background:#b7cddf}
+.trip{display:grid;grid-template-columns:repeat(5,1fr);gap:0 10px;margin-top:20px}.trip .where{grid-column:span 2;padding-bottom:8px;border-bottom:2px solid var(--sky);font-weight:600;font-size:.95rem}.trip .where+.where{border-color:var(--navy)}
+.leg{display:block;padding:14px 12px 12px;border-radius:14px;color:inherit;text-decoration:none;transition:background .18s}a.leg:hover{background:var(--tint)}a.leg[aria-current]{background:var(--ground);box-shadow:inset 0 0 0 2px var(--blue)}
+.leg .name{display:block;font-weight:600}.leg .bars{display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:132px;margin:10px 0}.leg .bars i{display:block;flex:none;background:var(--blue)}.leg .bars .l{border-radius:5px 5px 0 0;background:var(--red)}.leg .bars .only{border-radius:5px 5px 0 0}.leg.end .bars i{background:var(--navy)}
+.leg .got{display:block}.leg .got b{font-size:1.25rem}.leg .went{display:block;color:var(--red-ink);font-size:.95rem}.leg.end .went{color:var(--soft)}
+.tabs{display:flex;gap:4px;margin:18px -8px 0;overflow-x:auto;scrollbar-width:none}.tabs a{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;color:var(--soft);text-decoration:none;white-space:nowrap;transition:background .18s}.tabs a:hover{background:var(--ground)}.tabs a span{padding:1px 8px;border-radius:10px;background:var(--ground);font-size:.8125rem;font-variant-numeric:tabular-nums}.tabs a[aria-current]{background:var(--ground);color:var(--navy);font-weight:600}.tabs a[aria-current] span{background:var(--navy);color:#fff}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.find{position:relative;flex:1 1 280px}.find>.i{position:absolute;left:15px;top:13px;color:var(--soft);pointer-events:none}.find input{padding-left:44px;padding-right:44px}.find .icon{position:absolute;right:5px;top:5px}
+input,select{width:100%;min-height:46px;padding:0 14px;border:1.5px solid #8fa9bb;border-radius:12px;background:#fff;color:var(--navy);font:inherit;transition:border-color .18s}input:hover,select:hover{border-color:var(--blue)}input:focus,select:focus{outline:3px solid var(--sky);outline-offset:0;border-color:var(--blue)}input::placeholder{color:#5b7585}input[type=search]::-webkit-search-cancel-button{display:none}
+.pick{position:relative;flex:0 1 230px}.pick select{appearance:none;padding-right:40px;text-overflow:ellipsis}.pick .i{position:absolute;right:13px;top:13px;pointer-events:none}.only-phone{display:none}
+.showing{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-height:32px;margin-top:12px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:middle}th{padding:8px 16px 8px 0;border-bottom:1px solid var(--rule);font-size:.875rem;color:var(--soft);white-space:nowrap}
+th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inherit;text-decoration:none}th a:hover{color:var(--navy)}th .i{width:15px;height:15px;opacity:0;transition:transform .2s var(--ease),opacity .18s}th a:hover .i{opacity:.5}th[aria-sort]{color:var(--navy)}th[aria-sort] .i{opacity:1}th[aria-sort=descending] .i{transform:rotate(180deg)}
+.people td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule)}.people tbody tr{transition:background .18s}.people tbody tr:hover{background:var(--tint)}.people td:last-child,.people th:last-child{padding-right:0;text-align:right}
+.who{display:flex;align-items:center;gap:12px}.who b{display:block;overflow-wrap:anywhere}.line{display:flex;align-items:center;gap:2px;min-height:32px}.line a{overflow-wrap:anywhere}.line a:first-child{display:inline-flex;align-items:center;gap:8px}.line .i{width:17px;height:17px;color:var(--soft)}.line .icon .i{color:inherit}
+.dots{display:grid;grid-template-columns:repeat(4,26px);gap:3px;margin-bottom:6px}.dots i{height:6px;border-radius:3px;background:var(--rule)}.dots .on{background:var(--blue)}.dots .at{background:var(--red)}.at-name{display:block;font-weight:600;line-height:1.3}
+.none{padding:40px 16px;text-align:center}.none p{max-width:48ch;margin:6px auto 0;color:var(--soft)}.none .btn{margin-top:16px}
+.two{display:grid;grid-template-columns:3fr 2fr;gap:20px;align-items:start}.two .panel{min-width:0}.figures td,.figures th{padding:11px 14px 11px 0;border-bottom:1px solid var(--rule)}.figures tr:last-child td{border:0}.figures .n{text-align:right;font-variant-numeric:tabular-nums}.figures td:last-child,.figures th:last-child{padding-right:0}.share{display:flex;align-items:center;gap:10px;justify-content:flex-end}.share i{flex:0 0 90px;height:8px;border-radius:4px;background:linear-gradient(var(--blue),var(--blue)) no-repeat left/calc(var(--p)*1%) 100%,var(--ground)}.share b{min-width:3ch;font-weight:400}
+.chart{position:relative;display:flex;align-items:stretch;gap:2px;height:170px;margin-top:26px;padding-right:30px;border-bottom:1px solid #8fa9bb}.chart .line-y{position:absolute;left:0;right:0;border-top:1px solid var(--rule);font-size:.8125rem;color:var(--soft)}.chart .line-y span{position:absolute;right:0;bottom:1px}
+.day{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;min-width:0;padding:0;border:0;background:none;font:inherit;color:inherit}.day:hover{background:var(--tint)}.day i{display:block;width:min(100%,22px);background:var(--blue)}.day .r{background:#b7cddf}.day i:first-of-type{border-radius:4px 4px 0 0}
+.day span{position:absolute;z-index:2;bottom:calc(100% - 34px);left:50%;translate:-50% 0;padding:8px 12px;border-radius:10px;background:var(--navy);color:#fff;font-size:.875rem;line-height:1.4;text-align:left;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}.day:hover span,.day:focus-visible span{opacity:1}.day.near-l span{left:0;translate:0}.day.near-r span{left:auto;right:0;translate:0}.ends{display:flex;justify-content:space-between;margin-top:6px;padding-right:30px}
+.note{display:flex;gap:10px;margin-top:20px;padding:13px 16px;border-radius:14px;background:#fff4e0;color:#6b4300}.note.bad{background:#fdeeed;color:#8c1d12}.note.good{background:#e4f4ea;color:#14552f}
+.toast{position:fixed;z-index:9;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:8px 8px 8px 18px;border-radius:28px;background:var(--navy);color:#fff;box-shadow:0 14px 36px -8px rgb(6 49 78/.5);animation:up .3s var(--ease)}.toast .btn{min-height:40px;background:rgb(255 255 255/.16)}.toast .btn:hover{background:rgb(255 255 255/.28)}@keyframes up{from{transform:translateY(14px)}}
+.enter{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100dvh;background:#fff}.enter .pic{background:var(--navy) url(/_img/images/team/stretchflex-team-reception-tall.jpg.1440.webp) 62% 60%/cover}.enter .side{display:grid;align-content:center;padding:40px 24px}.enter .in{width:100%;max-width:400px;margin:0 auto}.enter img{display:block;width:190px;height:auto;margin-bottom:44px}.enter h1+p{margin-top:8px;color:var(--soft)}
+.enter label{display:block;margin-top:18px;font-weight:600}.enter input{margin-top:6px;min-height:50px;font-weight:400}.enter .btn:not(.icon){width:100%;min-height:50px;border-radius:25px;margin-top:24px;font-size:1rem}.secret{position:relative;display:block}.secret .icon{position:absolute;right:7px;bottom:7px}.secret input{padding-right:50px}.enter .links{margin-top:20px}
+@media(max-width:1040px){.two{grid-template-columns:1fr;gap:0}main{padding:24px 16px 88px}.top>div{padding:8px 16px}.top img{width:128px}.me summary b{display:none}.panel{padding:20px 16px;border-radius:18px}.seg{width:100%}.seg a{flex:1;padding:0 8px}h1{font-size:1.65rem}
+.trip{grid-template-columns:1fr;margin-top:12px}.trip .where{grid-column:1;margin-top:10px;border:0;padding:0 12px}.leg{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 12px}.leg .bars{grid-column:1/-1;flex-direction:row-reverse;height:14px;margin:6px 0}.leg .bars i{height:100%!important;width:var(--s)}.leg .bars .l{border-radius:0 5px 5px 0}.leg .bars .only{border-radius:0 5px 5px 0}.leg .got{order:-1}.leg .name{order:-2}.trip .w1{order:1}.trip .s1,.trip .s2{order:2}.trip .w2{order:3}.trip .s3,.trip .s4{order:4}.trip .end{order:5}
+.pick{flex:1 1 140px}.only-phone{display:block}.people thead{display:none}.people,.people tbody,.people tr,.people td{display:block}.people tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.people tbody tr:hover{background:none}.people td{padding:0;border:0}.people td+td{margin-top:10px;padding-left:48px}.people td:last-child{text-align:left}.people .seen{display:none}.dots{grid-template-columns:repeat(4,1fr);max-width:190px}
+.enter{grid-template-columns:1fr}.enter .pic{display:none}.enter .side{align-content:start;padding-top:48px}.share i{display:none}.day i{width:100%}}
+@media(min-width:1041px){.people{table-layout:fixed}.people th:nth-child(1){width:17%}.people th:nth-child(2){width:25%}.people th:nth-child(3){width:20%}.people th:nth-child(4){width:13%}.people th:nth-child(5){width:10%}.leg{display:grid;grid-template:auto 1fr auto auto/52px 1fr;gap:0 14px}.leg .name{grid-column:1/-1}.leg .bars{grid-row:2/5;margin-bottom:4px}.leg .got{grid-area:3/2}.leg .went{grid-area:4/2}.leg .bars i{height:var(--s)}.who .ago{display:none}}
+@media(min-width:640px) and (max-width:1040px){.people tbody tr{display:grid;grid-template-columns:1.1fr 1.2fr auto;gap:10px 20px;align-items:start}.people tbody tr[hidden]{display:none}.people td+td{margin:0;padding:0}.people td:nth-child(3){grid-area:2/1;padding-left:48px}.people td:nth-child(4){grid-area:2/2}.people td:last-child{grid-area:1/3}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
+
+/** Runs on both pages. Keeps the address, the download and the forms in step with what is shown. */
+const SCRIPT = `
+const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
+$$("form").forEach(f=>f.addEventListener("submit",()=>{const b=$("button[data-busy]",f);if(b)setTimeout(()=>{b.disabled=true;b.textContent=b.dataset.busy})}));
+addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
+$$("[data-show]").forEach(b=>{b.hidden=false;b.onclick=()=>{const i=$("input",b.parentNode),on=i.type==="password";i.type=on?"text":"password";b.setAttribute("aria-pressed",on);b.setAttribute("aria-label",on?"Hide password":"Show password")}});
+const me=$(".me");if(me){addEventListener("click",e=>{if(!me.contains(e.target))me.open=false});addEventListener("keydown",e=>{if(e.key==="Escape"&&me.open){me.open=false;$("summary",me).focus()}})}
+const list=$(".people");
+if(list){
+ const start=JSON.parse(list.dataset.start),body=$("tbody",list),rows=$$("tr",body),q=$("#q"),by=$("#by"),ses=$("#session");let a=JSON.parse(list.dataset.ask);
+ const url=()=>{const p=new URLSearchParams({days:a.days});if(a.tab!=="contact")p.set("tab",a.tab);if(a.step)p.set("step",a.step);if(a.session)p.set("session",a.session);if(a.q)p.set("q",a.q);if(a.sort!=="last"||a.dir!=="down"){p.set("sort",a.sort);p.set("dir",a.dir)}return "?"+p};
+ const draw=()=>{
+  const words=a.q.toLowerCase().split(/\\s+/),num=a.sort==="last"||a.sort==="step",of=r=>r.dataset[a.sort];let shown=0,inTab=0;
+  rows.sort((x,y)=>{const v=of(x),w=of(y);if(!v!==!w)return v?-1:1;return (num?v-w:v<w?-1:v>w?1:0)*(a.dir==="up"?1:-1)});body.append(...rows);
+  for(const r of rows){const d=r.dataset,t=d.tab===a.tab,ok=t&&(!a.step||+d.step===a.step)&&(!a.session||d.session===a.session)&&words.every(w=>d.find.includes(w));r.hidden=!ok;inTab+=t;shown+=ok}
+  list.hidden=!shown;$("#none").hidden=!!shown;$("#tools").hidden=!inTab&&!a.q;
+  const f=a.q||a.step||a.session;$("#clear").hidden=!f;$("#wipe").hidden=!a.q;
+  $("#count").textContent=f?"Showing "+shown+" of "+inTab:inTab+(inTab===1?" person":" people");
+  if(!shown){const n=$("#none");const why=a.step===1&&!a.q?"step":f&&inTab?"filter":a.tab;$$("[data-why]",n).forEach(e=>e.hidden=e.dataset.why!==why)}
+  $$("[data-tab-link]").forEach(l=>cur(l,l.dataset.tabLink===a.tab));$$("[data-step-link]").forEach(l=>cur(l,+l.dataset.stepLink===a.step));
+  $$("th[data-sort]").forEach(t=>{if(t.dataset.sort===a.sort)t.setAttribute("aria-sort",a.dir==="up"?"ascending":"descending");else t.removeAttribute("aria-sort")});
+  if(by)by.value=a.sort;ses.value=a.session;const u=url();history.replaceState(null,"",u);$$("[data-sheet]").forEach(l=>l.href="${PATH}/download"+u);$$("input[name=back]").forEach(i=>i.value=u);
+  $$(".seg a").forEach(l=>{const p=new URLSearchParams(u.slice(1));p.set("days",l.dataset.days);l.href="?"+p})};
+ const cur=(l,on)=>on?l.setAttribute("aria-current","true"):l.removeAttribute("aria-current");
+ const set=c=>{a={...a,...c};draw()};
+ q.addEventListener("input",()=>set({q:q.value.trim()}));q.form.addEventListener("submit",e=>e.preventDefault());$("#wipe").onclick=()=>{q.value="";set({q:""});q.focus()};
+ ses.onchange=()=>set({session:ses.value});if(by)by.onchange=()=>set({sort:by.value,dir:start[by.value]});
+ $$("[data-clear]").forEach(l=>l.onclick=e=>{e.preventDefault();q.value="";set({q:"",step:0,session:""})});
+ $$("[data-tab-link]").forEach(l=>l.onclick=e=>{e.preventDefault();set({tab:l.dataset.tabLink})});
+ $$("[data-step-link]").forEach(l=>l.onclick=e=>{e.preventDefault();const s=+l.dataset.stepLink;set({step:a.step===s?0:s});const t=$("#people").getBoundingClientRect().top;if(a.step&&t>innerHeight-240)$("#people").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})});
+ $$("th[data-sort] a").forEach(l=>l.onclick=e=>{e.preventDefault();const s=l.parentNode.dataset.sort;set({sort:s,dir:s===a.sort?(a.dir==="up"?"down":"up"):start[s]})});
+ $$("[data-copy]").forEach(b=>{if(!navigator.clipboard)return;b.hidden=false;b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy)}catch{return}const was=b.innerHTML;b.innerHTML=$("#tick").innerHTML;b.classList.add("done");$("#said").textContent="Copied";setTimeout(()=>{b.innerHTML=was;b.classList.remove("done");$("#said").textContent=""},1600)}});
+ const toast=$(".toast");if(toast){let t=setTimeout(()=>toast.remove(),9000);toast.onmouseenter=toast.onfocusin=()=>clearTimeout(t)}
+ draw();
+}`;
+
+export const document = (nonce: string, body: string, title = "Unfinished bookings") =>
+  `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>${title} | StretchFLEX</title><style>${STYLE}</style></head><body>${body}<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
+
+const LOGO = `<img src="/wp-content/uploads/2025/11/StretchFlex-logo.webp" width="1223" height="260" alt="StretchFLEX">`;
+export const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
+
+/* ───────────────────────────── signing in ───────────────────────────── */
+
+export const note = (text?: string, kind: "bad" | "good" | "" = "bad") =>
+  text ? `<p class="note ${kind}" role="${kind === "good" ? "status" : "alert"}">${icon(kind === "good" ? "check" : "alert")}<span>${esc(text)}</span></p>` : "";
+export const field = (name: string, label: string, type: string, auto: string, value = "") => {
+  const box = `<input name="${name}" type="${type}" autocomplete="${auto}" value="${esc(value)}" required${name === "code" ? ' inputmode="numeric"' : ""}>`;
+  return type === "password"
+    ? `<label class="secret">${label}${box}<button type="button" class="icon" data-show hidden aria-label="Show password" aria-pressed="false">${icon("eye")}</button></label>`
+    : `<label>${label}${box}</label>`;
+};
+/** A sign-in page: one form beside the studio's photo. */
+export const enterPage = (o: { title: string; lead: string; action: string; fields: string; button: string; busy: string; note?: string; after?: string }) =>
+  `<main class="enter" style="max-width:none;padding:0"><div class="side"><div class="in">${LOGO}<h1>${o.title}</h1><p>${o.lead}</p>${o.note ?? ""}<form method="post" action="${PATH}/${o.action}">${o.fields}<button class="btn" data-busy="${o.busy}">${o.button}</button></form>${o.after ? `<p class="links">${o.after}</p>` : ""}</div></div><div class="pic" role="img" aria-label="The StretchFLEX team at reception"></div></main>`;
+
+/* ───────────────────────────── the page ───────────────────────────── */
+
+const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
+const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const ago = (iso: string, now: number) => {
+  const minutes = Math.max(1, Math.round((now - Date.parse(iso)) / 60_000));
+  const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [Math.round(minutes / 60), "hour"] : [Math.round(minutes / 1440), "day"];
+  return `${count(n, unit)} ago`;
+};
+const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
+const current = (on: boolean) => (on ? ' aria-current="true"' : "");
+
+function personRow(p: Person, a: Ask, now: number, back: string) {
+  const name = nameOf(p), s = sessionOf(p), at = stepOf(p), phone = p.phone ?? "", email = p.email ?? "";
+  const dial = phone.replace(/[^\d+]/g, "");
+  const gone = p.time && Date.parse(p.time.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")) < now;
+  const data = { tab: p.tab, find: findable(p), session: p.session ?? "", ...Object.fromEntries((Object.keys(SORTS) as Sort[]).map((k) => [k, String(sortValue[k](p))])) };
+  const undo = p.tab === "contacted";
+  const copy = (what: string, value: string) => `<button type="button" class="icon" data-copy="${esc(value)}" hidden aria-label="Copy ${what}" title="Copy ${what}">${icon("copy")}</button>`;
+  return `<tr${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("")}${matches(p, a) ? "" : " hidden"}>
+<td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name given")}</b><span class="soft small ago">${ago(p.updatedAt, now)}</span></span></div></td>
+<td>${email ? `<div class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your StretchFLEX booking")}">${icon("mail")}${esc(email)}</a>${copy("email", email)}` : esc(email)}</div>` : ""}${phone ? `<div class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${icon("phone")}${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</div>` : ""}${!email && !phone ? '<span class="soft">Not given</span>' : ""}</td>
+<td>${s ? `<b>${esc(s.name)}</b> <span class="soft">$${s.price}</span>` : '<span class="soft">Not chosen</span>'}${p.time ? `<br><span class="soft small">${esc(perth(p.time))}${gone ? " (now past)" : ""}</span>` : ""}</td>
+<td><span class="dots" aria-hidden="true">${STEPS.map((x) => `<i${x.step < at.step ? ' class="on"' : x.step === at.step ? ' class="at"' : ""}></i>`).join("")}</span><span class="at-name">${at.name}</span><span class="soft small">${at.where === "Acuity" ? "In Acuity" : "On your website"}, step ${at.step} of 4</span></td>
+<td class="seen"><span title="${esc(perth(p.updatedAt))}">${ago(p.updatedAt, now)}</span></td>
+<td>${p.tab === "contact" || undo ? `<form method="post" action="${PATH}/contacted">${hidden("id", p.id)}${hidden("back", back)}${undo ? hidden("undo", "1") : ""}<button class="btn quiet" aria-label="${undo ? "Put back" : "Mark as contacted"}: ${esc(name)}">${icon(undo ? "undo" : "check")}${undo ? "Put back" : "Mark contacted"}</button></form>` : ""}</td></tr>`;
+}
+
+function journey(r: Report, a: Ask) {
+  const part = (n: number) => (r.visits ? (n / r.visits) * 100 : 0);
+  const legs = STEPS.map(({ step, name }, i) => {
+    const left = r.left[i], on = r.reached[i] - left;
+    return `<a class="leg s${step}" data-step-link="${step}" href="${linkTo(a, { step: a.step === step ? 0 : step })}#people"${current(a.step === step)} title="Show who left at ${name}"><span class="name">${name}</span><span class="bars" aria-hidden="true">${left ? `<i class="l" style="--s:${part(left)}%"></i>` : ""}${on ? `<i${left ? "" : ' class="only"'} style="--s:${part(on)}%"></i>` : ""}</span><span class="got"><b>${r.reached[i]}</b> got here</span><span class="went">${left ? `${left} left here` : "Nobody left here"}</span></a>`;
+  });
+  return `<section class="panel" aria-labelledby="trip"><div class="row"><h2 id="trip">Where people leave</h2><p class="key"><span><i></i>Carried on</span><span><i class="l"></i>Left here</span></p></div>
+<div class="trip"><span class="where w1">On your website</span><span class="where w2">In Acuity</span><span class="w3"></span>${legs.join("")}<div class="leg end"><span class="name">Booked</span><span class="bars" aria-hidden="true">${r.booked ? `<i class="only" style="--s:${part(r.booked)}%"></i>` : ""}</span><span class="got"><b>${r.booked}</b> booked</span><span class="went">${percent(r.booked, r.visits)}% of visits</span></div></div>
+<p class="soft small" style="margin-top:14px">Tap a step to see who left there. Acuity doesn’t tell us when someone reaches Payment, so that one is worked out from its page changing and may be off by a few.</p></section>`;
+}
+
+function chart(r: Report) {
+  const most = Math.max(...r.columns.map((c) => c.visits), 1);
+  const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((s) => most / s <= 3) ?? 5000;
+  const top = Math.ceil(most / step) * step;
+  const day = (t: number) => perth(t, { weekday: undefined, hour: undefined, minute: undefined });
+  const lines = Array.from({ length: top / step }, (_, i) => `<div class="line-y" style="bottom:${((i + 1) * step * 100) / top}%"><span>${(i + 1) * step}</span></div>`);
+  const bars = r.columns.map((c, i) => {
+    const near = i < r.columns.length * 0.15 ? " near-l" : i > r.columns.length * 0.85 ? " near-r" : "";
+    const when = r.span === 1 ? perth(c.to, { hour: undefined, minute: undefined }) : `${day(c.from + 864e5)} to ${day(c.to)}`;
+    return `<button type="button" class="day${near}">${c.visits > c.booked ? `<i class="r" style="height:${((c.visits - c.booked) / top) * 100}%"></i>` : ""}${c.booked ? `<i style="height:${(c.booked / top) * 100}%"></i>` : ""}<span>${when}<br>${count(c.visits, "visit")}, ${c.booked} booked</span></button>`;
+  });
+  return `<section class="panel"><div class="row"><h2>Visits ${r.span === 1 ? "each day" : "each week"}</h2><p class="key"><span><i></i>Booked</span><span><i class="r"></i>Left without booking</span></p></div>
+<div class="chart">${lines.join("")}${bars.join("")}</div><p class="ends soft small"><span>${day(r.columns[0].to)}</span><span>Today</span></p></section>`;
+}
+
+const figures = (title: string, head: string, rows: Report["sessions"]) =>
+  `<section class="panel"><h2>${title}</h2><table class="figures" style="margin-top:10px"><thead><tr><th>${head}</th><th class="n">Visits</th><th class="n">Booked</th><th class="n">Share booked</th></tr></thead><tbody>${rows.map((g) => `<tr><td>${esc(g.name)}</td><td class="n">${g.visits}</td><td class="n">${g.booked}</td><td><span class="share n"><i style="--p:${percent(g.booked, g.visits)}" aria-hidden="true"></i><b>${percent(g.booked, g.visits)}%</b></span></td></tr>`).join("")}</tbody></table></section>`;
+
+export function dashboard(r: Report, a: Ask, o: { email: string; now: number; done?: Person; acuityDown: boolean }) {
+  const back = linkTo(a), contact = r.count("contact"), inTab = r.count(a.tab);
+  const rows = sortPeople(r.people, a);
+  const shown = rows.filter((p) => matches(p, a)).length;
+  const filtered = Boolean(a.q || a.step || a.session);
+  const why = a.step === 1 && !a.q ? "step" : filtered && inTab ? "filter" : a.tab;
+  const most = r.left.indexOf(Math.max(...r.left));
+  const tip = r.visits >= 10 && r.left[most] ? ` Most people leave at <b>${STEPS[most].name}</b>${STEPS[most].where === "Acuity" ? " in Acuity" : ""}.` : "";
+  const says = (key: string, title: string, text: string, button = "") => `<div data-why="${key}"${why === key ? "" : " hidden"}><h2>${title}</h2><p>${text}</p>${button}</div>`;
+  const clear = `<a class="btn quiet" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}">Clear search and filters</a>`;
+  const undone = o.done && o.done.tab !== "contacted";
+
+  return `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p><a data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a><a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
+<main><div class="head"><div><h1>Unfinished bookings</h1><p>${contact ? `<b>${count(contact, "person", "people")} to contact</b>, worth <b>$${r.worth.toLocaleString("en-AU")}</b> if they all book.` : "Nobody to contact right now."} ${r.visits ? `<b>${percent(r.booked, r.visits)}%</b> of ${count(r.visits, "visit")} booked.${tip}` : ""}</p></div>
+<nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav></div>
+${o.acuityDown ? note("We couldn’t check Acuity just now, so some of these people may have booked since. Check Acuity before you call.", "") : ""}
+${journey(r, a)}
+<section class="panel" id="people" style="scroll-margin-top:80px"><div class="row"><h2>People</h2><a class="btn" data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a></div>
+<nav class="tabs" aria-label="People">${(Object.keys(TABS) as Tab[]).map((t) => `<a data-tab-link="${t}" href="${linkTo(a, { tab: t })}#people"${current(t === a.tab)}>${TABS[t]}<span>${r.count(t)}</span></a>`).join("")}</nav>
+<form class="tools" id="tools" role="search"${inTab || a.q ? "" : " hidden"}>${hidden("days", String(a.days))}${hidden("tab", a.tab)}<div class="find">${icon("search")}<label class="sr" for="q">Search</label><input id="q" name="q" type="search" value="${esc(a.q)}" placeholder="Search name, email, phone or session" autocomplete="off"><button type="button" class="icon" id="wipe" aria-label="Clear search"${a.q ? "" : " hidden"}>${icon("x")}</button></div>
+<div class="pick"><label class="sr" for="session">Session</label><select id="session" name="session"><option value="">All sessions</option>${[...new Map(r.people.map((p) => [p.session, sessionOf(p)?.name])).entries()].filter(([, n]) => n).map(([id, n]) => `<option value="${esc(id!)}"${id === a.session ? " selected" : ""}>${esc(n!)}</option>`).join("")}</select>${icon("down")}</div>
+<div class="pick only-phone"><label class="sr" for="by">Sort by</label><select id="by" name="sort">${(Object.keys(SORTS) as Sort[]).filter((s) => s !== "email").map((s) => `<option value="${s}"${s === a.sort ? " selected" : ""}>${s === "last" ? "Newest first" : `Sort: ${SORTS[s].toLowerCase()}`}</option>`).join("")}</select>${icon("down")}</div></form>
+<p class="showing soft small"><span id="count" aria-live="polite">${filtered ? `Showing ${shown} of ${inTab}` : count(inTab, "person", "people")}</span><a id="clear" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}"${filtered ? "" : " hidden"}>Clear search and filters</a></p>
+<table class="people" data-ask="${esc(JSON.stringify(a))}" data-start="${esc(JSON.stringify(START))}"${shown ? "" : " hidden"}><thead><tr>${(["name", "email", "booking", "step", "last"] as Sort[]).map((s) => `<th data-sort="${s}"${s === "last" ? ' class="seen"' : ""}${s === a.sort ? ` aria-sort="${a.dir === "up" ? "ascending" : "descending"}"` : ""}><a href="${linkTo(a, { sort: s, dir: s === a.sort ? (a.dir === "up" ? "down" : "up") : START[s] })}#people">${SORTS[s]}${icon("sort")}</a></th>`).join("")}<th><span class="sr">Action</span></th></tr></thead><tbody>${rows.map((p) => personRow(p, a, o.now, back)).join("")}</tbody></table>
+<div class="none" id="none"${shown ? " hidden" : ""}>${says("contact", "Nobody to contact", "People show here 30 minutes after they stop without booking.")}${says("contacted", "Nobody marked as contacted yet", "When you’ve called or emailed someone, mark them and they move here.")}${says("later", "Nobody yet", "Someone who books after leaving, online, by phone or with you, moves here by itself. We check Acuity each time you open this page.")}${says("nameless", "Nobody here", "People who typed only a name show here. There’s no way to reach them.")}${says("step", "Nobody to show for this step", "People who leave while choosing a time haven’t typed a name, email or phone yet, so there’s nobody to contact.", clear)}${says("filter", "No match", "Nobody here matches your search and filters.", clear)}</div></section>
+${chart(r)}<div class="two">${figures("By session", "Session", r.sessions)}${figures("By device", "Device", r.devices)}</div></main>
+${o.done ? `<div class="toast" role="status"><span>${esc(nameOf(o.done) || "Done")} ${undone ? "is back on your list" : "marked as contacted"}</span><form method="post" action="${PATH}/contacted">${hidden("id", o.done.id)}${hidden("back", back)}${undone ? "" : hidden("undo", "1")}<button class="btn">Undo</button></form></div>` : ""}
+<span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
+}

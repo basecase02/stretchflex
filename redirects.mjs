@@ -28,6 +28,8 @@ export const MOVED = {
   // The De-Compression article's slug as written in the client's doc; posts live under /blogs.
   "/blog/de-compression-recovery-stack-20-minutes-to-switch-off": "/blogs/de-compression-recovery-stack-20-minutes-to-switch-off",
   "/blogs": "/blog",
+  // The studio's own page of unfinished bookings, made by the gift API (api/gift/unfinished-page.ts). Not a page of the site, and linked nowhere.
+  "/unfinished-bookings": "/api/gift/unfinished",
 };
 
 /**

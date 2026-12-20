@@ -5,6 +5,8 @@
 //   GET  /api/gift/view      ?c=&t= → certificate fields for the mobile certificate
 //   GET  /api/gift/pdf       ?c=&t= → printable PDF
 //   POST /api/gift/booking-answers  the questions asked after a booking is paid (./answers.ts)
+//   POST /api/gift/booking-details  name, phone and email as they are typed, before payment (./unfinished.ts)
+//   /api/gift/unfinished and under it: the studio's page of unfinished bookings, behind a sign-in (./unfinished-page.ts)
 //   GET  /api/gift/book-days, book-times, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
@@ -34,6 +36,8 @@ import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../s
 import type { CertificateFields } from "../../src/lib/gift/certificate";
 import { saveAnswers } from "./answers";
 import { sweepUnanswered } from "./unanswered";
+import { saveDetails } from "./unfinished";
+import { unfinishedRoute } from "./unfinished-page";
 import { bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
@@ -47,6 +51,7 @@ type HttpEvent = {
   rawQueryString?: string;
   body?: string;
   isBase64Encoded?: boolean;
+  cookies?: string[];
   headers?: Record<string, string | undefined>;
   requestContext?: { domainName?: string; http?: { method: string; sourceIp?: string } };
   action?: string;
@@ -82,6 +87,17 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
       if (!(await underLimit(visitorIp(event), 20, "answers"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
       const r = await saveAnswers(raw);
       return json(r.status, r.body);
+    }
+    if (route === "POST /api/gift/booking-details") {
+      if (!(await underLimit(visitorIp(event), 200, "details"))) return json(429, { error: "Too many attempts." });
+      const r = await saveDetails(raw);
+      return json(r.status, r.body);
+    }
+    if (path === "/api/gift/unfinished" || path.startsWith("/api/gift/unfinished/")) {
+      // Trying passwords is counted on its own (Cognito also locks an account that is tried too often).
+      const trying = method === "POST" && !path.endsWith("/contacted");
+      if (!(await underLimit(visitorIp(event), trying ? 30 : 600, trying ? "signin" : "unfinished"))) return json(429, { error: "Too many attempts. Please try again in an hour." });
+      return (await unfinishedRoute(method, path.slice("/api/gift/unfinished".length), { query, raw, cookies: (event.cookies ?? []).join("; ") })) ?? notFound("Not found");
     }
     if (route === "GET /api/gift/book-days" || route === "GET /api/gift/book-times") {
       if (!(await underLimit(visitorIp(event), 400, "times"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
