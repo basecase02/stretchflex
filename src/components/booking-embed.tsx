@@ -51,7 +51,7 @@ const SITE_CHECKOUT = false;
  * email typed again in Acuity. ?details=first shows it. How far each visit gets
  * is saved with it, for the studio's page (src/lib/booking-visit.ts).
  */
-const DETAILS_FIRST = false;
+const DETAILS_FIRST = true;
 
 /** Acuity's scheduler by its own address, which can open on a chosen time. */
 const ACUITY_AT = "https://app.acuityscheduling.com/schedule/3754a413";
