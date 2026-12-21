@@ -433,9 +433,12 @@ export function BookingEmbed() {
             <div className="bf__chosen bf__chosen--frame bf__chosen--list">
               {therapist && (
                 <p className="bf__chosen-row">
-                  <span>
-                    <span className="booking__label">Your therapist</span>
-                    <strong>{therapist.name}</strong>
+                  <span className="bf__who">
+                    <img className="bf__face" src={therapist.photo} alt="" width={56} height={56} decoding="async" />
+                    <span>
+                      <span className="booking__label">Your therapist</span>
+                      <strong>{therapist.name}</strong>
+                    </span>
                   </span>
                   <button type="button" className="booking__all" onClick={changeGender}>
                     Change
