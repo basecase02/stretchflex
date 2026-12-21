@@ -10,16 +10,27 @@ export const DAYS = [7, 30, 90, 365];
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 
 /**
- * The steps of a booking, numbered as VISIT_STEP (src/lib/booking-visit.ts):
- * two on the website, then two in Acuity, by the names Acuity gives them.
+ * Whether the booking page asks name, phone and email itself, before Acuity
+ * (DETAILS_FIRST in src/components/booking-embed.tsx). Off since 21 December
+ * 2026, at the studio's request: clients type them once, in Acuity, which
+ * keeps nothing until they pay. So visits are still counted, step by step,
+ * but they have no names to contact.
  */
-export const STEPS = [
+export const ASKS_DETAILS = false;
+
+/**
+ * The steps of a booking, numbered as VISIT_STEP (src/lib/booking-visit.ts):
+ * on the website, then two in Acuity, by the names Acuity gives them.
+ */
+const ALL_STEPS = [
   { step: 1, name: "Choosing a time", where: "Your website" },
   { step: 2, name: "Typing their details", where: "Your website" },
   { step: 3, name: "Your Information", where: "Acuity" },
   { step: 4, name: "Payment", where: "Acuity" },
 ] as const;
-export const stepOf = (r: Unfinished) => STEPS[(r.step ?? 1) - 1] ?? STEPS[0];
+/** The steps shown: "Typing their details" only while the site asks them. */
+export const STEPS = ALL_STEPS.filter((s) => ASKS_DETAILS || s.step !== 2);
+export const stepOf = (r: Unfinished) => ALL_STEPS.find((s) => s.step === (r.step ?? 1)) ?? ALL_STEPS[0];
 
 export const TABS = { contact: "To contact", contacted: "Contacted", later: "Booked since", nameless: "Name only" } as const;
 export type Tab = keyof typeof TABS;

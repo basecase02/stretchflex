@@ -56,11 +56,13 @@ const SITE_CHECKOUT = false;
 /**
  * Name, phone and email asked on the site (DetailsFirst) before Acuity opens
  * with the name and phone filled in, so they are saved even if the client never
- * pays. Off until the studio agrees to what it adds: one more tap, and the
- * email typed again in Acuity. ?details=first shows it. How far each visit gets
- * is saved with it, for the studio's page (src/lib/booking-visit.ts).
+ * pays. Off since 21 December 2026, at the studio's request: the details are
+ * asked once, in Acuity (which won't take the email from here, so it was typed
+ * twice). ?details=first shows it. How far each visit gets is saved either way,
+ * without names, for the studio's page (src/lib/booking-visit.ts); keep
+ * ASKS_DETAILS in api/gift/unfinished-report.ts the same as this.
  */
-const DETAILS_FIRST = true;
+const DETAILS_FIRST = false;
 
 /** Acuity's scheduler by its own address, which can open on a chosen time. */
 const ACUITY_AT = "https://app.acuityscheduling.com/schedule/3754a413";
@@ -276,7 +278,8 @@ export function BookingEmbed() {
     setLastDay(time.slice(0, 10));
     setPicked(time);
     setGiven(null);
-    if (detailsFirst && session) saveVisit({ step: VISIT_STEP.details, session: session.id, time });
+    // With the site's own details step, that comes next; without it, Acuity's "Your Information".
+    if (session) saveVisit({ step: detailsFirst ? VISIT_STEP.details : VISIT_STEP.confirm, session: session.id, time });
     toSteps();
   };
 
@@ -354,11 +357,11 @@ export function BookingEmbed() {
   const showFrame = ready && session && !needGender && !booked?.restored && !onSite && !asking && (Boolean(picked) || plain);
 
   // How far this visit got: looking at times, and later Acuity's payment step (as far as its height tells, see frameStep).
-  const looking = detailsFirst && choosing && !onSite ? session?.id : undefined;
+  const looking = choosing && !onSite ? session?.id : undefined;
   useEffect(() => {
     if (looking) saveVisit({ step: VISIT_STEP.time, session: looking });
   }, [looking]);
-  const paying = detailsFirst && Boolean(given) && showFrame && !booked && frameStep === 3;
+  const paying = Boolean(detailsFirst ? given : picked) && showFrame && !booked && frameStep === 3;
   useEffect(() => {
     if (paying) saveVisit({ step: VISIT_STEP.pay });
   }, [paying]);
