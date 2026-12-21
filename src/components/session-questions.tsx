@@ -26,13 +26,15 @@ type Need = "firstVisit" | "health" | "light" | "gender" | "socks" | "policy";
  * page never see these answers (privacy policy, section 5).
  */
 export function SessionQuestions({
-  appointment, typeId, sessionName, manageUrl, onDone,
+  appointment, typeId, sessionName, manageUrl, gender: given, onDone,
 }: {
   appointment: string;
   typeId?: number;
   sessionName: string;
   /** Acuity's page for the booking (add to calendar, change it), when the scheduler isn't on the page to show it. */
   manageUrl?: string;
+  /** The gender answer, when it was asked before the times (step 1 on stretch sessions): not asked again. */
+  gender?: string;
   onDone: () => void;
 }) {
   const stretch = !typeId || STRETCH_TYPES.includes(typeId);
@@ -42,7 +44,10 @@ export function SessionQuestions({
   const [firstVisit, setFirstVisit] = useState<"yes" | "no" | "">(askFirst ? "" : "yes");
   const [focus, setFocus] = useState("");
   const [health, setHealth] = useState("");
-  const [gender, setGender] = useState("");
+  const askedFirst = stretch && GENDERS.includes(given as never);
+  const [gender, setGender] = useState(askedFirst ? given! : "");
+  /** Five steps when the therapist was chosen first, four otherwise. */
+  const total = askedFirst ? 5 : 4;
   const [light, setLight] = useState<"yes" | "no" | "">("");
   const [heardFrom, setHeardFrom] = useState("");
   const [socks, setSocks] = useState(false);
@@ -52,7 +57,7 @@ export function SessionQuestions({
   const [error, setError] = useState("");
   const top = useRef<HTMLDivElement>(null);
 
-  const touched = Boolean(firstVisit && askFirst) || Boolean(focus) || Boolean(health) || Boolean(gender) || socks || policy;
+  const touched = Boolean(firstVisit && askFirst) || Boolean(focus) || Boolean(health) || Boolean(gender && !askedFirst) || socks || policy;
 
   // Bring the step into view when it appears and when it's finished.
   useEffect(() => {
@@ -166,9 +171,11 @@ export function SessionQuestions({
       </div>
 
       <div className="sq__progress" aria-hidden="true">
-        <span style={{ width: "75%" }} />
+        <span style={{ width: `${((total - 1) / total) * 100}%` }} />
       </div>
-      <p className="booking__label">Step 4 of 4 · about 30 seconds</p>
+      <p className="booking__label">
+        Step {total} of {total} · about 30 seconds
+      </p>
       <h2 className="sq__title">Before your session</h2>
       <p className="sq__lead">
         A few quick questions so your therapist can tailor your session. Please wear comfortable activewear and bring a clean, unworn pair of socks.
@@ -253,7 +260,7 @@ export function SessionQuestions({
         </>
       )}
 
-      {stretch && (
+      {stretch && !askedFirst && (
         <>
           <h3 className="sq__sub">Your therapist</h3>
           <p className="sq__why">We ask so we can match you with your therapist.</p>

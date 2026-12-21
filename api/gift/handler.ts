@@ -5,6 +5,7 @@
 //   GET  /api/gift/view      ?c=&t= → certificate fields for the mobile certificate
 //   GET  /api/gift/pdf       ?c=&t= → printable PDF
 //   POST /api/gift/booking-answers  the questions asked after a booking is paid (./answers.ts)
+//   POST /api/gift/booking-gender   the gender answer, asked before the times, saved once the booking is made (./answers.ts)
 //   POST /api/gift/booking-details  name, phone and email as they are typed, before payment (./unfinished.ts)
 //   /api/gift/unfinished and under it: the studio's page of unfinished bookings, behind a sign-in (./unfinished-page.ts)
 //   GET  /api/gift/book-days, book-times, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
@@ -34,7 +35,7 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
-import { saveAnswers } from "./answers";
+import { saveAnswers, saveGender } from "./answers";
 import { sweepUnanswered } from "./unanswered";
 import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
@@ -88,6 +89,11 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
       const r = await saveAnswers(raw);
       return json(r.status, r.body);
     }
+    if (route === "POST /api/gift/booking-gender") {
+      if (!(await underLimit(visitorIp(event), 20, "gender"))) return json(429, { error: "Too many attempts." });
+      const r = await saveGender(raw);
+      return json(r.status, r.body);
+    }
     if (route === "POST /api/gift/booking-details") {
       if (!(await underLimit(visitorIp(event), 200, "details"))) return json(429, { error: "Too many attempts." });
       const r = await saveDetails(raw);
@@ -101,7 +107,7 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     }
     if (route === "GET /api/gift/book-days" || route === "GET /api/gift/book-times") {
       if (!(await underLimit(visitorIp(event), 400, "times"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
-      const r = route.endsWith("days") ? await bookDays(query.get("s"), query.get("m")) : await bookTimes(query.get("s"), query.get("d"));
+      const r = route.endsWith("days") ? await bookDays(query.get("s"), query.get("m"), query.get("c")) : await bookTimes(query.get("s"), query.get("d"), query.get("c"));
       return json(r.status, r.body);
     }
     if (route === "GET /api/gift/prices") {

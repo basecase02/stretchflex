@@ -6,8 +6,11 @@ import { BookFlow, whenText, type SiteBooked } from "@/components/book-flow";
 import { DetailsFirst } from "@/components/details-first";
 import { SessionPicker } from "@/components/session-picker";
 import { SessionQuestions, asksQuestions } from "@/components/session-questions";
+import { TherapistStep } from "@/components/therapist-step";
 import { ACUITY_URL, BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
 import { finishVisit, keptDetails, saveVisit, VISIT_STEP, type Details } from "@/lib/booking-visit";
+import { GENDERS, STRETCH_TYPES } from "@/lib/session-questions";
+import { therapistFor } from "@/lib/therapist";
 import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
 
 /**
@@ -23,9 +26,15 @@ import { isFrom, readBooked, trackCheckout, trackPurchase } from "@/lib/track";
  * phone and email, 3 payment, all in Acuity, then 4 the questions, on this
  * page (SessionQuestions). Acuity can't take payment before its own forms, so
  * the question forms are "internal use only" there and asked here once Acuity
- * says the booking is made; the answers go back onto the booking. The times
- * are Biljana's and Ray's together, and Acuity gives the booking to whichever
- * of them is free.
+ * says the booking is made; the answers go back onto the booking.
+ *
+ * Stretch sessions start with one more step (21 December 2026, the studio's
+ * strict rule): the gender question, then only that therapist's free times,
+ * women Biljana's, everyone else Ray's (src/lib/therapist.ts). Acuity opens on
+ * that therapist's calendar, so the booking, and every email Acuity sends about
+ * it, names the right therapist from the start. The answer is written onto the
+ * booking as soon as Acuity says it's made (/api/gift/booking-gender) and isn't
+ * asked again with the other questions.
  *
  * The frame is part of the page: at every step Acuity says how tall it is
  * and where to scroll, and the frame is sized to fit, so the page scrolls and
@@ -57,8 +66,21 @@ const DETAILS_FIRST = true;
 const ACUITY_AT = "https://app.acuityscheduling.com/schedule/3754a413";
 
 /** A booking made here whose questions aren't answered yet; kept for this tab, so a reload doesn't lose step 4. */
-type Pending = { appointment: string; typeId?: number; name: string; restored?: boolean; manage?: string };
+type Pending = { appointment: string; typeId?: number; name: string; restored?: boolean; manage?: string; gender?: string };
 const PENDING_KEY = "stretchflex-questions";
+/** The gender answer, kept for this tab, so a reload or another session doesn't ask it again. */
+const GENDER_KEY = "stretchflex-gender";
+
+/** Writes the gender answer onto a stretch booking, at once (see api/gift/answers.ts, saveGender). */
+const sendGender = (appointment: string, typeId: number | undefined, gender: string) => {
+  if (!gender || !typeId || !STRETCH_TYPES.includes(typeId)) return;
+  fetch("/api/gift/booking-gender", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ appointment, gender }),
+    keepalive: true,
+  }).catch(() => {});
+};
 
 const STEPS = ["Time", "Your details", "Pay", "Quick questions"];
 
@@ -80,6 +102,10 @@ export function BookingEmbed() {
   /** 2 details or 3 payment, inside the scheduler. */
   const [frameStep, setFrameStep] = useState(2);
   const [ready, setReady] = useState(false);
+  /** The answer to the gender question (stretch sessions), "" until it's given. */
+  const [gender, setGender] = useState("");
+  const genderRef = useRef("");
+  genderRef.current = gender;
   const [height, setHeight] = useState<number | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const firstLoad = useRef(0);
@@ -103,6 +129,10 @@ export function BookingEmbed() {
     };
     read();
     try {
+      const kept = sessionStorage.getItem(GENDER_KEY) ?? "";
+      if (GENDERS.includes(kept as never)) setGender(kept);
+    } catch {}
+    try {
       const saved = JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null") as Pending | null;
       if (saved?.appointment) setBooked({ ...saved, restored: true });
     } catch {}
@@ -112,15 +142,21 @@ export function BookingEmbed() {
   }, []);
 
   const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
-  // calendarID=any: Acuity's "Any available", so it opens on the times, not on "Select calendar".
+  const stretch = Boolean(session && STRETCH_TYPES.includes(session.acuityId!));
+  const therapist = stretch && gender ? therapistFor(gender) : null;
+  /** Stretch sessions: the gender question comes before anything else. */
+  const needGender = stretch && !gender && !booked;
+  /** Acuity's calendar: the therapist's, or "any" for sessions without one (light, De-Compression). */
+  const calendar = therapist ? String(therapist.calendar) : "any";
+  // The therapist's calendar; calendarID=any (Acuity's "Any available") for other sessions, so it opens on the times, not on "Select calendar".
   // Acuity fills in the name and phone from its address, but not the email (tried 20 December 2026), so that isn't sent.
   const filled = given
     ? `&${new URLSearchParams(Object.entries({ firstName: given.firstName.trim(), lastName: given.lastName.trim(), phone: given.phone.trim() }).filter(([, v]) => v))}`
     : "";
   const src =
     session && picked
-      ? `${ACUITY_AT}/appointment/${session.acuityId}/calendar/any/datetime/${encodeURIComponent(picked)}?appointmentTypeIds%5B%5D=${session.acuityId}&calendarIds=any&ref=embedded_csp${filled}`
-      : `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}&calendarID=any` : ""}&ref=embedded_csp`;
+      ? `${ACUITY_AT}/appointment/${session.acuityId}/calendar/${calendar}/datetime/${encodeURIComponent(picked)}?appointmentTypeIds%5B%5D=${session.acuityId}&calendarIds=${calendar}&ref=embedded_csp${filled}`
+      : `${ACUITY_URL}${session ? `&appointmentType=${session.acuityId}&calendarID=${calendar}` : ""}&ref=embedded_csp`;
 
   // A new scheduler starts at its own height again.
   useEffect(() => {
@@ -188,7 +224,8 @@ export function BookingEmbed() {
       // Step 4: the questions, in place of the scheduler.
       const typeId = known?.acuityId ?? sessionRef.current?.acuityId;
       if (!booked.appointment || !/^\d{1,12}$/.test(booked.id) || !asksQuestions(typeId)) return;
-      const pending: Pending = { appointment: booked.id, typeId, name: known?.name ?? booked.name };
+      sendGender(booked.id, typeId, genderRef.current);
+      const pending: Pending = { appointment: booked.id, typeId, name: known?.name ?? booked.name, gender: genderRef.current || undefined };
       try {
         sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
       } catch {}
@@ -216,7 +253,8 @@ export function BookingEmbed() {
 
   // Booked and paid on the site (BookFlow): on to step 4.
   const bookedOnSite = (made: SiteBooked) => {
-    const pending: Pending = { ...made, restored: true };
+    sendGender(made.appointment, made.typeId, genderRef.current);
+    const pending: Pending = { ...made, restored: true, gender: genderRef.current || undefined };
     try {
       sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
     } catch {}
@@ -239,6 +277,28 @@ export function BookingEmbed() {
     setPicked(time);
     setGiven(null);
     if (detailsFirst && session) saveVisit({ step: VISIT_STEP.details, session: session.id, time });
+    toSteps();
+  };
+
+  // The gender answer: the therapist, and with it the times, follow from it.
+  const pickGender = (answer: string) => {
+    setGender(answer);
+    setPicked(null);
+    setGiven(null);
+    try {
+      sessionStorage.setItem(GENDER_KEY, answer);
+    } catch {}
+    toSteps();
+  };
+
+  const changeGender = () => {
+    setGender("");
+    setPicked(null);
+    setGiven(null);
+    setLastDay("");
+    try {
+      sessionStorage.removeItem(GENDER_KEY);
+    } catch {}
     toSteps();
   };
 
@@ -271,10 +331,27 @@ export function BookingEmbed() {
 
   /** Step 1 on the site: always with Square's checkout, otherwise until a time is chosen. */
   const choosing = Boolean(session) && !booked && (onSite || (!picked && !plain));
-  const step = booked ? (answered ? STEPS.length + 1 : STEPS.length) : !session ? 0 : onSite ? siteStep : picked ? frameStep : plain ? 0 : 1;
+  const withTherapist = booked ? Boolean(booked.gender && booked.typeId && STRETCH_TYPES.includes(booked.typeId)) : stretch;
+  const steps = withTherapist ? ["Therapist", ...STEPS] : STEPS;
+  const off = withTherapist ? 1 : 0;
+  const step = booked
+    ? answered
+      ? steps.length + 1
+      : steps.length
+    : !session
+      ? 0
+      : needGender
+        ? 1
+        : onSite
+          ? siteStep + off
+          : picked
+            ? frameStep + off
+            : plain
+              ? 0
+              : 1 + off;
   // The scheduler stays loaded under step 4, and comes back once it's done (Acuity's confirmation, with add to calendar).
   const asking = Boolean(session && picked) && !booked && !onSite && detailsFirst && !given;
-  const showFrame = ready && session && !booked?.restored && !onSite && !asking && (Boolean(picked) || plain);
+  const showFrame = ready && session && !needGender && !booked?.restored && !onSite && !asking && (Boolean(picked) || plain);
 
   // How far this visit got: looking at times, and later Acuity's payment step (as far as its height tells, see frameStep).
   const looking = detailsFirst && choosing && !onSite ? session?.id : undefined;
@@ -337,14 +414,14 @@ export function BookingEmbed() {
 
         {(session || booked) && (
           <ol className="bsteps" aria-label="Booking steps">
-            {STEPS.map((name, i) => (
+            {steps.map((name, i) => (
               <li key={name} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-now" : undefined} aria-current={i + 1 === step ? "step" : undefined}>
                 <span className="bsteps__n" aria-hidden="true">
                   {i + 1 < step ? "✓" : i + 1}
                 </span>
                 <span className="bsteps__name">
                   {name}
-                  {i === STEPS.length - 1 && <small> 30 sec</small>}
+                  {i === steps.length - 1 && <small> 30 sec</small>}
                 </span>
               </li>
             ))}
@@ -352,16 +429,31 @@ export function BookingEmbed() {
         )}
 
         <div className="booking__frame">
-          {picked && !booked && !onSite && (
-            <p className="bf__chosen bf__chosen--frame">
-              <span>
-                <span className="booking__label">Your time</span>
-                <strong>{whenText(picked)}</strong>
-              </span>
-              <button type="button" className="booking__all" onClick={changeTime}>
-                Change time
-              </button>
-            </p>
+          {ready && !booked && ((therapist && session) || (picked && !onSite)) && (
+            <div className="bf__chosen bf__chosen--frame bf__chosen--list">
+              {therapist && (
+                <p className="bf__chosen-row">
+                  <span>
+                    <span className="booking__label">Your therapist</span>
+                    <strong>{therapist.name}</strong>
+                  </span>
+                  <button type="button" className="booking__all" onClick={changeGender}>
+                    Change
+                  </button>
+                </p>
+              )}
+              {picked && !onSite && (
+                <p className="bf__chosen-row">
+                  <span>
+                    <span className="booking__label">Your time</span>
+                    <strong>{whenText(picked)}</strong>
+                  </span>
+                  <button type="button" className="booking__all" onClick={changeTime}>
+                    Change time
+                  </button>
+                </p>
+              )}
+            </div>
           )}
           {booked && (
             <SessionQuestions
@@ -370,6 +462,7 @@ export function BookingEmbed() {
               typeId={booked.typeId}
               sessionName={booked.name}
               manageUrl={booked.manage}
+              gender={booked.gender}
               onDone={finished}
             />
           )}
@@ -377,10 +470,13 @@ export function BookingEmbed() {
             <div className="booking__loading" aria-hidden="true" />
           ) : !session && !booked ? (
             <SessionPicker onPick={pick} />
+          ) : session && needGender ? (
+            <TherapistStep onPick={pickGender} />
           ) : session && choosing ? (
             <BookFlow
-              key={session.id}
+              key={`${session.id} ${therapist?.id ?? ""}`}
               session={session}
+              therapist={therapist?.id}
               onStep={setSiteStep}
               onBooked={bookedOnSite}
               onUseCode={onSite ? useCode : undefined}

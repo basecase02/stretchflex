@@ -17,6 +17,8 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { BOOKABLE } from "../../src/content/site";
 import { ACUITY_EXPERIENCE_PRODUCTS } from "../../src/lib/gift/catalog";
+import { STRETCH_TYPES } from "../../src/lib/session-questions";
+import { therapistById, type Therapist } from "../../src/lib/therapist";
 import {
   acuity, acuityCertificate, dropLock, getBooking, openBookings, putNewBooking, sendMail, square, squareLocation, squareOrderPaid, takeLock, updateBooking,
   type Booking,
@@ -112,12 +114,15 @@ async function remember<T>(key: string, seconds: number, read: () => Promise<T>)
   return value;
 }
 
+/** The calendars to look at: every one that offers the session, or only the chosen therapist's. */
+const calendarsOf = (info: TypeInfo | null, only?: Therapist | null) => (info?.calendars ?? []).filter((c) => !only || c === only.calendar);
+
 /** Each free time on a day, with the calendars (therapists) free then. */
-async function timesOn(typeId: number, date: string): Promise<Map<string, number[]>> {
+async function timesOn(typeId: number, date: string, only?: Therapist | null): Promise<Map<string, number[]>> {
   const info = await typeInfo(typeId);
   const out = new Map<string, number[]>();
   await Promise.all(
-    (info?.calendars ?? []).map(async (calendar) => {
+    calendarsOf(info, only).map(async (calendar) => {
       try {
         const list = (await acuity(
           `availability/times?appointmentTypeID=${typeId}&calendarID=${calendar}&date=${date}&timezone=${encodeURIComponent(PERTH)}`,
@@ -131,11 +136,11 @@ async function timesOn(typeId: number, date: string): Promise<Map<string, number
   return out;
 }
 
-async function daysIn(typeId: number, month: string): Promise<string[]> {
+async function daysIn(typeId: number, month: string, only?: Therapist | null): Promise<string[]> {
   const info = await typeInfo(typeId);
   const days = new Set<string>();
   await Promise.all(
-    (info?.calendars ?? []).map(async (calendar) => {
+    calendarsOf(info, only).map(async (calendar) => {
       try {
         const list = (await acuity(
           `availability/dates?appointmentTypeID=${typeId}&calendarID=${calendar}&month=${month}&timezone=${encodeURIComponent(PERTH)}`,
@@ -149,16 +154,34 @@ async function daysIn(typeId: number, month: string): Promise<string[]> {
   return [...days].sort();
 }
 
-export async function bookDays(sessionId: string | null, month: string | null): Promise<Result> {
+/**
+ * A stretch session's times are one therapist's (?c=biljana or ?c=ray, from the
+ * gender question): women see only Biljana's free times, everyone else only
+ * Ray's. Without c, a stretch session has no times, so nobody can be given the
+ * wrong one; other sessions (light, De-Compression) need no c.
+ */
+const whoFor = (session: { acuityId?: number }, c: unknown): Therapist | null | false => {
+  const stretch = STRETCH_TYPES.includes(session.acuityId!);
+  const who = therapistById(c);
+  return stretch ? who ?? false : null;
+};
+
+export async function bookDays(sessionId: string | null, month: string | null, c?: string | null): Promise<Result> {
   const session = sessionOf(sessionId);
   if (!session || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month ?? "")) return no(400, "Bad request");
-  return ok({ days: await remember(`days ${session.acuityId} ${month}`, 60, () => daysIn(session.acuityId!, month!)) });
+  const who = whoFor(session, c);
+  if (who === false) return no(400, "Choose your therapist first.");
+  return ok({ days: await remember(`days ${session.acuityId} ${month} ${who?.id ?? ""}`, 60, () => daysIn(session.acuityId!, month!, who)) });
 }
 
-export async function bookTimes(sessionId: string | null, date: string | null): Promise<Result> {
+export async function bookTimes(sessionId: string | null, date: string | null, c?: string | null): Promise<Result> {
   const session = sessionOf(sessionId);
   if (!session || !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) return no(400, "Bad request");
-  const times = await remember(`times ${session.acuityId} ${date}`, 20, async () => [...(await timesOn(session.acuityId!, date!)).keys()].sort((a, b) => at(a) - at(b)));
+  const who = whoFor(session, c);
+  if (who === false) return no(400, "Choose your therapist first.");
+  const times = await remember(`times ${session.acuityId} ${date} ${who?.id ?? ""}`, 20, async () =>
+    [...(await timesOn(session.acuityId!, date!, who)).keys()].sort((a, b) => at(a) - at(b)),
+  );
   return ok({ times });
 }
 
@@ -250,7 +273,9 @@ export async function startBooking(raw: string): Promise<Result> {
   let calendarId: number;
   let blockId: number;
   try {
-    const free = (await timesOn(typeId, time.slice(0, 10))).get(time);
+    const who = whoFor(session, input.therapist);
+    if (who === false) return no(400, "Choose your therapist first.");
+    const free = (await timesOn(typeId, time.slice(0, 10), who)).get(time);
     if (!free?.length) return no(409, "That time has just been taken. Please choose another.");
     calendarId = free[randomInt(free.length)];
     const block = await acuity("blocks", {

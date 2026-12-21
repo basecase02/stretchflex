@@ -268,12 +268,14 @@ body:has(.booking) .quick__book {
   white-space: nowrap;
 }
 
-/* ───────── The four steps (see BookingEmbed) ─────────
-   A map above the scheduler: 1 to 3 happen in Acuity, 4 on this page.
+/* ───────── The steps (see BookingEmbed) ─────────
+   A map above the scheduler: four, or five on stretch sessions, which start with the therapist.
    Named .bsteps: .steps is the numbered lists on the content pages. */
 .bsteps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* Four steps, or five on stretch sessions (Therapist first): always one row. */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   gap: 6px;
   width: 100%;
   margin: 0 0 14px;
@@ -310,6 +312,7 @@ body:has(.booking) .quick__book {
 }
 
 .bsteps__name small {
+  white-space: nowrap;
   font-size: 0.72rem;
   font-weight: 600;
   opacity: 0.75;
@@ -1040,4 +1043,66 @@ textarea.sq__text {
     flex-basis: 100%;
     text-align: left;
   }
+}
+
+/* ───────── Step 1 on stretch sessions: your therapist (TherapistStep) ───────── */
+.tq .sq__q {
+  margin-top: 18px;
+}
+
+.tq__opt {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.tq__opt:focus-visible {
+  outline: none;
+}
+
+.tq__opt:focus-visible span {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* On a phone, one answer to a line, the full width, easy to tap. */
+@media (max-width: 520px) {
+  .tq__opts {
+    display: grid;
+  }
+
+  .tq__opt span {
+    justify-content: center;
+    width: 100%;
+  }
+}
+
+/* What they chose so far (therapist, time), above the time picker and Acuity's scheduler. */
+.bf__chosen--list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 12px;
+}
+
+.bf__chosen-row {
+  max-width: none;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.bf__chosen-row > span {
+  display: grid;
+  gap: 2px;
+}
+
+.bf__chosen-row + .bf__chosen-row {
+  padding-top: 12px;
+  border-top: 1px solid rgba(9, 41, 72, 0.12);
 }

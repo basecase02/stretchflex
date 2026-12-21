@@ -13,6 +13,7 @@
 // The gender answer also decides the therapist: see assignTherapist. A booking
 // that gets no answer is dealt with in ./unanswered.ts.
 import { ASKING_TYPES, FIELDS, GENDERS, HEARD_FROM, LIGHT_TYPES, STRETCH_TYPES, type Answers } from "../../src/lib/session-questions";
+import { BILJANA, RAY, therapistFor } from "../../src/lib/therapist";
 import { acuity, sendMail } from "./services";
 
 export const STUDIO = "info@stretchflex.au";
@@ -61,17 +62,12 @@ function lines(a: Answers, stretch: boolean, light = false) {
 }
 
 /**
- * Who stretches whom (client's rule, December 2026): women with Biljana,
- * everyone else with Ray. A booking whose therapist is already booked then is
- * kept under StretchFLEX, never with the other one. The numbers are calendars
- * in Acuity (Availability → the calendar, the number in its link); StretchFLEX
- * has the stretch sessions but no open hours, so clients can't book it.
+ * Who stretches whom: src/lib/therapist.ts. A booking whose therapist is
+ * already booked then is kept under StretchFLEX, never with the other one.
+ * StretchFLEX has the stretch sessions but no open hours, so clients can't book it.
  */
-export const BILJANA = { name: "Biljana", calendar: 14862428 };
-export const RAY = { name: "Ray", calendar: 14862429 };
+export { BILJANA, RAY };
 export const STRETCHFLEX = { name: "StretchFLEX", calendar: 14880151 };
-const WOMAN: (typeof GENDERS)[number] = "Woman or female";
-const therapistFor = (gender: string) => (gender === WOMAN ? BILJANA : RAY);
 
 /** Moves a booking to another calendar at the same time, without an email to the client; true if Acuity did it. */
 export async function moveBooking(appt: Record<string, any>, calendar: number): Promise<boolean> {
@@ -83,15 +79,17 @@ export async function moveBooking(appt: Record<string, any>, calendar: number): 
 }
 
 /**
- * Acuity gives a booking to whichever therapist is free, before anyone has
- * been asked their gender. Once they answer, the booking moves to the right
+ * Bookings made on the site are already with the right therapist (the gender
+ * question comes first there), so this does nothing for them. Others, such as
+ * Acuity's "Schedule another appointment" button, go to whichever therapist is
+ * free, before anyone has been asked their gender. Once they answer, the booking moves to the right
  * therapist, at the same time and without an email to the client. If that
  * therapist isn't free then, it goes under StretchFLEX and the studio is
  * emailed to sort it out. Whatever happens here, the answers are still saved.
  */
 export async function assignTherapist(appt: Record<string, any>, gender: string) {
   const right = therapistFor(gender);
-  let now = [BILJANA, RAY, STRETCHFLEX].find((t) => t.calendar === Number(appt.calendarID));
+  let now = ([BILJANA, RAY, STRETCHFLEX] as { name: string; calendar: number }[]).find((t) => t.calendar === Number(appt.calendarID));
   if (!now || now === right) return;
   const time = String(appt.datetime);
   let why = `${right.name} isn't free at that time`;
@@ -123,6 +121,46 @@ export async function assignTherapist(appt: Record<string, any>, gender: string)
     text: body,
     html: `<p style="font:15px/1.5 sans-serif">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</p>`,
   }).catch((e) => console.error("assign therapist email", appt.id, e));
+}
+
+/**
+ * POST /api/gift/booking-gender: the gender answer given before the times, saved
+ * on the booking the moment Acuity says it is made, so it is there even if the
+ * client closes the page before the other questions (and ./unanswered.ts leaves
+ * the booking alone). Only for a stretch booking made in the last few hours that
+ * has no answer yet; the booking is checked to be with the right therapist.
+ */
+export async function saveGender(raw: string): Promise<Result> {
+  let input: Record<string, unknown>;
+  try {
+    input = JSON.parse(raw);
+  } catch {
+    return no(400, "Bad request");
+  }
+  const id = String(input.appointment ?? "");
+  const gender = String(input.gender ?? "");
+  if (!/^\d{1,12}$/.test(id) || !GENDERS.includes(gender as never)) return no(400, "Bad request");
+  let appt: Record<string, any>;
+  try {
+    appt = await acuity(`appointments/${id}`);
+  } catch (e) {
+    if ((e as { status?: number }).status === 404) return no(422, "Not found");
+    throw e;
+  }
+  if (!STRETCH_TYPES.includes(Number(appt.appointmentTypeID)) || appt.canceled) return no(422, "Not a stretch booking");
+  if (!(Date.now() - new Date(appt.datetimeCreated).getTime() < 6 * 3_600_000) || !(new Date(appt.datetime).getTime() > Date.now())) return no(422, "Too late");
+  if (held(appt, FIELDS.gender) || String(appt.notes ?? "").includes(MARK)) return ok({ already: true });
+
+  await assignTherapist(appt, gender);
+  try {
+    const saved = await acuity(`appointments/${id}?admin=true&noEmail=true`, { method: "PUT", body: { fields: [{ id: FIELDS.gender, value: gender }] } });
+    if (held(saved, FIELDS.gender) === gender) return ok();
+    console.error("gender not kept in form", id);
+  } catch (e) {
+    console.error("gender into form", id, e);
+  }
+  // The questions after payment try again, with the notes and the studio's email to fall back on.
+  return ok({ saved: false });
 }
 
 export async function saveAnswers(raw: string): Promise<Result> {

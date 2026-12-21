@@ -65,9 +65,11 @@ type Back = { state: "checking" | "unpaid" | "stuck" | "expired"; pay?: string }
  * No <form>, so the ad pixels on the page don't read what is typed here.
  */
 export function BookFlow({
-  session, onStep, onBooked, onUseCode, onTime, onFail, startDay,
+  session, therapist, onStep, onBooked, onUseCode, onTime, onFail, startDay,
 }: {
   session: Session;
+  /** On stretch sessions, the therapist from the gender question ("biljana" or "ray"): only their free times are shown. */
+  therapist?: string;
   /** 1 time, 2 details, 3 paying. */
   onStep: (step: number) => void;
   onBooked: (booked: SiteBooked) => void;
@@ -80,6 +82,7 @@ export function BookFlow({
   /** The day to open on, e.g. when coming back to change the time. */
   startDay?: string;
 }) {
+  const who = therapist ? `&c=${encodeURIComponent(therapist)}` : "";
   const [months, setMonths] = useState(() => monthsTo(startDay));
   const [days, setDays] = useState<string[] | null>(null);
   const [day, setDay] = useState(startDay ?? "");
@@ -165,7 +168,7 @@ export function BookFlow({
     const first = today().slice(0, 7);
     Promise.all(
       Array.from({ length: months }, (_, i) =>
-        fetch(`/api/gift/book-days?s=${session.id}&m=${monthAfter(first, i)}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("days")))),
+        fetch(`/api/gift/book-days?s=${session.id}&m=${monthAfter(first, i)}${who}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("days")))),
       ),
     )
       .then((all: { days: string[] }[]) => {
@@ -178,11 +181,11 @@ export function BookFlow({
     return () => {
       stopped = true;
     };
-  }, [session.id, months]);
+  }, [session.id, months, who]);
 
   const loadTimes = (date: string) => {
     setTimes(null);
-    return fetch(`/api/gift/book-times?s=${session.id}&d=${date}`)
+    return fetch(`/api/gift/book-times?s=${session.id}&d=${date}${who}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("times"))))
       .then((data: { times: string[] }) => data.times ?? []);
   };
@@ -197,7 +200,7 @@ export function BookFlow({
       stopped = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, session.id]);
+  }, [day, session.id, who]);
 
   const choose = (t: string) => {
     if (onTime) return onTime(t);
@@ -237,7 +240,7 @@ export function BookFlow({
       const res = await fetch("/api/gift/book-start", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ session: session.id, time, firstName, lastName, email, phone: form.phone.trim(), replaces }),
+        body: JSON.stringify({ session: session.id, therapist, time, firstName, lastName, email, phone: form.phone.trim(), replaces }),
       });
       const data = (await res.json().catch(() => ({}))) as { url?: string; b?: string; t?: string; error?: string };
       if (res.status === 409) {
