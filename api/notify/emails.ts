@@ -25,7 +25,7 @@ export type Ctx = {
   bookings?: string;
   /** The client's link to the questions for their therapist (/before-your-session?r=…&k=…), while unanswered. */
   questions?: string;
-  /** Cancelled before the studio's New booking email went (it waits up to 10 minutes for the answers). */
+  /** Cancelled before the studio's New booking email went (it waits, briefly, for the therapist). */
   early?: boolean;
 };
 

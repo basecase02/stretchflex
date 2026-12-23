@@ -54,7 +54,11 @@ export type Snapshot = {
   changes: number;
   /** The client's "booked" email is owed but waits for the gender answer, to name the right therapist. */
   clientPending?: boolean;
-  /** The studio's "new booking" email is owed but waits for the questions the website asks after payment. */
+  /**
+   * The studio's "new booking" email is owed but waits for the gender answer, like the client's, so it
+   * names the right therapist (seconds for a website booking, at most THERAPIST_WAIT_MS). Until
+   * 24 December 2026 it waited 10 minutes for the answers to the questions; that wait is gone.
+   */
   studioPending?: boolean;
   /**
    * Whether the studio has the client's answers to the questions (health, focus): true once its
@@ -133,12 +137,15 @@ export function therapistName(a: Appt, by: Maker, known = ""): string {
   return onCalendar || known;
 }
 
-/** How long a client's "booked" email waits for the gender answer before going without a therapist's name. */
-export const THERAPIST_WAIT_MS = 10 * 60_000;
+/**
+ * How long the "booked" and "new booking" emails wait for the gender answer before going without a
+ * therapist's name. The website saves it seconds after payment; 2 minutes covers a slow phone.
+ */
+export const THERAPIST_WAIT_MS = 2 * 60_000;
 
 /**
  * True while a stretch session booked straight in Acuity's scheduler (not through the website's
- * gender-first steps) has no gender answer yet and is under 10 minutes old: Acuity puts these with
+ * gender-first steps) has no gender answer yet and is under 2 minutes old: Acuity puts these with
  * whoever is free, so the calendar isn't the answer yet.
  */
 export function therapistPending(a: Appt, by: Maker, nowMs: number): boolean {
@@ -147,21 +154,8 @@ export function therapistPending(a: Appt, by: Maker, nowMs: number): boolean {
   return Number.isFinite(made) && nowMs - made < THERAPIST_WAIT_MS;
 }
 
-/** How long the studio's "new booking" email waits for the answers to the questions asked after payment. */
-export const ANSWERS_WAIT_MS = 10 * 60_000;
 /** A session that has the questions (health, focus). */
 const asks = (a: Appt) => ASKING_TYPES.includes(Number(a.appointmentTypeID));
-
-/**
- * True while a client's booking of a session the website asks questions for has no answers yet and is
- * under 10 minutes old. The website asks them straight after payment, so the studio's email waits a
- * little for them rather than arriving without them. (Bookings the studio makes aren't asked.)
- */
-export function answersPending(a: Appt, by: Maker, nowMs: number): boolean {
-  if (by === "studio" || !ASKING_TYPES.includes(Number(a.appointmentTypeID)) || answer(a, FIELDS.health)) return false;
-  const made = when(a.datetimeCreated);
-  return Number.isFinite(made) && nowMs - made < ANSWERS_WAIT_MS;
-}
 
 export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string): { snap: Snapshot; changes: Change[]; note: string } {
   const by = snap?.madeBy ?? madeBy(a, s.apiUser);
@@ -205,7 +199,7 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     // The client always hears of a cancellation, even one made while their "booked" email still
     // waited for the therapist: they know they booked, and it confirms the cancel went through.
     // The studio hears of every cancellation, even one that came while its "new booking" email still
-    // waited for the answers: it may have been paid for, and need a refund. That email says so.
+    // waited for the therapist: it may have been paid for, and need a refund. That email says so.
     const early = Boolean(snap?.studioPending);
     next.clientPending = false;
     next.studioPending = false;
@@ -219,10 +213,13 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     if (held) return { snap: next, changes, note: "waiting for payment" };
     next.announced = true;
     if (by === "website" && s.websiteSendsNew) return { snap: next, changes, note: "the website emails these itself" };
-    // The studio knows about a booking it made; the client is told either way.
+    // The studio knows about a booking it made; the client is told either way. Both wait only for the
+    // therapist (the gender answer the website saves seconds after payment), never for the questions:
+    // answers given later on the questions page come to the studio as their own email.
     const studio = by !== "studio";
-    const wait = s.clientEmails && therapistPending(a, by, nowMs);
-    const studioWait = studio && answersPending(a, by, nowMs);
+    const pending = therapistPending(a, by, nowMs);
+    const wait = s.clientEmails && pending;
+    const studioWait = studio && pending;
     if (wait) next.clientPending = true;
     if (studioWait) next.studioPending = true;
     const toStudio = studio && !studioWait;
@@ -232,7 +229,7 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     return {
       snap: next,
       changes,
-      note: (studio ? "new booking" : "new booking made by the studio") + (wait ? "; client email waits for the therapist" : "") + (studioWait ? "; studio email waits for the answers" : ""),
+      note: (studio ? "new booking" : "new booking made by the studio") + (wait ? "; client email waits for the therapist" : "") + (studioWait ? "; studio email waits for the therapist" : ""),
     };
   }
 
@@ -247,9 +244,9 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     }
   }
 
-  // The studio's "new booking" email, once the answers are in (or the wait is over).
+  // The studio's "new booking" email, once the therapist is known (or the wait is over).
   let studioToldNow = false;
-  if (snap?.studioPending && !answersPending(a, by, nowMs)) {
+  if (snap?.studioPending && !therapistPending(a, by, nowMs)) {
     next.studioPending = false;
     studioToldNow = true;
     if (asks(a)) next.answersKnown = Boolean(answer(a, FIELDS.health));

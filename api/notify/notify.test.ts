@@ -630,17 +630,17 @@ test("booked in Acuity's scheduler: the client's email waits for the gender, the
   assert.equal(w.outbox.length, 2);
 });
 
-test("no gender answer after 10 minutes: the client's email goes without a name", async () => {
+test("no gender answer within 2 minutes: the client's email goes without a name", async () => {
   const w = world({ clientEmails: true });
   await seed(w.d);
   w.clock.now += 60_000;
   const a = w.book({ id: 53, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" });
   await hook(w, "scheduled", 53);
-  w.clock.now += 5 * 60_000;
+  w.clock.now += 60_000;
   w.appts.set(53, { ...a, calendarID: CAL.stretchflex, calendar: "StretchFLEX" }); // the unanswered check moved it
   await reconcile(w.d);
   assert.equal(w.outbox.filter((m) => m.subject.startsWith("You're booked")).length, 0);
-  w.clock.now += 10 * 60_000;
+  w.clock.now += 2 * 60_000;
   await reconcile(w.d);
   const booked = w.outbox.filter((m) => m.subject.startsWith("You're booked"));
   assert.equal(booked.length, 1);
@@ -714,45 +714,43 @@ test("a client booking on Acuity's page that Acuity put on Ray's calendar is nev
   assert.match(booked[0].text, /We'll be in touch to confirm your therapist/);
 });
 
-/* ─────────────── The studio's "New booking" waits for the questions asked after payment ─────────────── */
+/* ─────────────── The studio's "New booking": at once, never waiting for the questions ─────────────── */
 
-test("website booking: the studio's email waits for the answers given after payment, then carries them", async () => {
+test("website booking: the studio's New booking goes at once; answers given later come as their own email", async () => {
   const w = world({ clientEmails: true, websiteSendsNew: false });
   await seed(w.d);
   w.clock.now += 60_000;
   const a = w.book({ id: 80, appointmentTypeID: REVIVE, calendarID: CAL.biljana, calendar: "Biljana", scheduledBy: API_USER });
   await hook(w, "scheduled", 80);
-  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["You're booked"]); // the client hears at once
-  w.clock.now += 90_000;
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]).sort(), ["New booking", "You're booked"]); // both at once
+  assert.match(w.outbox.find((m) => m.subject.startsWith("New booking"))!.text, /Not answered online yet/);
+  w.clock.now += 30 * 60_000;
   w.appts.set(80, { ...a, forms: [...gender("Woman or female"), ...asked()] });
   await hook(w, "changed", 80);
-  const studio = w.outbox.filter((m) => m.subject.startsWith("New booking"));
-  assert.equal(studio.length, 1);
-  assert.match(studio[0].text, /What would you like to work on\?: Hips/);
-  assert.doesNotMatch(studio[0].text, /Not answered online yet/);
+  const answers = w.outbox.filter((m) => m.subject.startsWith("Answers"));
+  assert.equal(answers.length, 1);
+  assert.match(answers[0].text, /What would you like to work on\?: Hips/);
   await reconcile(w.d);
   await hook(w, "changed", 80);
-  assert.equal(w.outbox.length, 2);
+  assert.equal(w.outbox.length, 3);
 });
 
-test("answers never come: the studio is told after 10 minutes, and asked to ask at the session", async () => {
+test("answers never come: the studio's New booking went at once and asks them to ask at the session", async () => {
   const w = world({ clientEmails: true, websiteSendsNew: false });
   await seed(w.d);
   w.clock.now += 60_000;
   w.book({ id: 81, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", scheduledBy: API_USER });
   await hook(w, "scheduled", 81);
-  w.clock.now += 5 * 60_000;
-  await reconcile(w.d);
-  assert.equal(w.outbox.filter((m) => m.subject.startsWith("New booking")).length, 0);
-  w.clock.now += 6 * 60_000;
-  await reconcile(w.d);
-  await reconcile(w.d);
   const studio = w.outbox.filter((m) => m.subject.startsWith("New booking"));
   assert.equal(studio.length, 1);
   assert.match(studio[0].text, /Not answered online yet/);
+  w.clock.now += 20 * 60_000;
+  await reconcile(w.d);
+  await reconcile(w.d);
+  assert.equal(w.outbox.filter((m) => m.subject.startsWith("New booking") || m.subject.startsWith("Answers")).length, 1);
 });
 
-test("moved while the studio's email waits: one New booking with the new time, no Rescheduled", async () => {
+test("moved soon after booking: the studio gets New booking, then Rescheduled; the client You're booked, then New time", async () => {
   const w = world({ clientEmails: true, websiteSendsNew: false });
   await seed(w.d);
   w.clock.now += 60_000;
@@ -762,25 +760,30 @@ test("moved while the studio's email waits: one New booking with the new time, n
   const later = acuityTime(w.clock.now + 120 * HOUR);
   w.appts.set(82, { ...a, datetime: later });
   await hook(w, "rescheduled", 82);
-  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["You're booked", "New time"]);
   w.clock.now += 10 * 60_000;
   await reconcile(w.d);
-  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["You're booked", "New time", "New booking"]);
-  assert.match(w.outbox[2].subject, new RegExp(T_SHORT(later)));
+  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`).sort(), [
+    "jo@example.com New time",
+    "jo@example.com You're booked",
+    "studio@example.com New booking",
+    "studio@example.com Rescheduled",
+  ]);
+  assert.match(w.outbox.find((m) => m.subject.startsWith("Rescheduled"))!.subject, new RegExp(T_SHORT(later)));
 });
 
-test("cancelled while the studio's email waits: the studio is still told (a paid booking may need a refund), and so is the client", async () => {
+test("cancelled while both emails wait for the therapist: the studio is still told (a paid booking may need a refund), and so is the client", async () => {
   const w = world({ clientEmails: true, websiteSendsNew: false });
   await seed(w.d);
   w.clock.now += 60_000;
-  const a = w.book({ id: 83, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", scheduledBy: API_USER });
+  const a = w.book({ id: 83, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" }); // booked on Acuity's page: no gender answer yet
   await hook(w, "scheduled", 83);
-  w.clock.now += 2 * 60_000;
+  assert.equal(w.outbox.length, 0);
+  w.clock.now += 60_000;
   w.appts.set(83, { ...a, canceled: true });
   await hook(w, "canceled", 83);
   w.clock.now += 15 * 60_000;
   await reconcile(w.d);
-  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["jo@example.com You're booked", "studio@example.com Cancelled", "jo@example.com Cancelled"]);
+  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["studio@example.com Cancelled", "jo@example.com Cancelled"]);
   const studio = w.outbox.find((m) => m.to[0] === "studio@example.com")!;
   assert.match(studio.text, /cancelled it within minutes, before its New booking email went to you/);
   assert.deepEqual(studio.bcc, ["copy@example.com"]);
@@ -804,6 +807,21 @@ test("booked, moved and cancelled within two minutes, client emails off (the liv
   assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["studio@example.com Cancelled"]);
   assert.match(w.outbox[0].text, /Code TEST100-K7QX/);
   assert.deepEqual(w.outbox[0].bcc, ["copy@example.com"]);
+});
+
+test("a website booking whose therapist answer arrives seconds later: both emails name the therapist", async () => {
+  const w = world({ clientEmails: true, websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 79, appointmentTypeID: REVIVE, calendarID: CAL.biljana, calendar: "Biljana" }); // made in the Acuity frame
+  await hook(w, "scheduled", 79);
+  assert.equal(w.outbox.length, 0, "both wait for the therapist answer");
+  w.clock.now += 5_000;
+  w.appts.set(79, { ...a, forms: gender("Woman or female") }); // the website saves it after payment
+  await hook(w, "changed", 79);
+  assert.deepEqual(w.outbox.map((m) => m.subject.split(":")[0]).sort(), ["New booking", "You're booked"]);
+  assert.match(w.outbox.find((m) => m.subject.startsWith("New booking"))!.text, /Therapist: Biljana/);
+  assert.match(w.outbox.find((m) => m.subject.startsWith("You're booked"))!.text, /with Biljana/);
 });
 
 test("the studio's own bookings never wait for answers", async () => {
