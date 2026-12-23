@@ -183,14 +183,15 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     if (next.cancelNoticed) return { snap: next, changes, note: "cancellation already handled" };
     next.cancelNoticed = true;
     next.announced = true;
-    // A client never told of the booking (still waiting for the therapist) isn't told of its cancellation.
-    const told = !snap?.clientPending;
+    // The client always hears of a cancellation, even one made while their "booked" email still
+    // waited for the therapist: they know they booked, and it confirms the cancel went through.
+    // The studio isn't told of a cancellation if it was never told of the booking.
     const studioTold = !snap?.studioPending;
     next.clientPending = false;
     next.studioPending = false;
     if (held) return { snap: next, changes, note: "a time held for payment was let go" };
-    const client = s.clientEmails && told;
-    if (!studioTold && !client) return { snap: next, changes, note: "cancelled before anyone was told of it" };
+    const client = s.clientEmails;
+    if (!studioTold && !client) return { snap: next, changes, note: "cancelled before the studio was told of it" };
     changes.push({ kind: "cancelled", version: "1", studio: studioTold, client });
     return { snap: next, changes, note: "cancelled" };
   }

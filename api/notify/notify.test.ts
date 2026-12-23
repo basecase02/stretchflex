@@ -798,3 +798,18 @@ function T_SHORT(acuity: string) {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Perth", weekday: "short", day: "numeric", month: "short" }).formatToParts(d).map((x) => [x.type, x.value]));
   return `${p.weekday} ${p.day} ${p.month}`;
 }
+
+test("a client who books on Acuity's page and cancels within minutes still gets Cancelled; the studio, never told, gets nothing", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 85, appointmentTypeID: REVIVE, calendarID: CAL.biljana, calendar: "Biljana", certificate: "BASECASETEST100" });
+  await hook(w, "scheduled", 85);
+  assert.equal(w.outbox.length, 0); // both emails wait: the client's for the gender, the studio's for the questions
+  w.clock.now += 60_000;
+  w.appts.set(85, { ...a, canceled: true });
+  await hook(w, "canceled", 85);
+  w.clock.now += 15 * 60_000;
+  await reconcile(w.d);
+  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["jo@example.com Cancelled"]);
+});
