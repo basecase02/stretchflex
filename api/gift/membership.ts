@@ -61,11 +61,32 @@ const sameName = (a: string, b: string) => {
 export const perthDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: PERTH });
 /** "Wednesday 30 December 2026". */
 export const longDay = (ms: number) => new Date(ms).toLocaleDateString("en-AU", { timeZone: PERTH, weekday: "long", day: "numeric", month: "long", year: "numeric" });
-/** Acuity's times have no zone; they are the studio's (Perth). "2026-12-30 23:59", "2029-12-05", "2026-12-23 00:53:14". */
+/** A code's expiry and a booking's time have no zone; they are the studio's (Perth). "2026-12-30 23:59", "2029-12-05". */
 export function acuityTime(s: unknown, endOfDay = true): number {
   const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(?::(\d{2}))?)?/.exec(String(s ?? ""));
   if (!m) return NaN;
   return Date.parse(`${m[1]}T${m[2] ?? (endOfDay ? "23:59" : "00:00")}:${m[3] ?? "00"}+08:00`);
+}
+/**
+ * When an order was made. Acuity stamps an order with its own clock (US Central), not the studio's:
+ * "2026-12-23 09:12:46" was 11:12 that night in Perth. Read as Perth time it lands 13 or 14 hours early,
+ * which is the day before for anyone who joins in the morning.
+ */
+const ACUITY_CLOCK = "America/Chicago";
+export function orderTime(s: unknown): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(s ?? ""));
+  if (!m) return NaN;
+  const shown = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  // What Acuity's clock reads at a moment, written as if it were UTC.
+  const reads = (ms: number) => {
+    const p: Record<string, string> = {};
+    for (const x of new Intl.DateTimeFormat("en-US", { timeZone: ACUITY_CLOCK, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(ms)) p[x.type] = x.value;
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  };
+  // Start as if the clock were UTC and move by how far off that is; the second pass is for the days the clocks change.
+  let at = shown;
+  for (let i = 0; i < 2; i++) at += shown - reads(at);
+  return at;
 }
 /** A Perth yyyy-mm-dd as the start of that day. */
 const dayStart = (day: string) => Date.parse(`${day}T00:00:00+08:00`);
@@ -214,8 +235,8 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
   // Acuity makes the code with the order; if one isn't there yet, a retry (500) finds it.
   if (plans.some((p) => !codes.some((c) => Number(c.productID) === p.product))) throw new Error(`no code yet for membership order ${id}`);
 
-  const bought = acuityTime(o.time, false);
-  const joined = Number.isFinite(bought) && bought <= now + DAY ? bought : now;
+  const bought = orderTime(o.time);
+  const joined = Number.isFinite(bought) ? Math.min(bought, now) : now;
   const quiet = quietly || (from === "check" && now - joined > 2 * DAY);
   const buyer = lower(o.email);
   // Their memberships already running, and (two in one order) the ones this order has just saved.
