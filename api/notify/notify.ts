@@ -5,7 +5,7 @@
 // retried if sending fails, and its delivery is recorded when SES reports back.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import * as T from "./emails";
-import { decide, differs, fullName, money, perth, perthDay, when, type Appt, type Change, type Snapshot } from "./rules";
+import { decide, differs, fullName, money, perth, perthDay, therapistName, when, type Appt, type Change, type Snapshot } from "./rules";
 
 export type Audience = "studio" | "client" | "ops";
 export type Status = "due" | "sending" | "sent" | "delivered" | "failed" | "bounced" | "given-up";
@@ -21,6 +21,7 @@ export type EmailItem = {
   subject: string;
   text: string;
   html: string;
+  attachments?: T.Attachment[];
   status: Status;
   attempts: number;
   createdAt: string;
@@ -53,7 +54,7 @@ export interface Store {
   emails(pk: string): Promise<EmailItem[]>;
 }
 
-export type Outgoing = { to: string[]; bcc: string[]; replyTo?: string; subject: string; text: string; html: string; kind: string };
+export type Outgoing = { to: string[]; bcc: string[]; replyTo?: string; subject: string; text: string; html: string; kind: string; attachments?: T.Attachment[] };
 
 export type Config = {
   /** The studio's inbox(es) for its notices. */
@@ -90,15 +91,17 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const isEmail = (e: unknown) => EMAIL.test(String(e ?? "").trim());
 /** May this client be emailed? Any real address, unless testing limits it to a few. */
 const clientOk = (d: Deps, e: unknown) => isEmail(e) && (!d.cfg.clientOnlyTo.length || d.cfg.clientOnlyTo.includes(String(e).trim().toLowerCase()));
-export const WEBHOOK_EVENTS = ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "order.completed"] as const;
+// "changed" brings the gender answer (and payments, notes, calendar moves) as soon as they happen.
+export const WEBHOOK_EVENTS = ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "appointment.changed", "order.completed"] as const;
 
 /* ─────────────── Making and sending emails ─────────────── */
 
-function emailFor(c: Change, audience: "studio" | "client", a: Appt, d: Deps): Omit<EmailItem, "pk" | "sk" | "status" | "attempts" | "createdAt"> | null {
+function emailFor(c: Change, audience: "studio" | "client", a: Appt, snap: Snapshot, d: Deps): Omit<EmailItem, "pk" | "sk" | "status" | "attempts" | "createdAt"> | null {
+  const ctx: T.Ctx = { therapist: snap.therapist ?? "", nowMs: d.now(), by: snap.madeBy, sequence: snap.changes };
   const m =
     audience === "studio"
-      ? c.kind === "new" ? T.studioNew(a) : c.kind === "rescheduled" ? T.studioRescheduled(a, c.was!) : T.studioCancelled(a, d.now())
-      : c.kind === "new" ? T.clientBooked(a) : c.kind === "rescheduled" ? T.clientRescheduled(a, c.was!) : T.clientCancelled(a);
+      ? c.kind === "new" ? T.studioNew(a, ctx) : c.kind === "rescheduled" ? T.studioRescheduled(a, c.was!, ctx) : T.studioCancelled(a, ctx)
+      : c.kind === "new" ? T.clientBooked(a, ctx) : c.kind === "rescheduled" ? T.clientRescheduled(a, c.was!, ctx) : T.clientCancelled(a, ctx);
   if (audience === "studio") {
     if (!d.cfg.studioTo.length) return null;
     return { kind: c.kind, audience, to: d.cfg.studioTo, bcc: d.cfg.copyTo, replyTo: isEmail(a.email) ? String(a.email).trim() : undefined, ...m };
@@ -113,7 +116,7 @@ export async function sendItem(d: Deps, pk: string, sk: string): Promise<"sent" 
   const item = await d.store.claim(pk, sk, iso(now), iso(now - 10 * 60_000), d.cfg.maxAttempts);
   if (!item) return "skipped";
   try {
-    const id = await d.send({ to: item.to, bcc: item.bcc, replyTo: item.replyTo, subject: item.subject, text: item.text, html: item.html, kind: item.kind });
+    const id = await d.send({ to: item.to, bcc: item.bcc, replyTo: item.replyTo, subject: item.subject, text: item.text, html: item.html, kind: item.kind, attachments: item.attachments });
     await d.store.sent(pk, sk, id, iso(d.now()));
     d.metric("EmailSent");
     return "sent";
@@ -144,7 +147,7 @@ export async function processAppointment(d: Deps, id: number | string, from: "we
     for (const c of out.changes) {
       for (const audience of ["studio", "client"] as const) {
         if (!c[audience]) continue;
-        const e = emailFor(c, audience, a, d);
+        const e = emailFor(c, audience, a, out.snap, d);
         if (!e) continue;
         const sk = `email#${c.kind}#${c.version}#${audience}`;
         if (await d.store.addEmail({ ...e, pk: key, sk, status: "due", attempts: 0, createdAt: iso(now) })) made.push([key, sk]);
@@ -250,20 +253,26 @@ export async function reconcile(d: Deps) {
   return found;
 }
 
-/** The day-before reminder, once per booking time, for sessions 2 to 24 hours away. */
+/**
+ * The day-before reminder, once per booking time, about 26 hours before: while online changes (open
+ * until 24 hours before) are still possible. Not for sessions booked or moved within those 26 hours:
+ * the "booked" or "new time" email has just told them.
+ */
 async function reminders(d: Deps, list: Appt[]): Promise<number> {
   const now = d.now();
   let n = 0;
   for (const a of list) {
     if (a.canceled) continue;
     const hours = (when(a.datetime) - now) / 3_600_000;
-    if (!(hours > 2 && hours <= 24) || !clientOk(d, a.email)) continue;
+    if (!(hours > 2 && hours <= 26) || !clientOk(d, a.email)) continue;
     const snap = await d.store.snap<Snapshot>(`appt#${a.id}`);
-    if (!snap?.announced) continue;
+    if (!snap?.announced || snap.clientPending || snap.cancelNoticed) continue;
+    const settled = snap.movedAt ? Date.parse(snap.movedAt) : when(a.datetimeCreated);
+    if (when(a.datetime) - settled < 26 * 3_600_000) continue;
     const pk = `appt#${a.id}`;
     const sk = `email#reminder#${a.datetime}#client`;
-    const m = T.clientReminder(a);
-    if (await d.store.addEmail({ pk, sk, kind: "reminder", audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
+    const m = T.clientReminder(a, { therapist: snap.therapist || therapistName(a, snap.madeBy), nowMs: now, by: snap.madeBy });
+    if (await d.store.addEmail({ pk, sk, kind: "reminder", audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
       if ((await sendItem(d, pk, sk)) === "sent") n++;
     }
   }

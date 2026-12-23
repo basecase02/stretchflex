@@ -163,6 +163,7 @@ Resources:
           CLIENT_ONLY_TO: !Ref ClientOnlyTo
           WEBSITE_SENDS_NEW: !Ref WebsiteSendsNew
           WEBHOOK_URL: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
+          ASSET_BASE: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/email
           METRIC_NAMESPACE: !Sub StretchFLEX/${Stage}-notify
           MAX_ATTEMPTS: "5"
 
@@ -190,6 +191,13 @@ Resources:
       RouteKey: POST /acuity
       Target: !Sub integrations/${NotifyIntegration}
 
+  NotifyLogoRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref NotifyApi
+      RouteKey: GET /email/logo.png
+      Target: !Sub integrations/${NotifyIntegration}
+
   NotifyStage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
@@ -204,7 +212,7 @@ Resources:
       FunctionName: !Ref NotifyFunction
       Action: lambda:InvokeFunction
       Principal: apigateway.amazonaws.com
-      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${NotifyApi}/*/POST/acuity
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${NotifyApi}/*/*
 
   # ── What happened to each email: SES → SNS → the function ────────────────────
   NotifyConfigSet:

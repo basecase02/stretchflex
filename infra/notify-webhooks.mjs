@@ -1,7 +1,7 @@
 // Acuity's webhooks for the new email system.
 // usage: node infra/notify-webhooks.mjs list|on|off     (STAGE=test by default, AWS_PROFILE=basecase02)
 //   list  every webhook on the Acuity account, ours marked
-//   on    registers the four ours that are missing (booked, rescheduled, cancelled, order paid)
+//   on    registers ours that are missing (booked, rescheduled, cancelled, changed, order paid)
 //   off   removes ours (others are never touched)
 // Webhooks made through the API are signed with the API key that made them: the key the system checks.
 import { execFileSync } from "node:child_process";
@@ -10,7 +10,8 @@ const STAGE = process.env.STAGE || "test";
 const PROFILE = process.env.AWS_PROFILE || "basecase02";
 const REGION = process.env.AWS_REGION || "ap-southeast-2";
 const KEYS_ENV = process.env.KEYS_ENV || "prod";
-const EVENTS = ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "order.completed"];
+// Keep in step with WEBHOOK_EVENTS in api/notify/notify.ts (the hourly check alarms on any missing).
+const EVENTS = ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "appointment.changed", "order.completed"];
 
 const aws = (...args) => execFileSync("aws", [...args, "--profile", PROFILE, "--region", REGION, "--output", "text"], { encoding: "utf8", env: { ...process.env, MSYS_NO_PATHCONV: "1" } }).trim();
 const param = (name) => aws("ssm", "get-parameter", "--name", `/raymancini/${KEYS_ENV}/stretchflex/${name}`, "--with-decryption", "--query", "Parameter.Value");

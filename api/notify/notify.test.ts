@@ -253,17 +253,22 @@ test("with client emails on: the client gets Booked, Changed, Cancelled and a re
   w.clock.now += 60_000;
   const a = w.book({ id: 13, scheduledBy: "stretchflexperth@gmail.com" });
   await hook(w, "scheduled", 13);
-  assert.deepEqual(w.outbox.map((m) => [m.to[0], m.subject.split(":")[0]]), [["jo@example.com", "Booked"]]);
+  assert.deepEqual(w.outbox.map((m) => [m.to[0], m.subject.split(":")[0]]), [["jo@example.com", "You're booked"]]);
   assert.equal(w.outbox[0].replyTo, "studio@example.com");
-  assert.match(w.outbox[0].html, /Change or cancel/);
+  assert.match(w.outbox[0].html, /Reschedule or cancel/);
+  assert.match(w.outbox[0].html, /acuityscheduling\.com\/schedule\.php/);
+  assert.match(w.outbox[0].text, /You can reschedule or cancel online until /);
 
-  w.appts.set(13, { ...a, datetime: acuityTime(w.clock.now + 20 * HOUR) });
+  w.appts.set(13, { ...a, datetime: acuityTime(w.clock.now + 30 * HOUR) });
   await hook(w, "rescheduled", 13);
-  assert.deepEqual(subjects(w).slice(1).map((s) => s.split(":")[0]).sort(), ["Changed", "Rescheduled"]);
+  assert.deepEqual(subjects(w).slice(1).map((s) => s.split(":")[0]).sort(), ["New time", "Rescheduled"]);
 
-  w.clock.now += 10 * 60_000;
-  await reconcile(w.d); // 20 hours away: the reminder
+  w.clock.now += 5 * HOUR;
+  await reconcile(w.d); // 25 hours away: the reminder, while online changes are still open
   await reconcile(w.d); // and only once
+  const reminder = w.outbox.find((m) => m.subject.startsWith("Tomorrow"))!;
+  assert.match(reminder.text, /online until/);
+  assert.equal(reminder.replyTo, "studio@example.com"); // a reply reaches the studio, not the sending address
   assert.equal(subjects(w).filter((s) => s.startsWith("Tomorrow")).length, 1);
 
   w.appts.set(13, { ...w.appts.get(13)!, canceled: true });
@@ -313,7 +318,7 @@ test("cancelled: the studio is told the notice given and what the policy says", 
   await hook(w, "canceled", 16);
   const c = w.outbox.filter((m) => m.subject.startsWith("Cancelled"));
   assert.equal(c.length, 1);
-  assert.match(c[0].text, /about 30 hours before/);
+  assert.match(c[0].text, /About 30 hours before/);
   assert.match(c[0].text, /24 to 48 hours' notice/);
   assert.match(c[0].text, /refund is due, give it in Square/);
 });
@@ -475,8 +480,8 @@ test("SES reports: delivered and bounced are recorded on the email", async () =>
 test("webhook health: missing or disabled webhooks are reported", async () => {
   const w = world();
   assert.equal((await webhookHealth(w.d)).ok, false);
-  for (const event of ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "order.completed"]) w.hooks.push({ event, target: w.d.cfg.webhookUrl, status: "active" });
-  assert.deepEqual(await webhookHealth(w.d), { ok: true, text: "all on (4)" });
+  for (const event of ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "appointment.changed", "order.completed"]) w.hooks.push({ event, target: w.d.cfg.webhookUrl, status: "active" });
+  assert.deepEqual(await webhookHealth(w.d), { ok: true, text: "all on (5)" });
   w.hooks[1].status = "disabled";
   const h = await webhookHealth(w.d);
   assert.equal(h.ok, false);
@@ -517,14 +522,12 @@ test("while testing, client emails reach only the listed test address", async ()
   w.book({ id: 41, firstName: "Basecasetest1", lastName: "Test", email: "Info+Basecasetest1@basecasetech.com.au" });
   await hook(w, "scheduled", 40);
   await hook(w, "scheduled", 41);
-  const toClients = w.outbox.filter((m) => m.subject.startsWith("Booked"));
+  const toClients = w.outbox.filter((m) => m.subject.startsWith("You're booked"));
   assert.equal(toClients.length, 1);
   assert.deepEqual(toClients[0].to, ["Info+Basecasetest1@basecasetech.com.au"]);
   assert.equal(w.outbox.filter((m) => m.subject.startsWith("New booking")).length, 2); // the studio hears of both
   // No reminder for the real client either.
-  w.appts.set(40, { ...w.appts.get(40)!, datetime: acuityTime(w.clock.now + 20 * HOUR) });
-  w.appts.set(41, { ...w.appts.get(41)!, datetime: acuityTime(w.clock.now + 21 * HOUR) });
-  w.clock.now += 10 * 60_000;
+  w.clock.now += 47 * HOUR; // both sessions now 25 hours away
   await reconcile(w.d);
   assert.deepEqual(w.outbox.filter((m) => m.subject.startsWith("Tomorrow")).map((m) => m.to[0]), ["Info+Basecasetest1@basecasetech.com.au"]);
   assert.equal(w.outbox.filter((m) => m.to[0] === "jo@example.com").length, 0);
@@ -559,4 +562,115 @@ test("self-test: Amazon's test mailboxes are logged, and their bounce raises no 
   assert.deepEqual(log.map((e) => e.status).sort(), ["bounced", "complaint", "delivered"]);
   assert.deepEqual(log.find((e) => e.email.includes("complaint"))!.delivery, { "complaint@simulator.amazonses.com": "complaint" });
   assert.ok(!w.metrics.includes("EmailBounced") && !w.metrics.includes("EmailComplaint"));
+});
+
+/* ─────────────── Therapists: women with Biljana, everyone else with Ray ─────────────── */
+
+const REVIVE = 100593536; // a stretch session
+const CAL = { biljana: 14862428, ray: 14862429, stretchflex: 14880151 };
+const gender = (value: string) => [{ id: 3450295, name: "Your therapist", values: [{ fieldID: 19581389, name: "How do you describe your gender?", value }] }];
+
+test("website booking: the calendar the gender step chose names the therapist, and survives a move to StretchFLEX", async () => {
+  const w = world({ clientEmails: true, websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 50, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", scheduledBy: API_USER });
+  await hook(w, "scheduled", 50);
+  const booked = w.outbox.find((m) => m.subject.startsWith("You're booked"))!;
+  assert.match(booked.text, /The Revive Stretch, 30 minutes, with Ray/);
+  assert.match(w.outbox.find((m) => m.subject.startsWith("New booking"))!.text, /Therapist: Ray/);
+  // The live server's unanswered check moves it to StretchFLEX: nothing sent, and Ray is remembered.
+  w.appts.set(50, { ...a, calendarID: CAL.stretchflex, calendar: "StretchFLEX" });
+  await hook(w, "changed", 50);
+  assert.equal(w.outbox.length, 2);
+  w.appts.set(50, { ...w.appts.get(50)!, datetime: acuityTime(w.clock.now + 96 * HOUR) });
+  await hook(w, "rescheduled", 50);
+  assert.match(w.outbox.find((m) => m.subject.startsWith("New time"))!.text, /with Ray/);
+});
+
+test("a gender answer applies the rule, and the studio is told when the calendar disagrees", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 51, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", forms: gender("Woman or female") });
+  await hook(w, "scheduled", 51);
+  assert.match(w.outbox.find((m) => m.subject.startsWith("You're booked"))!.text, /with Biljana/);
+  const studio = w.outbox.find((m) => m.subject.startsWith("New booking"))!;
+  assert.match(studio.text, /Therapist: Biljana/);
+  assert.match(studio.text, /Calendar: Ray \(should be Biljana\)/);
+  assert.match(studio.text, /How do you describe your gender\?: Woman or female/);
+});
+
+test("booked straight in Acuity's scheduler: the client's email waits for the gender answer (studio told at once)", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 52, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" });
+  await hook(w, "scheduled", 52);
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["New booking"]);
+  assert.match(w.outbox[0].text, /Therapist: Not known yet/);
+  // The answer arrives (Acuity's "changed" webhook): now the client hears, with the right therapist.
+  w.clock.now += 2 * 60_000;
+  w.appts.set(52, { ...a, forms: gender("Woman or female"), calendarID: CAL.biljana, calendar: "Biljana" });
+  await hook(w, "changed", 52);
+  const booked = w.outbox.filter((m) => m.subject.startsWith("You're booked"));
+  assert.equal(booked.length, 1);
+  assert.match(booked[0].text, /with Biljana/);
+  await hook(w, "changed", 52);
+  assert.equal(w.outbox.filter((m) => m.subject.startsWith("You're booked")).length, 1);
+});
+
+test("no gender answer after 10 minutes: the client's email goes without a name", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 53, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" });
+  await hook(w, "scheduled", 53);
+  w.clock.now += 5 * 60_000;
+  w.appts.set(53, { ...a, calendarID: CAL.stretchflex, calendar: "StretchFLEX" }); // the unanswered check moved it
+  await reconcile(w.d);
+  assert.equal(w.outbox.filter((m) => m.subject.startsWith("You're booked")).length, 0);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  const booked = w.outbox.filter((m) => m.subject.startsWith("You're booked"));
+  assert.equal(booked.length, 1);
+  assert.doesNotMatch(booked[0].text, /with (Ray|Biljana)/);
+  assert.match(booked[0].text, /We'll be in touch to confirm your therapist/);
+});
+
+test("the studio's own booking on Biljana's calendar names Biljana at once", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 54, appointmentTypeID: REVIVE, calendarID: CAL.biljana, calendar: "Biljana", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 54);
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["You're booked"]);
+  assert.match(w.outbox[0].text, /with Biljana/);
+});
+
+test("the booked email carries a calendar file and a Google Calendar link", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 55, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", scheduledBy: "stretchflexperth@gmail.com", datetime: "2027-01-20T10:30:00+0800" });
+  await hook(w, "scheduled", 55);
+  const m = w.outbox[0];
+  const ics = m.attachments?.[0];
+  assert.equal(ics?.name, "stretchflex-booking.ics");
+  assert.match(ics!.content, /UID:acuity-55@stretchflex\.au/);
+  assert.match(ics!.content, /DTSTART:20270120T023000Z\r\nDTEND:20270120T030000Z/);
+  assert.match(m.html, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
+  assert.match(m.subject, /^You're booked: The Revive Stretch, Wed 20 Jan at 10:30 am$/);
+});
+
+test("no reminder for a session booked within 26 hours of it", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 56, scheduledBy: "stretchflexperth@gmail.com", datetime: acuityTime(w.clock.now + 20 * HOUR) });
+  await hook(w, "scheduled", 56);
+  assert.match(w.outbox[0].text, /Online changes close 24 hours before a session/);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.filter((m) => m.subject.startsWith("Tomorrow") || m.subject.startsWith("Today")).length, 0);
 });

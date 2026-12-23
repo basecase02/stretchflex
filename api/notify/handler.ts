@@ -1,5 +1,6 @@
 // The new system's Lambda. It is called:
 //   by Acuity's webhooks     HTTP POST /acuity          a booking or order changed
+//   by mail apps             HTTP GET /email/logo.png   the logo in the emails
 //   by SES, through SNS      { Records: [Sns] }         an email was delivered, bounced or complained about
 //   by the schedules         { action: "check" }        every 10 minutes: compare Acuity with what we know
 //                            { action: "daily" }        7 am Perth: yesterday's summary
@@ -11,6 +12,7 @@
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { daily, emailLog, processAppointment, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { LOGO_PNG } from "./logo";
 import { dynamoStore } from "./store";
 
 const env = (name: string) => process.env[name] ?? "";
@@ -74,7 +76,12 @@ export const deps = (): Deps => ({
         FromEmailAddress: env("MAIL_FROM"),
         Destination: { ToAddresses: m.to, BccAddresses: m.bcc.length ? m.bcc : undefined },
         ReplyToAddresses: m.replyTo ? [m.replyTo] : undefined,
-        Content: { Simple: { Subject: { Data: [env("SUBJECT_PREFIX").trim(), m.subject].filter(Boolean).join(" "), Charset: "UTF-8" }, Body: { Text: { Data: m.text, Charset: "UTF-8" }, Html: { Data: m.html, Charset: "UTF-8" } } } },
+        Content: { Simple: { Subject: { Data: [env("SUBJECT_PREFIX").trim(), m.subject].filter(Boolean).join(" "), Charset: "UTF-8" }, Body: { Text: { Data: m.text, Charset: "UTF-8" }, Html: { Data: m.html, Charset: "UTF-8" } },
+            Attachments: m.attachments?.length
+              ? m.attachments.map((x) => ({ FileName: x.name, ContentType: x.type, RawContent: Buffer.from(x.content, "utf8"), ContentDisposition: "ATTACHMENT" as const }))
+              : undefined,
+          },
+        },
         ConfigurationSetName: env("CONFIG_SET") || undefined,
         EmailTags: [{ Name: "kind", Value: m.kind.replace(/[^A-Za-z0-9_-]/g, "-") || "email" }],
       }),
@@ -112,6 +119,8 @@ export async function handler(event: HttpEvent | SnsEvent | Action) {
     const method = event.requestContext.http.method;
     const path = event.rawPath ?? event.requestContext.http.path ?? "";
     const reply = (status: number, body: Record<string, unknown>) => ({ statusCode: status, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (method === "GET" && /\/email\/logo\.png$/.test(path))
+      return { statusCode: 200, headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" }, body: LOGO_PNG, isBase64Encoded: true };
     if (method !== "POST" || !/\/acuity$/.test(path)) return reply(404, { error: "not found" });
     const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString("utf8") : event.body ?? "";
     const signature = Object.entries(event.headers ?? {}).find(([k]) => k.toLowerCase() === "x-acuity-signature")?.[1] ?? "";
