@@ -1,0 +1,416 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  StretchFLEX (prod) alerts. Emails AlertEmail when a live service fails: booking emails,
+  booking times and holds, quick questions, gift certificates, the scheduled checks, the
+  website, the contact form and email sending. A stack of its own: it watches the live
+  stack (raymancini-stretchflex-prod) and changes nothing in it.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: info@basecasetech.com.au
+  GiftFunction:
+    Type: String
+    Default: raymancini-stretchflex-prod-gift
+  WebFunction:
+    Type: String
+    Default: raymancini-stretchflex-prod-web
+  ContactFunction:
+    Type: String
+    Default: raymancini-stretchflex-prod-contact
+  WebApiId:
+    Type: String
+    Default: v2ckzmiocc
+    Description: The HTTP API behind stretchflex.au (pages, contact form, booking and gift requests).
+
+Resources:
+  # ── Where alerts go ──────────────────────────────────────────────────────────
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: raymancini-stretchflex-prod-alerts
+      DisplayName: StretchFLEX alerts
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # ── Errors the servers log (console.error), sorted by what they break ───────
+  # Gift server log lines look like "<time>\t<request id>\tERROR\t<label> ...".
+  # The labels are the first words of the live code's console.error calls (as deployed 23 Dec 2026).
+  # If the code gets a new label, GiftOtherErrors catches it until it is added to a group here.
+  BookingEmailErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1=paid || w1=studio || w1=basecase || w1=booking || w1=left || w1=stuck, w2=email || w2=booking || w2=details || w2=alert || w2=mail, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: BookingEmailErrors, MetricValue: "1" }
+
+  BookingEmailErrorsTherapist:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1=assign, w2=therapist, w3=email, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: BookingEmailErrors, MetricValue: "1" }
+
+  BookingTimesErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1=hold || w1=times || w1=days || w1=\"unfinished,\", ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: BookingTimesErrors, MetricValue: "1" }
+
+  QuestionsErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1=assign || w1=keep || w1=gender || w1=answers || w1=unanswered || w1=\"unanswered,\", ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: QuestionsErrors, MetricValue: "1" }
+
+  GiftErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1=checkout || w1=acuity || w1=receipt || w1=deliver || w1=sweep || w1=payment || w1=delete || w1=book || w1=finish, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: GiftErrors, MetricValue: "1" }
+
+  GiftErrorsPaid:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1=paid, w2=code || w2=note, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: GiftErrors, MetricValue: "1" }
+
+  # Anything logged as an error that the filters above don't name: unlabelled errors, database
+  # failures, and any new label added to the code later.
+  GiftOtherErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=ERROR, w1!=paid && w1!=studio && w1!=basecase && w1!=booking && w1!=left && w1!=stuck && w1!=assign && w1!=hold && w1!=times && w1!=days && w1!=\"unfinished,\" && w1!=keep && w1!=gender && w1!=answers && w1!=unanswered && w1!=\"unanswered,\" && w1!=checkout && w1!=acuity && w1!=receipt && w1!=deliver && w1!=sweep && w1!=payment && w1!=delete && w1!=book && w1!=finish, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: GiftOtherErrors, MetricValue: "1" }
+
+  WebLoggedErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${WebFunction}
+      FilterPattern: "[ts, rid, level=ERROR, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: WebLoggedErrors, MetricValue: "1" }
+
+  ContactLoggedErrors:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${ContactFunction}
+      FilterPattern: "[ts, rid, level=ERROR, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: ContactLoggedErrors, MetricValue: "1" }
+
+  # ── Alarms. Each emails once when it starts failing, and again when it's back to normal. ──
+  BookingEmailsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: booking emails failing"
+      AlarmDescription: |-
+        WHAT FAILED: an email about a booking couldn't be sent. This covers the client's "Booked" confirmation, the studio's "New booking" email (and the Basecase copy), the client's booking details when the quick questions go unanswered, the studio's "Unfinished booking" alert and "Paid booking needs adding by hand".
+        SERVICE AFFECTED: gift and booking server (Lambda raymancini-stretchflex-prod-gift) sending through Amazon SES.
+        IMPACT: the client or the studio may not know about a booking. The server retries every minute for up to a day.
+        WHAT TO DO: open the gift server's logs (CloudWatch, /aws/lambda/raymancini-stretchflex-prod-gift), find lines starting "paid email", "studio booking", "booking details" or "left alert", and tell the studio about any booking named there.
+      Namespace: StretchFLEX/prod
+      MetricName: BookingEmailErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  BookingTimesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: booking times or holds failing"
+      AlarmDescription: |-
+        WHAT FAILED: the website couldn't load free times or days from Acuity, hold the time a client chose, or check whether a held booking was paid.
+        SERVICE AFFECTED: gift and booking server (Lambda raymancini-stretchflex-prod-gift) and the Acuity API.
+        IMPACT: clients may see no times, be told a time has just been taken, or a paid booking may not be picked up (so no emails go out for it).
+        WHAT TO DO: check the logs (/aws/lambda/raymancini-stretchflex-prod-gift) for lines starting "hold", "hold sweep", "times" or "days". One "not far enough in advance" error is a client choosing a time too soon; several in a row mean Acuity or the server is failing. Try booking on stretchflex.au.
+      Namespace: StretchFLEX/prod
+      MetricName: BookingTimesErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  QuestionsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: quick questions or therapist assignment failing"
+      AlarmDescription: |-
+        WHAT FAILED: a client's answers to the quick questions couldn't be saved on their Acuity booking, or the booking couldn't be moved to the right therapist (or kept under StretchFLEX).
+        SERVICE AFFECTED: gift and booking server (Lambda raymancini-stretchflex-prod-gift) and the Acuity API.
+        IMPACT: the therapist may not see the client's answers, or the booking may sit with the wrong therapist. The studio is emailed when it can't be fixed automatically.
+        WHAT TO DO: check the logs (/aws/lambda/raymancini-stretchflex-prod-gift) for lines starting "answers", "gender", "assign therapist", "keep under StretchFLEX" or "unanswered", and check that booking in Acuity.
+      Namespace: StretchFLEX/prod
+      MetricName: QuestionsErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  GiftsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: gift certificates or card checkout failing"
+      AlarmDescription: |-
+        WHAT FAILED: buying a gift certificate, matching its payment in Acuity, emailing it to the recipient, sending the buyer's receipt, or the website's card checkout.
+        SERVICE AFFECTED: gift and booking server (Lambda raymancini-stretchflex-prod-gift), Square, the Acuity API and Amazon SES.
+        IMPACT: a buyer may have paid without the certificate or receipt being sent. The server retries every 10 minutes and emails the studio if a gift can't be sent.
+        WHAT TO DO: check the logs (/aws/lambda/raymancini-stretchflex-prod-gift) for lines starting "checkout", "acuity", "deliver", "receipt", "sweep", "paid code" or "delete".
+      Namespace: StretchFLEX/prod
+      MetricName: GiftErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  GiftOtherAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: gift and booking server, other errors"
+      AlarmDescription: |-
+        WHAT FAILED: the gift and booking server logged an error the other StretchFLEX alarms don't cover: an unlabelled error (often a database or Acuity failure while answering the website), a rate-limit or lock failure, or a new kind of error added to the code.
+        SERVICE AFFECTED: gift and booking server (Lambda raymancini-stretchflex-prod-gift) and its DynamoDB tables.
+        IMPACT: a website request may have failed (bookings, gifts or the studio's page).
+        WHAT TO DO: check the logs (/aws/lambda/raymancini-stretchflex-prod-gift) for ERROR lines around the time of this alarm.
+      Namespace: StretchFLEX/prod
+      MetricName: GiftOtherErrors
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  GiftCrashAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: gift and booking server crashed"
+      AlarmDescription: |-
+        WHAT FAILED: the gift and booking server stopped with an error, timed out or was throttled by AWS.
+        SERVICE AFFECTED: Lambda raymancini-stretchflex-prod-gift (bookings, gift certificates, the studio's page and the scheduled checks).
+        IMPACT: website booking and gift requests, booking emails and the every-minute checks may be failing.
+        WHAT TO DO: check the logs (/aws/lambda/raymancini-stretchflex-prod-gift) for "Task timed out" or "Invoke Error", and the Lambda's Monitor tab.
+      Metrics:
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{ Name: FunctionName, Value: !Ref GiftFunction }] }
+            Period: 300
+            Stat: Sum
+        - Id: throttles
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{ Name: FunctionName, Value: !Ref GiftFunction }] }
+            Period: 300
+            Stat: Sum
+        - Id: failed
+          Label: Crashes, timeouts and throttles
+          Expression: FILL(errors, 0) + FILL(throttles, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  ScheduledChecksAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: scheduled checks stopped running"
+      AlarmDescription: |-
+        WHAT FAILED: the gift and booking server has hardly run for 10 minutes. It normally runs every minute.
+        SERVICE AFFECTED: EventBridge Scheduler (raymancini-stretchflex-prod-gift-unanswered, -gift-sweep, -gift-midnight) and Lambda raymancini-stretchflex-prod-gift.
+        IMPACT: while it is stopped, no booking emails go out, unpaid held times aren't released, unanswered bookings aren't moved, unfinished-booking alerts aren't sent and gift certificates aren't delivered.
+        WHAT TO DO: check the schedules are enabled in EventBridge Scheduler and that the Lambda exists and runs.
+      Namespace: AWS/Lambda
+      MetricName: Invocations
+      Dimensions: [{ Name: FunctionName, Value: !Ref GiftFunction }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 3
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  WebsiteAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: website returning server errors"
+      AlarmDescription: |-
+        WHAT FAILED: stretchflex.au answered with a server error (5xx).
+        SERVICE AFFECTED: API Gateway HTTP API behind stretchflex.au (v2ckzmiocc), which serves the pages and passes on the contact form, booking and gift requests.
+        IMPACT: visitors may see an error page, or a booking, gift or contact step may fail. The more specific StretchFLEX alarms usually say which part.
+        WHAT TO DO: open stretchflex.au and try the step that failed; check the web, gift and contact server logs in CloudWatch.
+      Namespace: AWS/ApiGateway
+      MetricName: 5xx
+      Dimensions: [{ Name: ApiId, Value: !Ref WebApiId }]
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  WebServerAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: website page server failing"
+      AlarmDescription: |-
+        WHAT FAILED: the server that sends the website's pages crashed, timed out, was throttled or logged an error.
+        SERVICE AFFECTED: Lambda raymancini-stretchflex-prod-web (pages of stretchflex.au, read from the S3 site bucket).
+        IMPACT: pages may not load.
+        WHAT TO DO: open stretchflex.au; check the logs (/aws/lambda/raymancini-stretchflex-prod-web).
+      Metrics:
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{ Name: FunctionName, Value: !Ref WebFunction }] }
+            Period: 300
+            Stat: Sum
+        - Id: throttles
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{ Name: FunctionName, Value: !Ref WebFunction }] }
+            Period: 300
+            Stat: Sum
+        - Id: logged
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: StretchFLEX/prod, MetricName: WebLoggedErrors }
+            Period: 300
+            Stat: Sum
+        - Id: failed
+          Label: Crashes, timeouts, throttles and logged errors
+          Expression: FILL(errors, 0) + FILL(throttles, 0) + FILL(logged, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  ContactAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: contact form failing"
+      AlarmDescription: |-
+        WHAT FAILED: the contact form server crashed, timed out, was throttled or logged an error.
+        SERVICE AFFECTED: Lambda raymancini-stretchflex-prod-contact, which emails enquiries to info@stretchflex.au through Amazon SES.
+        IMPACT: an enquiry from the website may not have reached the studio.
+        WHAT TO DO: check the logs (/aws/lambda/raymancini-stretchflex-prod-contact) and send a test enquiry from stretchflex.au.
+      Metrics:
+        - Id: errors
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Errors, Dimensions: [{ Name: FunctionName, Value: !Ref ContactFunction }] }
+            Period: 300
+            Stat: Sum
+        - Id: throttles
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{ Name: FunctionName, Value: !Ref ContactFunction }] }
+            Period: 300
+            Stat: Sum
+        - Id: logged
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: StretchFLEX/prod, MetricName: ContactLoggedErrors }
+            Period: 300
+            Stat: Sum
+        - Id: failed
+          Label: Crashes, timeouts, throttles and logged errors
+          Expression: FILL(errors, 0) + FILL(throttles, 0) + FILL(logged, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  BounceRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: email bounce rate high (whole AWS account)"
+      AlarmDescription: |-
+        WHAT FAILED: 5% or more of emails sent from this AWS account are bouncing.
+        SERVICE AFFECTED: Amazon SES for the whole account (stretchflex.au, wbw.life and tribewellnessco.com.au all send from it).
+        IMPACT: AWS reviews accounts at 5% and can pause sending at 10%. If sending is paused, no StretchFLEX booking, gift or contact emails go out.
+        WHAT TO DO: check SES > Reputation metrics and the suppression list for the addresses bouncing.
+      Namespace: AWS/SES
+      MetricName: Reputation.BounceRate
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0.05
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+  ComplaintRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: email complaint rate high (whole AWS account)"
+      AlarmDescription: |-
+        WHAT FAILED: 0.1% or more of emails sent from this AWS account are being marked as spam.
+        SERVICE AFFECTED: Amazon SES for the whole account (stretchflex.au, wbw.life and tribewellnessco.com.au all send from it).
+        IMPACT: AWS reviews accounts at 0.1% and can pause sending at 0.5%. If sending is paused, no StretchFLEX booking, gift or contact emails go out.
+        WHAT TO DO: check SES > Reputation metrics and which emails are being reported.
+      Namespace: AWS/SES
+      MetricName: Reputation.ComplaintRate
+      Statistic: Maximum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0.001
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: [!Ref AlertTopic]
+
+Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopic
