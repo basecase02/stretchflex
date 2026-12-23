@@ -12,6 +12,7 @@
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { daily, emailLog, processAppointment, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { testMark } from "./emails";
 import { LOGO_PNG } from "./logo";
 import { dynamoStore } from "./store";
 
@@ -70,7 +71,9 @@ export const deps = (): Deps => ({
   acuityKey: () => param(env("ACUITY_KEY_PARAM")),
   apiUser,
   store: dynamoStore(env("TABLE")),
-  async send(m) {
+  async send(mail) {
+    // In test mode (a subject prefix is set) every email also carries a bold TEST bar.
+    const m = env("SUBJECT_PREFIX").trim() ? testMark(mail) : mail;
     const r = await ses.send(
       new SendEmailCommand({
         FromEmailAddress: env("MAIL_FROM"),

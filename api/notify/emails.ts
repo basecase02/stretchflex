@@ -598,3 +598,16 @@ export function dailySummary(r: DayReport): Mail {
 function tidy(lines: string[]) {
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
+
+/**
+ * Marks an email as a test, while the system runs in test mode (a subject prefix is set): a bold red
+ * bar at the top of the design and a line at the top of the text. Real emails never carry it.
+ */
+export function testMark<M extends { html: string; text: string }>(m: M): M {
+  const say = "TEST EMAIL: not a real booking. Sent by the new StretchFLEX email system while it is tested.";
+  const bar =
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${RED};"><tr>` +
+    `<td style="padding:14px 16px;text-align:center;font:700 17px/1.35 Arial,Helvetica,sans-serif;color:#ffffff;">${say}</td></tr></table>`;
+  const html = /<body[^>]*>/i.test(m.html) ? m.html.replace(/<body[^>]*>/i, (b) => b + bar) : bar + m.html;
+  return { ...m, html, text: `*** ${say} ***\n\n${m.text}` };
+}

@@ -5,6 +5,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { daily, processAppointment, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
 import type { Appt } from "./rules";
+import { clientBooked, testMark } from "./emails";
 
 const KEY = "test-api-key";
 const API_USER = "info@basecasetech.com.au";
@@ -673,4 +674,14 @@ test("no reminder for a session booked within 26 hours of it", async () => {
   w.clock.now += 10 * 60_000;
   await reconcile(w.d);
   assert.equal(w.outbox.filter((m) => m.subject.startsWith("Tomorrow") || m.subject.startsWith("Today")).length, 0);
+});
+
+test("test mode: every email carries a bold TEST bar at the top, and real ones never do", () => {
+  const a = { id: 77, datetime: "2027-01-14T10:30:00+0800", datetimeCreated: "2027-01-10T19:00:00-0600", calendarID: 14862428, appointmentTypeID: 100593536, duration: "30", firstName: "Basecasetest1", lastName: "Test", email: "t@example.com", confirmationPage: "https://app.acuityscheduling.com/schedule.php?owner=1&action=appt&id%5B%5D=77" } as Appt;
+  const real = clientBooked(a, { therapist: "Biljana", nowMs: Date.parse("2027-01-11T01:00:00Z"), by: "client" });
+  assert.doesNotMatch(real.html + real.text, /TEST EMAIL/);
+  const t = testMark(real);
+  assert.match(t.html, /<body[^>]*><table[^>]*background:#ef4036[^>]*><tr><td[^>]*font:700[^>]*>TEST EMAIL: not a real booking/);
+  assert.match(t.text, /^\*\*\* TEST EMAIL: not a real booking/);
+  assert.equal(t.subject, real.subject);
 });
