@@ -102,14 +102,17 @@ export const isStretch = (a: Appt) => STRETCH_TYPES.includes(Number(a.appointmen
  * The therapist to name in emails ("" when it isn't known). On the website the gender question comes
  * first and only that therapist's times are shown, so the calendar a booking is made on is the
  * therapist (women with Biljana, everyone else with Ray). A gender answer on the booking applies the
- * same rule. The studio's own bookings: the calendar it chose. If the booking later moves to a
- * calendar with no therapist (StretchFLEX), the one known before is kept.
+ * same rule. The studio's own bookings: the calendar it chose. A client booking straight on Acuity's
+ * page with no gender answer is never named from its calendar: Acuity puts them with whoever is free.
+ * If the booking later moves to a calendar with no therapist (StretchFLEX), the one known before is kept.
  */
 export function therapistName(a: Appt, by: Maker, known = ""): string {
   const cal = Number(a.calendarID);
   const onCalendar = cal === BILJANA.calendar ? BILJANA.name : cal === RAY.calendar ? RAY.name : "";
   const gender = isStretch(a) && by !== "studio" ? answer(a, FIELDS.gender) : "";
-  return (gender ? therapistFor(gender).name : "") || onCalendar || known;
+  if (gender) return therapistFor(gender).name;
+  if (by === "client") return known;
+  return onCalendar || known;
 }
 
 /** How long a client's "booked" email waits for the gender answer before going without a therapist's name. */

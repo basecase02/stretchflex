@@ -685,3 +685,20 @@ test("test mode: every email carries a bold TEST bar at the top, and real ones n
   assert.match(t.text, /^\*\*\* TEST EMAIL: not a real booking/);
   assert.equal(t.subject, real.subject);
 });
+
+test("a client booking on Acuity's page that Acuity put on Ray's calendar is never named Ray", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 78, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", certificate: "BASECASETEST100" }); // paid by code: the live check doesn't move it
+  await hook(w, "scheduled", 78);
+  const studio = w.outbox.find((m) => m.subject.startsWith("New booking"))!;
+  assert.match(studio.text, /Not known yet \(no gender answer\)/);
+  assert.match(studio.text, /Acuity chose this calendar: please confirm the therapist with the client/);
+  w.clock.now += 11 * 60_000;
+  await reconcile(w.d);
+  const booked = w.outbox.filter((m) => m.subject.startsWith("You're booked"));
+  assert.equal(booked.length, 1);
+  assert.doesNotMatch(booked[0].text + booked[0].html, /with (Ray|Biljana)|Your therapist: (Ray|Biljana)/);
+  assert.match(booked[0].text, /We'll be in touch to confirm your therapist/);
+});

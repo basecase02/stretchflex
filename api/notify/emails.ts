@@ -447,7 +447,10 @@ ${list
 /** The studio's facts in reading order: who, how to reach them, what, when, with whom, then the rest. */
 function studioRows(a: Appt, c: Ctx, at: Row, extra: Row[]): Row[] {
   const cal = clean(a.calendar, 60);
-  const calNote = cal && cal !== c.therapist ? (c.therapist ? `${cal} (should be ${c.therapist})` : `${cal} (no therapist yet)`) : "";
+  const byAcuity = /^(Biljana|Ray)$/.test(cal);
+  const calNote = cal && cal !== c.therapist
+    ? c.therapist ? `${cal} (should be ${c.therapist})` : byAcuity ? `${cal} (Acuity chose this calendar: please confirm the therapist with the client)` : `${cal} (no therapist yet)`
+    : "";
   const phone = clean(a.phone, 30);
   const email = clean(a.email, 120);
   return [
