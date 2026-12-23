@@ -25,7 +25,7 @@ const ICONS = {
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.200v.1"/>',
   eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="3"/>',
 };
-export const icon = (name: keyof typeof ICONS) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
+const icon = (name: keyof typeof ICONS) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
 const STYLE = `
 @font-face{font-family:Albert;font-weight:400;font-display:swap;src:url(${PATH}/font-400) format("truetype")}
@@ -78,14 +78,6 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 .enter{grid-template-columns:1fr}.enter .pic{display:none}.enter .side{align-content:start;padding-top:48px}.share i{display:none}.day i{width:100%}}
 @media(min-width:1041px){.people{table-layout:fixed}.people th:nth-child(1){width:17%}.people th:nth-child(2){width:25%}.people th:nth-child(3){width:20%}.people th:nth-child(4){width:13%}.people th:nth-child(5){width:10%}.leg{display:grid;grid-template:auto 1fr auto auto/52px 1fr;gap:0 14px}.leg .name{grid-column:1/-1}.leg .bars{grid-row:2/5;margin-bottom:4px}.leg .got{grid-area:3/2}.leg .went{grid-area:4/2}.leg .bars i{height:var(--s)}.who .ago{display:none}}
 @media(min-width:640px) and (max-width:1040px){.people tbody tr{display:grid;grid-template-columns:1.1fr 1.2fr auto;gap:10px 20px;align-items:start}.people tbody tr[hidden]{display:none}.people td+td{margin:0;padding:0}.people td:nth-child(3){grid-area:2/1;padding-left:48px}.people td:nth-child(4){grid-area:2/2}.people td:last-child{grid-area:1/3}}
-.views{display:flex;gap:4px;margin:0 auto 0 28px}.views a{display:grid;place-items:center;min-height:40px;padding:0 14px;border-radius:20px;color:var(--soft);text-decoration:none;white-space:nowrap;transition:background .18s}.views a:hover{background:var(--ground);color:var(--navy)}.views a[aria-current]{background:var(--ground);color:var(--navy);font-weight:600}
-.roster td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule);vertical-align:top}.roster tbody tr{transition:background .18s}.roster tbody tr:hover{background:var(--tint)}.roster td:last-child,.roster th:last-child{padding-right:0}.roster .code{font-variant-numeric:tabular-nums;letter-spacing:.04em}
-.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:12px;background:var(--ground);font-size:.8125rem;font-weight:600;white-space:nowrap}.badge.active{background:#e4f4ea;color:#14552f}.badge.cancel-requested{background:#fff4e0;color:#6b4300}.badge.stopped{background:#fdeeed;color:#8c1d12}.badge.cancelled{color:var(--soft)}
-.meter{display:block;width:120px;height:6px;margin:7px 0 5px;border-radius:3px;background:var(--rule);overflow:hidden}.meter i{display:block;height:100%;background:var(--blue)}.meter.full i{background:#1b7a43}
-.asks{display:grid;gap:10px;margin-top:20px}.asks .note{margin:0}
-@media(max-width:1040px){.views{margin-left:12px}.views a{padding:0 10px;font-size:.9rem}.roster thead{display:none}.roster,.roster tbody,.roster tr,.roster td{display:block}.roster tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.roster tbody tr[hidden]{display:none}.roster tbody tr:hover{background:none}.roster td{padding:0;border:0}.roster td+td{margin-top:8px;padding-left:48px}}
-@media(max-width:560px){.top img{width:96px}.views{margin-left:8px;gap:0}.views a{padding:0 8px;font-size:.82rem}}
-@media(max-width:420px){.top>div{padding:8px 12px}.top img{width:84px}.views{margin-left:6px}.views a{padding:0 6px;font-size:.78rem}.me summary{gap:4px;padding:4px}.me summary>.i{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 /** Runs on both pages. Keeps the address, the download and the forms in step with what is shown. */
@@ -95,12 +87,6 @@ $$("form").forEach(f=>f.addEventListener("submit",()=>{const b=$("button[data-bu
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 $$("[data-show]").forEach(b=>{b.hidden=false;b.onclick=()=>{const i=$("input",b.parentNode),on=i.type==="password";i.type=on?"text":"password";b.setAttribute("aria-pressed",on);b.setAttribute("aria-label",on?"Hide password":"Show password")}});
 const me=$(".me");if(me){addEventListener("click",e=>{if(!me.contains(e.target))me.open=false});addEventListener("keydown",e=>{if(e.key==="Escape"&&me.open){me.open=false;$("summary",me).focus()}})}
-const roster=$(".roster");
-if(roster){
- const q=$("#mq"),rows=$$("tbody tr",roster),n=$("#mcount");
- if(q){q.addEventListener("input",()=>{const w=q.value.trim().toLowerCase().split(" ").filter(Boolean);let shown=0;for(const r of rows){const ok=w.every(x=>r.dataset.find.includes(x));r.hidden=!ok;shown+=ok}n.textContent=shown+(shown===1?" member":" members");$("#mnone").hidden=!!shown;roster.hidden=!shown});q.form.addEventListener("submit",e=>e.preventDefault())}
- $$("[data-copy]").forEach(b=>{if(!navigator.clipboard)return;b.hidden=false;b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy)}catch{return}const was=b.innerHTML;b.innerHTML=$("#tick").innerHTML;b.classList.add("done");setTimeout(()=>{b.innerHTML=was;b.classList.remove("done")},1600)}});
-}
 const list=$(".people");
 if(list){
  const start=JSON.parse(list.dataset.start),body=$("tbody",list),rows=$$("tr",body),q=$("#q"),by=$("#by"),ses=$("#session");let a=JSON.parse(list.dataset.ask);
@@ -133,10 +119,7 @@ if(list){
 export const document = (nonce: string, body: string, title = "Unfinished bookings") =>
   `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>${title} | StretchFLEX</title><style>${STYLE}</style></head><body>${body}<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 
-export const LOGO = `<img src="/wp-content/uploads/2025/11/StretchFlex-logo.webp" width="1223" height="260" alt="StretchFLEX">`;
-/** The two studio pages, in the top bar. */
-export const views = (on: "unfinished" | "members") =>
-  `<nav class="views" aria-label="Studio pages"><a href="${PATH}"${on === "unfinished" ? ' aria-current="page"' : ""}>Unfinished bookings</a><a href="${PATH}/members"${on === "members" ? ' aria-current="page"' : ""}>Members</a></nav>`;
+const LOGO = `<img src="/wp-content/uploads/2025/11/StretchFlex-logo.webp" width="1223" height="260" alt="StretchFLEX">`;
 export const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
 
 /* ───────────────────────────── signing in ───────────────────────────── */
@@ -192,11 +175,7 @@ function journey(r: Report, a: Ask) {
 <p class="soft small" style="margin-top:14px">Tap a step to see who left there. Acuity doesn’t tell us when someone reaches Payment, so that one is worked out from its page changing and may be off by a few.</p></section>`;
 }
 
-/** How the chart and the tables name the end of a visit: a booking, or (Members page) a join. */
-export const ENDS = { booking: { done: "Booked", did: "booked", left: "Left without booking" }, join: { done: "Joined", did: "joined", left: "Left without joining" } } as const;
-type Ends = (typeof ENDS)[keyof typeof ENDS];
-
-export function chart(r: Pick<Report, "columns" | "span">, w: Ends = ENDS.booking) {
+function chart(r: Report) {
   const most = Math.max(...r.columns.map((c) => c.visits), 1);
   const step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find((s) => most / s <= 3) ?? 5000;
   const top = Math.ceil(most / step) * step;
@@ -205,14 +184,14 @@ export function chart(r: Pick<Report, "columns" | "span">, w: Ends = ENDS.bookin
   const bars = r.columns.map((c, i) => {
     const near = i < r.columns.length * 0.15 ? " near-l" : i > r.columns.length * 0.85 ? " near-r" : "";
     const when = r.span === 1 ? perth(c.to, { hour: undefined, minute: undefined }) : `${day(c.from + 864e5)} to ${day(c.to)}`;
-    return `<button type="button" class="day${near}">${c.visits > c.booked ? `<i class="r" style="height:${((c.visits - c.booked) / top) * 100}%"></i>` : ""}${c.booked ? `<i style="height:${(c.booked / top) * 100}%"></i>` : ""}<span>${when}<br>${count(c.visits, "visit")}, ${c.booked} ${w.did}</span></button>`;
+    return `<button type="button" class="day${near}">${c.visits > c.booked ? `<i class="r" style="height:${((c.visits - c.booked) / top) * 100}%"></i>` : ""}${c.booked ? `<i style="height:${(c.booked / top) * 100}%"></i>` : ""}<span>${when}<br>${count(c.visits, "visit")}, ${c.booked} booked</span></button>`;
   });
-  return `<section class="panel"><div class="row"><h2>Visits ${r.span === 1 ? "each day" : "each week"}</h2><p class="key"><span><i></i>${w.done}</span><span><i class="r"></i>${w.left}</span></p></div>
+  return `<section class="panel"><div class="row"><h2>Visits ${r.span === 1 ? "each day" : "each week"}</h2><p class="key"><span><i></i>Booked</span><span><i class="r"></i>Left without booking</span></p></div>
 <div class="chart">${lines.join("")}${bars.join("")}</div><p class="ends soft small"><span>${day(r.columns[0].to)}</span><span>Today</span></p></section>`;
 }
 
-export const figures = (title: string, head: string, rows: Report["sessions"], w: Ends = ENDS.booking) =>
-  `<section class="panel"><h2>${title}</h2><table class="figures" style="margin-top:10px"><thead><tr><th>${head}</th><th class="n">Visits</th><th class="n">${w.done}</th><th class="n">Share ${w.did}</th></tr></thead><tbody>${rows.map((g) => `<tr><td>${esc(g.name)}</td><td class="n">${g.visits}</td><td class="n">${g.booked}</td><td><span class="share n"><i style="--p:${percent(g.booked, g.visits)}" aria-hidden="true"></i><b>${percent(g.booked, g.visits)}%</b></span></td></tr>`).join("")}</tbody></table></section>`;
+const figures = (title: string, head: string, rows: Report["sessions"]) =>
+  `<section class="panel"><h2>${title}</h2><table class="figures" style="margin-top:10px"><thead><tr><th>${head}</th><th class="n">Visits</th><th class="n">Booked</th><th class="n">Share booked</th></tr></thead><tbody>${rows.map((g) => `<tr><td>${esc(g.name)}</td><td class="n">${g.visits}</td><td class="n">${g.booked}</td><td><span class="share n"><i style="--p:${percent(g.booked, g.visits)}" aria-hidden="true"></i><b>${percent(g.booked, g.visits)}%</b></span></td></tr>`).join("")}</tbody></table></section>`;
 
 export function dashboard(r: Report, a: Ask, o: { email: string; now: number; done?: Person; acuityDown: boolean }) {
   const back = linkTo(a), contact = r.count("contact"), inTab = r.count(a.tab);
@@ -226,7 +205,7 @@ export function dashboard(r: Report, a: Ask, o: { email: string; now: number; do
   const clear = `<a class="btn quiet" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}">Clear search and filters</a>`;
   const undone = o.done && o.done.tab !== "contacted";
 
-  return `<header class="top"><div>${LOGO}${views("unfinished")}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p><a data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a><a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
+  return `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p><a data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a><a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
 <main><div class="head"><div><h1>Unfinished bookings</h1><p>${contact ? `<b>${count(contact, "person", "people")} to contact</b>, worth <b>$${r.worth.toLocaleString("en-AU")}</b> if they all book.` : ASKS_DETAILS ? "Nobody to contact right now." : "No new names to contact: clients give their details only in Acuity, which shares nothing until they pay."} ${r.visits ? `<b>${percent(r.booked, r.visits)}%</b> of ${count(r.visits, "visit")} booked.${tip}` : ""}</p></div>
 <nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav></div>
 ${o.acuityDown ? note("We couldn’t check Acuity just now, so some of these people may have booked since. Check Acuity before you call.", "") : ""}

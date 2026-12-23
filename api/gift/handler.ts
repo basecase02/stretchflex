@@ -9,8 +9,6 @@
 //   POST /api/gift/booking-details  name, phone and email as they are typed, before payment (./unfinished.ts)
 //   /api/gift/unfinished and under it: the studio's page of unfinished bookings, behind a sign-in (./unfinished-page.ts)
 //   GET  /api/gift/book-days, book-times, book-check, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
-//   POST /api/gift/acuity-hook, POST /api/gift/membership-visit, GET /api/gift/membership-paid,
-//   /api/gift/member/*: memberships (./membership.ts)
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
 // minutes: completes paid gifts whose buyer closed the tab before returning,
@@ -20,7 +18,7 @@
 // (completes a gift with the Acuity order that paid for it, by hand),
 // { action: "unanswered" } (every minute: online stretch bookings with no gender
 // answer, for the studio to check the therapist, ./unanswered.ts), { action: "check" }
-// (setup check), { action: "members" } (every morning: memberships, ./membership.ts).
+// (setup check).
 //
 // Payment is Acuity's own checkout for the matching private product, shown in
 // a frame on the gift page (the studio's choice, 14 December 2026: payment
@@ -42,7 +40,6 @@ import { myBookings } from "./my-bookings";
 import { sweepUnanswered } from "./unanswered";
 import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
-import { acuityHook, checkMembers, memberRoute, paidFor, saveJoinVisit } from "./membership";
 import { bookCheck, bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
@@ -149,26 +146,6 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     }
     if (route === "GET /api/gift/view") return await view(c, t);
     if (route === "GET /api/gift/pdf") return await pdf(c, t);
-    if (route === "POST /api/gift/acuity-hook") {
-      const r = await acuityHook(raw, event.headers?.["x-acuity-signature"] ?? "");
-      return json(r.status, r.body);
-    }
-    if (route === "POST /api/gift/membership-visit") {
-      if (!(await underLimit(visitorIp(event), 200, "join-visit"))) return json(429, { error: "Too many attempts." });
-      const r = await saveJoinVisit(raw);
-      return json(r.status, r.body);
-    }
-    if (route === "GET /api/gift/membership-paid") {
-      // The Join page asks every few seconds while Acuity's checkout is open.
-      if (!(await underLimit(visitorIp(event), 1500, "membership-paid"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
-      const r = await paidFor(query.get("p") ?? "", query.get("o") ?? "", query.get("since") ?? "");
-      return json(r.status, r.body);
-    }
-    if (path.startsWith("/api/gift/member/")) {
-      const r = await memberRoute(method, path.slice("/api/gift/member".length), { raw, cookies: (event.cookies ?? []).join("; "), ip: visitorIp(event) });
-      if (!r) return notFound("Not found");
-      return { ...json(r.status, r.body), ...(r.cookies ? { cookies: r.cookies } : {}) };
-    }
     return notFound("Not found");
   } catch (e) {
     console.error(e);
@@ -502,7 +479,6 @@ To send the website's certificate, your web developer can complete the right gif
 const SEND_ROOM_MS = 45_000;
 
 async function direct(event: HttpEvent, timeLeft: () => number) {
-  if (event.action === "members") return await checkMembers();
   if (event.action === "deliver" && event.code) {
     const g = await getGift(event.code);
     if (g?.status === "paid") await deliver(g);

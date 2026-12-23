@@ -463,21 +463,6 @@ __EDGE_CODE__
       TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
       SSESpecification: { SSEEnabled: true }
 
-  # Memberships bought in Acuity's checkout, and sign-ins to the member page (api/gift/member-store.ts).
-  # Member rows are kept; sign-in codes and sessions delete themselves (expires).
-  MembersTable:
-    Type: AWS::DynamoDB::Table
-    DeletionPolicy: Retain
-    UpdateReplacePolicy: Retain
-    Properties:
-      TableName: !Sub raymancini-stretchflex-${Env}-members
-      BillingMode: PAY_PER_REQUEST
-      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
-      KeySchema: [{ AttributeName: id, KeyType: HASH }]
-      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
-      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
-      SSESpecification: { SSEEnabled: true }
-
   # Who can sign in to the page of unfinished bookings: only people added here or in the Cognito
   # console (nobody can sign themselves up). The first one is the studio; on creation Cognito
   # emails it a temporary password.
@@ -543,9 +528,6 @@ __EDGE_CODE__
               - Effect: Allow   # checkout attempts per visitor
                 Action: dynamodb:UpdateItem
                 Resource: !GetAtt ContactRateTable.Arn
-              - Effect: Allow   # members and their sign-ins
-                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:DeleteItem, dynamodb:Scan]
-                Resource: !GetAtt MembersTable.Arn
               - Effect: Allow
                 Action: [ssm:GetParameter]
                 Resource: !Sub
@@ -595,7 +577,6 @@ __EDGE_CODE__
           GIFT_TABLE: !Ref GiftTable
           RATE_TABLE: !Ref ContactRateTable
           UNFINISHED_TABLE: !Ref UnfinishedTable
-          MEMBERS_TABLE: !Ref MembersTable
           STUDIO_CLIENT_ID: !Ref StudioUsersClient
           SITE_ORIGIN: !Ref SiteOrigin
           MAIL_FROM: !Ref MailFrom
@@ -662,20 +643,6 @@ __EDGE_CODE__
         Arn: !GetAtt GiftFunction.Arn
         RoleArn: !GetAtt GiftSchedulerRole.Arn
         Input: '{"action":"sweep"}'
-
-  # At 9 am Perth time every day: memberships Acuity stopped or renewed, and orders a webhook missed (api/gift/membership.ts).
-  GiftMembers:
-    Type: AWS::Scheduler::Schedule
-    Properties:
-      Name: !Sub raymancini-stretchflex-${Env}-gift-members
-      State: !If [JobsOn, ENABLED, DISABLED]
-      ScheduleExpression: cron(0 9 * * ? *)
-      ScheduleExpressionTimezone: Australia/Perth
-      FlexibleTimeWindow: { Mode: "OFF" }
-      Target:
-        Arn: !GetAtt GiftFunction.Arn
-        RoleArn: !GetAtt GiftSchedulerRole.Arn
-        Input: '{"action":"members"}'
 
   SiteRecords:
     Type: AWS::Route53::RecordSetGroup

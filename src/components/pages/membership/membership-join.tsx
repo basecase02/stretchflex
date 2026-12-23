@@ -4,24 +4,16 @@ import "@/styles/booking.css";
 import "@/styles/membership-join.css";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { PLANS, joinHref, planBySlug, type Plan } from "@/content/memberships";
+import { PLANS, joinHref, minimumOf, planBySlug, type Plan } from "@/content/memberships";
 import { BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
-import { finishJoin, JOIN_STEP, saveJoin } from "@/lib/join-visit";
 import { ASKING_TYPES } from "@/lib/session-questions";
 import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/lib/track";
 
-/**
- * Acuity's own checkout, opened on one membership (a private subscription there).
- * showHeader=false leaves out Acuity's "Your cart (0)" bar, so the cart shows once: on the
- * screen after "Add to cart", with the details and the payment. clearCart: never in the cart twice.
- */
-const ACUITY_SHOP = (product: number) => `https://app.acuityscheduling.com/catalog/3754a413/?productId=${product}&clearCart=true&showHeader=false&ref=embedded_csp`;
+/** Acuity's own checkout, opened on one membership (a private subscription there). */
+const ACUITY_SHOP = "https://app.acuityscheduling.com/catalog.php?owner=40885174&action=addCart&clear=1&ref=embedded_csp&id=";
 
 /** A booking whose questions aren't answered yet, as the booking page keeps it (PENDING_KEY in booking-embed.tsx). */
 const PENDING_KEY = "stretchflex-questions";
-
-/** The member's own page. */
-export const MEMBER_PAGE = "/membership/account";
 
 const STEPS = ["Your membership", "Details and payment", "Book your sessions"];
 
@@ -35,55 +27,41 @@ const sessionsOf = (plan: Plan) =>
   });
 
 /**
- * Joining a membership (/membership/join?plan=revive), on one screen:
+ * Joining a membership (/membership/join?plan=revive), on the site:
  *
- * 1. Acuity's own "Add to cart" screen for that membership, with its details as set in Acuity
- *    (price, sessions, minimum term, terms link). Above it, the member card and the box to agree:
- *    Acuity can't hold a member to the minimum term, so it is agreed to here, and the screen
- *    stays locked until the box is ticked;
- * 2. Acuity's cart with the member's details and card, in the same frame (payment stays with
- *    Acuity, the studio's choice). Acuity bills it weekly, makes the member's code and emails it;
- * 3. once paid: how to book with the code, and the member's own page.
+ * 1. the membership, what it includes and the terms that matter before paying
+ *    (worded as in the Membership Terms and Conditions), with a box to agree;
+ * 2. Acuity's own checkout for that membership, in a frame (the studio's
+ *    choice, as for bookings and gifts: payment stays with Acuity and nobody
+ *    leaves the site). Acuity bills it weekly, makes the member's code and
+ *    emails it;
+ * 3. once Acuity says it is paid: how to book with the code.
  *
- * Paid is heard from our code inside Acuity's confirmation (infra/acuity-conversion-code.html)
- * and confirmed by the server, which also hears it from Acuity's webhook (api/gift/membership.ts).
- * If that message never comes, the page asks the server while the checkout is open.
- * The steps are buttons: each goes to its part of the page.
+ * Acuity resets the code's sessions every week and only lets it pay for the
+ * sessions the membership names, so those terms are enforced there. The
+ * minimum term is not something Acuity can hold a member to, which is why it
+ * is agreed to here before paying.
  */
 export function MembershipJoin() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [ready, setReady] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [missing, setMissing] = useState(false);
-  /** Acuity's screen: its product with "Add to cart", then (after the first move it reports) the cart and payment. */
-  const [inCart, setInCart] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [joined, setJoined] = useState(false);
-  const [hint, setHint] = useState("");
   const [height, setHeight] = useState<number | null>(null);
-  /** A new key opens Acuity afresh, back on its "Add to cart" screen. */
-  const [frameKey, setFrameKey] = useState(0);
   const frame = useRef<HTMLIFrameElement>(null);
-  const agree = useRef<HTMLInputElement>(null);
-  const pay = useRef<HTMLDivElement>(null);
-  const done = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
   const steps = useRef<HTMLOListElement>(null);
-  const started = useRef(0);
-  const checkout = useRef(false);
+  const loads = useRef(0);
 
   // The query string is read in the browser, so this page stays static.
   useEffect(() => {
     const read = () => {
-      const chosen = planBySlug(new URLSearchParams(window.location.search).get("plan"));
-      setPlan(chosen);
-      if (chosen) saveJoin(chosen.slug, JOIN_STEP.terms);
-      setAgreed(false);
-      setMissing(false);
-      setInCart(false);
+      setPlan(planBySlug(new URLSearchParams(window.location.search).get("plan")));
+      setPaying(false);
       setJoined(false);
-      setHint("");
       setHeight(null);
-      started.current = Date.now();
-      checkout.current = false;
     };
     read();
     setReady(true);
@@ -94,40 +72,30 @@ export function MembershipJoin() {
   const planRef = useRef(plan);
   planRef.current = plan;
 
-  /** Scrolls the page to an element (or a point in it), clear of the fixed header. */
-  const scrollToEl = (el: HTMLElement | null, offset = 0, onlyIfHidden = false) => {
-    if (!el) return;
-    const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
-    const point = el.getBoundingClientRect().top + window.scrollY + offset;
-    if (onlyIfHidden && point > window.scrollY + clear && point < window.scrollY + window.innerHeight) return;
-    window.scrollTo({ top: Math.max(0, point - clear), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  };
-
-  /** Paid. `acuityOrder`: Acuity's order id when its confirmation said so, for the studio's count of joins. */
-  const welcome = (order: string, value?: number | null, acuityOrder = "page") => {
-    const current = planRef.current;
-    if (!current) return;
-    trackPurchase({ ...saleOf(current), value: value ?? current.weekly }, order, false);
-    finishJoin(current.slug, acuityOrder);
-    setJoined(true);
-  };
-
-  // Acuity's frame: fit it to its screen, follow it to the cart, and hear when it is paid.
+  // While Acuity's checkout is open: fit the frame to it, and hear when it is paid.
   useEffect(() => {
-    if (!plan) return;
+    if (!paying) return;
+
+    /** Scrolls the page to a point in the frame, clear of the fixed header. */
+    const scrollTo = (offset: number, onlyIfHidden: boolean) => {
+      const el = frame.current;
+      if (!el) return;
+      const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
+      const point = el.getBoundingClientRect().top + window.scrollY + offset;
+      if (onlyIfHidden && point > window.scrollY + clear && point < window.scrollY + window.innerHeight) return;
+      window.scrollTo({ top: Math.max(0, point - clear) });
+    };
+
     const onMessage = (event: MessageEvent) => {
       if (!isFrom(event.source, frame.current)) return;
 
-      // Acuity's own messages: "sizing:<px>", "scrollTo:<px>" (sent as it moves to a new screen), "scrollBy:<px>".
+      // Acuity's own messages: "sizing:<px>", "scrollTo:<px>", "scrollBy:<px>".
       if (typeof event.data === "string") {
         const [kind, value] = event.data.split(":");
         const px = parseInt(value, 10);
         if (kind === "sizing" && px > 150) setHeight(px);
-        else if (kind === "scrollTo" && !Number.isNaN(px)) {
-          setInCart(true);
-          if (planRef.current) saveJoin(planRef.current.slug, JOIN_STEP.cart);
-          scrollToEl(frame.current, px, true);
-        } else if (kind === "scrollBy" && !Number.isNaN(px)) window.scrollBy({ top: px });
+        else if (kind === "scrollTo" && !Number.isNaN(px)) scrollTo(px, true);
+        else if (kind === "scrollBy" && !Number.isNaN(px)) window.scrollBy({ top: px });
         return;
       }
 
@@ -136,10 +104,10 @@ export function MembershipJoin() {
       const current = planRef.current;
       if (!bought || !current) return;
 
-      // Paid: the membership is theirs. The server is told too, so the member is saved even if Acuity's webhook is late.
+      // Paid: the membership is theirs.
       if (!bought.appointment) {
-        welcome(bought.order, bought.value, bought.id);
-        fetch(`/api/gift/membership-paid?p=${encodeURIComponent(current.slug)}&o=${encodeURIComponent(bought.id)}`, { cache: "no-store" }).catch(() => {});
+        trackPurchase({ ...saleOf(current), value: bought.value ?? current.weekly }, bought.order, false);
+        setJoined(true);
         return;
       }
 
@@ -155,78 +123,47 @@ export function MembershipJoin() {
         window.location.href = "/book-your-session";
       } catch {}
     };
+
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [plan]);
+  }, [paying]);
 
-  // In the cart and not yet heard of as paid: ask the server now and then (its answer comes from Acuity's webhook).
-  useEffect(() => {
-    if (!plan || !inCart || joined) return;
-    let stop = false;
-    const since = started.current;
-    const ask = async () => {
-      if (stop || Date.now() - since > 45 * 60_000) return;
-      try {
-        const r = await fetch(`/api/gift/membership-paid?p=${encodeURIComponent(plan.slug)}&since=${since}`, { cache: "no-store" });
-        const body = (await r.json()) as { paid?: boolean };
-        if (!stop && body.paid) return welcome(`membership-${plan.slug}-${since}`);
-      } catch {}
-      if (!stop) timer = window.setTimeout(ask, 6000);
-    };
-    let timer = window.setTimeout(ask, 6000);
-    return () => {
-      stop = true;
-      window.clearTimeout(timer);
-    };
-  }, [plan, inCart, joined]);
+  /** Brings the step bar (and the card under it) into view, clear of the fixed header. */
+  const toTop = () =>
+    requestAnimationFrame(() => {
+      const el = steps.current ?? top.current;
+      if (!el) return;
+      const clear = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 96;
+      window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - clear) });
+    });
 
   useEffect(() => {
-    if (joined) requestAnimationFrame(() => scrollToEl(done.current ?? steps.current));
+    if (joined) toTop();
   }, [joined]);
 
-  const onAgree = (on: boolean) => {
-    setAgreed(on);
-    setMissing(false);
-    setHint("");
-    if (on && plan) saveJoin(plan.slug, JOIN_STEP.addToCart);
-    if (on && plan && !checkout.current) {
-      checkout.current = true;
-      trackCheckout(saleOf(plan));
-    }
+  const toPayment = () => {
+    if (!plan) return;
+    if (!agreed) return setMissing(true);
+    trackCheckout(saleOf(plan));
+    loads.current = 0;
+    setHeight(null);
+    setPaying(true);
+    toTop();
   };
 
-  /** Points at the box to tick (from the locked frame, or step 2 before it's ticked). */
-  const askToAgree = () => {
-    setMissing(true);
-    scrollToEl(agree.current?.closest(".mjoin__agree") as HTMLElement | null);
-    window.setTimeout(() => agree.current?.focus({ preventScroll: true }), 350);
-  };
-
-  const goTo = (i: number) => {
-    setHint("");
-    if (i === 0) {
-      // Back from the cart to Acuity's "Add to cart" screen (a fresh one: clearCart empties the cart).
-      if (inCart && !joined) {
-        setInCart(false);
-        setHeight(null);
-        setFrameKey((k) => k + 1);
-      }
-      return scrollToEl(steps.current);
-    }
-    if (i === 1) {
-      if (joined || inCart) return scrollToEl(pay.current);
-      if (!agreed) return askToAgree();
-      setHint("Tap Add to cart to go on to your details and payment.");
-      return scrollToEl(pay.current);
-    }
-    if (joined) return scrollToEl(done.current);
-    setHint("Book your sessions opens once you’ve paid.");
+  const back = () => {
+    setPaying(false);
+    setJoined(false);
+    toTop();
   };
 
   // Each new page inside the frame (after the first) starts at its top, as with Acuity's embed.js.
-  const onLoad = () => frame.current?.contentWindow?.postMessage("acuity:init", "*");
+  const onLoad = () => {
+    if (loads.current++) toTop();
+    frame.current?.contentWindow?.postMessage("acuity:init", "*");
+  };
 
-  const step = !plan ? 0 : joined ? 3 : inCart ? 2 : 1;
+  const step = !plan ? 0 : joined ? 3 : paying ? 2 : 1;
   const sessions = plan ? sessionsOf(plan) : [];
 
   return (
@@ -260,34 +197,113 @@ export function MembershipJoin() {
         </div>
 
         {plan ? (
-          <>
-            <ol className="bsteps bsteps--3 mjoin__steps" aria-label="Joining steps" ref={steps}>
-              {STEPS.map((name, i) => (
-                <li key={name} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-now" : undefined}>
-                  <button type="button" className="mjoin__step" onClick={() => goTo(i)} aria-current={i + 1 === step ? "step" : undefined}>
-                    <span className="bsteps__n" aria-hidden="true">
-                      {i + 1 < step ? "✓" : i + 1}
-                    </span>
-                    <span className="bsteps__name">{name}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <p className="mjoin__hint" role="status" aria-live="polite">
-              {hint}
-            </p>
-          </>
+          <ol className="bsteps bsteps--3" aria-label="Joining steps" ref={steps}>
+            {STEPS.map((name, i) => (
+              <li key={name} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-now" : undefined} aria-current={i + 1 === step ? "step" : undefined}>
+                <span className="bsteps__n" aria-hidden="true">
+                  {i + 1 < step ? "✓" : i + 1}
+                </span>
+                <span className="bsteps__name">{name}</span>
+              </li>
+            ))}
+          </ol>
         ) : null}
 
-        <div className="booking__frame">
+        <div className="booking__frame" ref={top}>
           {!ready ? (
             <div className="booking__loading" aria-hidden="true" />
           ) : !plan ? (
             <Plans />
+          ) : !paying ? (
+            <div className="mjoin">
+              <div className="mjoin__top">
+                <p className="mjoin__art">
+                  <Image src={`/images/membership/${plan.slug}-card-front.webp`} alt={`${plan.name} member card`} width={1040} height={656} sizes="(min-width: 720px) 300px, 78vw" priority />
+                </p>
+                <div>
+                  <p className="booking__label">{plan.collection}</p>
+                  <h2 className="mjoin__name">{plan.name}</h2>
+                  <p className="mjoin__tag">{plan.tagline}</p>
+                  <p className="mjoin__price">
+                    <span className="mjoin__amount">{plan.price}</span>
+                    <span className="mjoin__per">/week</span>
+                    <span className="mjoin__save">Save {plan.save} every week</span>
+                  </p>
+                  <p className="mjoin__facts">{plan.facts.join(" · ")}</p>
+                </div>
+              </div>
+
+              <div className="mjoin__cols">
+                <div>
+                  <h3 className="mjoin__h">Included every week</h3>
+                  <ul className="mjoin__list">
+                    {plan.includes.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="mjoin__h">Before you join</h3>
+                  {/* Each line is a sentence of the Membership Terms and Conditions, word for word (sections 2, 3, 4 and 7), except the minimum term, which is spelled out (minimumOf). */}
+                  <ul className="mjoin__list">
+                    <li>Memberships are billed weekly in advance by direct debit from the account or card you nominate.</li>
+                    <li>Your first payment is taken when you join, and then on the same day each week.</li>
+                    <li>{minimumOf(plan)}</li>
+                    <li>After the minimum term, your membership continues week to week until you cancel.</li>
+                    <li>Your sessions are allocated each week and do not carry over to the following week.</li>
+                    <li>Sessions cancelled with less than 24 hours notice, and missed appointments, are forfeited.</li>
+                    <li>Your membership is for you only and cannot be shared or transferred.</li>
+                    <li>
+                      You may cancel at any time after your minimum term by giving written notice by email to <a href="mailto:info@stretchflex.au">info@stretchflex.au</a> or in person at the
+                      studio.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              <div className="sq__agree mjoin__agree">
+                <label className={`sq__check${missing && !agreed ? " sq__q--missing" : ""}`}>
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => {
+                      setAgreed(e.target.checked);
+                      setMissing(false);
+                    }}
+                  />
+                  <span>
+                    I have read and agree to the{" "}
+                    <a href="/membership-terms" target="_blank" rel="noopener">
+                      Membership Terms and Conditions
+                    </a>
+                    , the{" "}
+                    <a href="/refund-and-cancellation-policy" target="_blank" rel="noopener">
+                      Refund and Cancellation Policy
+                    </a>{" "}
+                    and the{" "}
+                    <a href="/privacy-policy" target="_blank" rel="noopener">
+                      Privacy Policy
+                    </a>
+                    .
+                  </span>
+                </label>
+              </div>
+
+              {missing && !agreed ? (
+                <p className="sq__alert" role="alert">
+                  Please tick the box to agree to the membership terms.
+                </p>
+              ) : null}
+
+              <button type="button" className="btn btn--caps btn--red sq__save" onClick={toPayment}>
+                Continue to payment · {plan.price}/week
+              </button>
+              <p className="sq__small">Secure card payment. Your membership code is shown and emailed to you as soon as you join.</p>
+            </div>
           ) : (
             <>
               {joined ? (
-                <div className="mjoin mjoin--done" ref={done}>
+                <div className="mjoin mjoin--done">
                   <p className="sq__booked">
                     <span className="sq__tick sq__tick--sm" aria-hidden="true">
                       ✓
@@ -305,77 +321,36 @@ export function MembershipJoin() {
                       </a>
                     ))}
                   </p>
-                  <p className="mjoin__account">
-                    See your sessions left this week, your bookings and your code any time on <a href={MEMBER_PAGE}>your member page</a>.
-                  </p>
                 </div>
               ) : (
-                /* The membership's details are Acuity's own, on its "Add to cart" screen under this
-                   (name, price, sessions, minimum term, terms link). Acuity has no place for a picture
-                   or a box to agree, so those two sit here, just above it. */
-                <div className="mjoin__start">
-                  <p className="mjoin__card">
-                    <Image src={`/images/membership/${plan.slug}-card-front.webp`} alt={`${plan.name} member card`} width={1040} height={656} sizes="(min-width: 720px) 168px, 112px" priority />
-                  </p>
-                  <div className="sq__agree mjoin__agree">
-                    <label className={`sq__check${missing && !agreed ? " sq__q--missing" : ""}`}>
-                      <input ref={agree} type="checkbox" checked={agreed} onChange={(e) => onAgree(e.target.checked)} />
-                      <span>
-                        I have read and agree to the{" "}
-                        <a href="/membership-terms" target="_blank" rel="noopener">
-                          Membership Terms and Conditions
-                        </a>
-                        , the{" "}
-                        <a href="/refund-and-cancellation-policy" target="_blank" rel="noopener">
-                          Refund and Cancellation Policy
-                        </a>{" "}
-                        and the{" "}
-                        <a href="/privacy-policy" target="_blank" rel="noopener">
-                          Privacy Policy
-                        </a>
-                        .
-                      </span>
-                    </label>
-                  </div>
-
-                  {missing && !agreed ? (
-                    <p className="sq__alert" role="alert">
-                      Please tick the box to agree to the membership terms.
-                    </p>
-                  ) : null}
-                </div>
+                <p className="bf__chosen bf__chosen--frame">
+                  <span>
+                    <span className="booking__label">Joining</span>
+                    <strong>
+                      {plan.name} · {plan.price}/week
+                    </strong>
+                  </span>
+                  <button type="button" className="booking__all" onClick={back}>
+                    Back
+                  </button>
+                </p>
               )}
-
-              <div className={`mjoin__pay${agreed || joined ? "" : " is-locked"}`} ref={pay}>
-                <div className="mjoin__window">
-                  <iframe
-                    key={frameKey}
-                    ref={frame}
-                    className="mjoin__frame"
-                    src={ACUITY_SHOP(plan.product)}
-                    title={`Secure payment for your ${plan.name} membership`}
-                    style={height ? { height } : undefined}
-                    allow="payment"
-                    loading="eager"
-                    onLoad={onLoad}
-                    tabIndex={agreed || joined ? undefined : -1}
-                    aria-hidden={agreed || joined ? undefined : true}
-                  />
-                  {!agreed && !joined ? (
-                    <button type="button" className="mjoin__lock" onClick={askToAgree}>
-                      <span className="mjoin__lock-note">
-                        <span aria-hidden="true">↑</span> Tick the box above to continue
-                      </span>
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+              <iframe
+                ref={frame}
+                className="mjoin__frame"
+                src={`${ACUITY_SHOP}${plan.product}`}
+                title={`Secure payment for your ${plan.name} membership`}
+                style={height ? { height } : undefined}
+                allow="payment"
+                loading="eager"
+                onLoad={onLoad}
+              />
             </>
           )}
         </div>
 
         <p className="booking__help">
-          Trouble joining? Call us on <a href={PHONE.href}>{PHONE.label}</a>, Monday to Friday 8:30 am to 5:30 pm. Already a member? <a href={MEMBER_PAGE}>Your member page</a>.
+          Trouble joining? Call us on <a href={PHONE.href}>{PHONE.label}</a>, Monday to Friday 8:30 am to 5:30 pm.
         </p>
       </div>
     </section>
