@@ -1,0 +1,505 @@
+// Every email scenario, against a fake Acuity, a fake mailer and an in-memory store that keeps the
+// same rules as DynamoDB (conditional saves, one claim per send). Run: npm run test:notify
+import { strict as assert } from "node:assert";
+import { createHmac } from "node:crypto";
+import { test } from "node:test";
+import { daily, processAppointment, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
+import type { Appt } from "./rules";
+
+const KEY = "test-api-key";
+const API_USER = "info@basecasetech.com.au";
+const HOUR = 3_600_000;
+
+/** Acuity time with Perth's offset, as the API writes it. */
+const acuityTime = (ms: number) => new Date(ms + 8 * HOUR).toISOString().replace(/\.\d{3}Z$/, "+0800");
+/** An order's time, as Acuity writes it: no time zone. */
+const orderTime = (ms: number) => new Date(ms + 8 * HOUR).toISOString().replace("T", " ").replace(/\.\d{3}Z$/, "");
+
+function memoryStore(): Store & { items: Map<string, any> } {
+  const items = new Map<string, any>();
+  const k = (pk: string, sk: string) => `${pk}|${sk}`;
+  const copy = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+  return {
+    items,
+    async meta() {
+      const m = items.get(k("meta", "start"));
+      return m ? { start: m.start } : null;
+    },
+    async setMeta(m) {
+      if (!items.has(k("meta", "start"))) items.set(k("meta", "start"), { ...m });
+    },
+    async snap(key) {
+      return copy(items.get(k(key, "snap"))?.snap ?? null);
+    },
+    async saveSnap(key, snap, prev) {
+      const had = items.get(k(key, "snap"));
+      if (prev === null ? had : had?.seenAt !== prev) return false;
+      items.set(k(key, "snap"), { snap: copy(snap), seenAt: snap.seenAt });
+      return true;
+    },
+    async addEmail(e) {
+      if (items.has(k(e.pk, e.sk))) return false;
+      items.set(k(e.pk, e.sk), { ...copy(e), pending: "yes" });
+      return true;
+    },
+    async claim(pk, sk, now, stale, max) {
+      const e = items.get(k(pk, sk));
+      if (!e) return null;
+      const ok = e.status === "due" || (e.status === "failed" && e.attempts < max) || (e.status === "sending" && e.claimedAt < stale && e.attempts < max);
+      if (!ok) return null;
+      Object.assign(e, { status: "sending", claimedAt: now, attempts: (e.attempts ?? 0) + 1 });
+      return copy(e);
+    },
+    async sent(pk, sk, id, now) {
+      const e = items.get(k(pk, sk));
+      Object.assign(e, { status: "sent", sentAt: now, messageId: id, delivery: e.delivery ?? {} });
+      delete e.pending;
+      delete e.lastError;
+      items.set(k(`msg#${id}`, "msg"), { epk: pk, esk: sk });
+    },
+    async failed(pk, sk, error, now, giveUp) {
+      const e = items.get(k(pk, sk));
+      Object.assign(e, { status: giveUp ? "given-up" : "failed", lastError: error, failedAt: now });
+      if (giveUp) delete e.pending;
+    },
+    async delivery(id, recipient, status) {
+      const m = items.get(k(`msg#${id}`, "msg"));
+      if (!m) return null;
+      const e = items.get(k(m.epk, m.esk));
+      const isTo = e.to.includes(recipient);
+      e.delivery[recipient] = status;
+      if (isTo && (status === "delivered" ? e.status === "sent" : status !== "delayed")) e.status = status;
+      return copy(e);
+    },
+    async open() {
+      return [...items.values()].filter((v) => v.pending).map(copy);
+    },
+    async since(t) {
+      return [...items.values()].filter((v) => v.sk?.startsWith?.("email#") && v.createdAt >= t).map(copy);
+    },
+    async addEvent(day, id, at, line) {
+      if (!items.has(k(`day#${day}`, `ev#${id}`))) items.set(k(`day#${day}`, `ev#${id}`), { at, line, day });
+    },
+    async events(day) {
+      return [...items.entries()].filter(([key]) => key.startsWith(`day#${day}|`)).map(([, v]) => ({ at: v.at, line: v.line }));
+    },
+  };
+}
+
+type World = {
+  d: Deps;
+  store: ReturnType<typeof memoryStore>;
+  appts: Map<number, Appt>;
+  orders: Map<number, any>;
+  hooks: { event: string; target: string; status: string }[];
+  outbox: (Outgoing & { id: string })[];
+  metrics: string[];
+  clock: { now: number };
+  failSends: { n: number };
+  book: (a: Partial<Appt> & { id: number }) => Appt;
+};
+
+function world(cfg: Partial<Config> = {}): World {
+  const store = memoryStore();
+  const appts = new Map<number, Appt>();
+  const orders = new Map<number, any>();
+  const hooks: World["hooks"] = [];
+  const outbox: World["outbox"] = [];
+  const metrics: string[] = [];
+  const clock = { now: Date.parse("2027-01-10T01:00:00Z") };
+  const failSends = { n: 0 };
+  const strip = ({ scheduledBy, ...rest }: Appt) => rest; // Acuity's list leaves scheduledBy out
+  const d: Deps = {
+    async acuity(path) {
+      const [p, q = ""] = path.split("?");
+      const query = new URLSearchParams(q);
+      if (p === "appointments") {
+        const cancelled = query.get("canceled") === "true";
+        return [...appts.values()].filter((a) => Boolean(a.canceled) === cancelled).map(strip);
+      }
+      const one = /^appointments\/(\d+)$/.exec(p);
+      if (one) {
+        const a = appts.get(Number(one[1]));
+        if (!a) throw Object.assign(new Error("Acuity 404"), { status: 404 });
+        return structuredClone(a);
+      }
+      if (p === "orders") return [...orders.values()];
+      const o = /^orders\/(\d+)$/.exec(p);
+      if (o) return orders.get(Number(o[1]));
+      if (p === "webhooks") return hooks;
+      if (p === "me") return { email: API_USER };
+      throw new Error(`unexpected Acuity call ${path}`);
+    },
+    acuityKey: async () => KEY,
+    apiUser: async () => API_USER,
+    store,
+    async send(m) {
+      if (failSends.n > 0) {
+        failSends.n--;
+        throw new Error("SES throttled");
+      }
+      const id = `msg-${outbox.length + 1}`;
+      outbox.push({ ...m, id });
+      return id;
+    },
+    now: () => clock.now,
+    cfg: { studioTo: ["studio@example.com"], copyTo: ["copy@example.com"], dailyTo: ["ops@example.com"], clientReplyTo: "studio@example.com", clientEmails: false, websiteSendsNew: true, webhookUrl: "https://hooks.example.com/acuity", maxAttempts: 5, ...cfg },
+    metric: (n) => metrics.push(n),
+    log: { info: () => {}, error: () => {} },
+  };
+  const book = (a: Partial<Appt> & { id: number }) => {
+    const full: Appt = {
+      datetime: acuityTime(clock.now + 72 * HOUR),
+      datetimeCreated: acuityTime(clock.now),
+      calendarID: 1,
+      calendar: "Bert",
+      type: "First Visit (30 min)",
+      firstName: "Jo",
+      lastName: "Client",
+      email: "jo@example.com",
+      phone: "0400 000 000",
+      paid: "yes",
+      amountPaid: "45.00",
+      scheduledBy: null,
+      confirmationPage: "https://app.acuityscheduling.com/schedule.php?owner=1&action=appt&id[]=x",
+      ...a,
+    };
+    appts.set(full.id, full);
+    return full;
+  };
+  return { d, store, appts, orders, hooks, outbox, metrics, clock, failSends, book };
+}
+
+const sign = (body: string, key = KEY) => createHmac("sha256", key).update(body).digest("base64");
+const hook = (w: World, action: string, id: number) => {
+  const body = `action=${action}&id=${id}&calendarID=1&appointmentTypeID=2`;
+  return webhook(w.d, body, sign(body));
+};
+const subjects = (w: World) => w.outbox.map((m) => m.subject);
+
+test("turning it on emails nothing about existing bookings", async () => {
+  const w = world();
+  w.book({ id: 1 });
+  w.book({ id: 2, canceled: true });
+  w.book({ id: 3, scheduledBy: "stretchflexperth@gmail.com" });
+  w.clock.now += 60_000;
+  const r = await seed(w.d);
+  assert.equal(r.bookings, 3);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.deepEqual(w.outbox, []);
+});
+
+test("nothing runs before the seed", async () => {
+  const w = world();
+  w.book({ id: 1 });
+  await assert.rejects(() => reconcile(w.d), /seed/);
+  const body = "action=scheduled&id=1";
+  const r = await webhook(w.d, body, sign(body)).catch((e) => e);
+  assert.match(String(r?.message ?? r), /seed/);
+});
+
+test("a client's online booking: the studio is told once, by the webhook", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 10 });
+  const r = await hook(w, "scheduled", 10);
+  assert.equal(r.status, 200);
+  assert.equal(w.outbox.length, 1);
+  const m = w.outbox[0];
+  assert.deepEqual(m.to, ["studio@example.com"]);
+  assert.deepEqual(m.bcc, ["copy@example.com"]);
+  assert.equal(m.replyTo, "jo@example.com");
+  assert.match(m.subject, /^New booking: Jo Client, First Visit \(30 min\), /);
+  assert.match(m.text, /Phone: 0400 000 000/);
+  assert.match(m.text, /Paid: \$45/);
+  // Acuity sends the same webhook again, and the check runs: still one email.
+  await hook(w, "scheduled", 10);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 1);
+});
+
+test("a missed webhook: the 10-minute check finds the booking and emails it", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 11 });
+  w.clock.now += 10 * 60_000;
+  const r = await reconcile(w.d);
+  assert.equal(r.emails, 1);
+  assert.match(subjects(w)[0], /^New booking: /);
+  assert.ok(w.metrics.includes("FoundByCheck"));
+});
+
+test("a booking the studio makes in Acuity: no studio email (they made it)", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 12, scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 12);
+  assert.equal(w.outbox.length, 0);
+});
+
+test("with client emails on: the client gets Booked, Changed, Cancelled and a reminder", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 13, scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 13);
+  assert.deepEqual(w.outbox.map((m) => [m.to[0], m.subject.split(":")[0]]), [["jo@example.com", "Booked"]]);
+  assert.equal(w.outbox[0].replyTo, "studio@example.com");
+  assert.match(w.outbox[0].html, /Change or cancel/);
+
+  w.appts.set(13, { ...a, datetime: acuityTime(w.clock.now + 20 * HOUR) });
+  await hook(w, "rescheduled", 13);
+  assert.deepEqual(subjects(w).slice(1).map((s) => s.split(":")[0]).sort(), ["Changed", "Rescheduled"]);
+
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d); // 20 hours away: the reminder
+  await reconcile(w.d); // and only once
+  assert.equal(subjects(w).filter((s) => s.startsWith("Tomorrow")).length, 1);
+
+  w.appts.set(13, { ...w.appts.get(13)!, canceled: true });
+  await hook(w, "canceled", 13);
+  const last = w.outbox.slice(-2).map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`).sort();
+  assert.deepEqual(last, ["jo@example.com Cancelled", "studio@example.com Cancelled"]);
+});
+
+test("rescheduled twice: two emails, each saying where it was", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 14 });
+  await hook(w, "scheduled", 14);
+  const t1 = acuityTime(w.clock.now + 96 * HOUR);
+  w.appts.set(14, { ...a, datetime: t1 });
+  await hook(w, "rescheduled", 14);
+  w.appts.set(14, { ...a, datetime: acuityTime(w.clock.now + 120 * HOUR) });
+  await hook(w, "rescheduled", 14);
+  const r = w.outbox.filter((m) => m.subject.startsWith("Rescheduled"));
+  assert.equal(r.length, 2);
+  assert.match(r[1].text, /Was: /);
+  assert.ok(w.store.items.has("appt#14|email#rescheduled#2#studio"));
+});
+
+test("moved to another therapist at the same time: nothing sent", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 15 });
+  await hook(w, "scheduled", 15);
+  w.appts.set(15, { ...a, calendarID: 2, calendar: "StretchFLEX" });
+  await hook(w, "changed", 15);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 1);
+});
+
+test("cancelled: the studio is told the notice given and what the policy says", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 16, datetime: acuityTime(w.clock.now + 30 * HOUR) });
+  await hook(w, "scheduled", 16);
+  w.appts.set(16, { ...a, canceled: true });
+  await hook(w, "canceled", 16);
+  await hook(w, "canceled", 16);
+  const c = w.outbox.filter((m) => m.subject.startsWith("Cancelled"));
+  assert.equal(c.length, 1);
+  assert.match(c[0].text, /about 30 hours before/);
+  assert.match(c[0].text, /24 to 48 hours' notice/);
+  assert.match(c[0].text, /refund is due, give it in Square/);
+});
+
+test("a booking made before go-live, cancelled after: the studio is told", async () => {
+  const w = world();
+  w.book({ id: 17 });
+  w.clock.now += 60_000;
+  await seed(w.d);
+  assert.ok(await w.store.snap("appt#17"));
+  w.clock.now += 60_000;
+  w.appts.set(17, { ...w.appts.get(17)!, canceled: true });
+  await hook(w, "canceled", 17);
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["Cancelled"]);
+});
+
+test("the website's hold flow: holds, payments and released holds send nothing while the website emails itself", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 18, scheduledBy: API_USER, paid: "no", amountPaid: "0.00" });
+  await hook(w, "scheduled", 18);
+  w.appts.set(18, { ...a, paid: "yes", amountPaid: "45.00" });
+  await hook(w, "changed", 18);
+  w.book({ id: 19, scheduledBy: API_USER, paid: "no" });
+  await hook(w, "scheduled", 19);
+  w.appts.set(19, { ...w.appts.get(19)!, canceled: true });
+  await hook(w, "canceled", 19);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 0);
+});
+
+test("once the website stops emailing: a paid website booking tells the studio", async () => {
+  const w = world({ websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 20, scheduledBy: API_USER, paid: "no" });
+  await hook(w, "scheduled", 20);
+  assert.equal(w.outbox.length, 0);
+  w.appts.set(20, { ...a, paid: "yes" });
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["New booking"]);
+});
+
+test("a failed send is retried by the check, then given up after 5 tries", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 21 });
+  w.failSends.n = 2;
+  await hook(w, "scheduled", 21);
+  assert.equal(w.outbox.length, 0);
+  assert.equal(w.store.items.get("appt#21|email#new#1#studio").status, "failed");
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d); // second try fails too
+  w.clock.now += 10 * 60_000;
+  const r = await reconcile(w.d); // third works
+  assert.equal(r.retried, 1);
+  assert.equal(w.outbox.length, 1);
+  assert.equal(w.store.items.get("appt#21|email#new#1#studio").attempts, 3);
+
+  w.book({ id: 22 });
+  w.failSends.n = 99;
+  await hook(w, "scheduled", 22);
+  for (let i = 0; i < 6; i++) {
+    w.clock.now += 10 * 60_000;
+    await reconcile(w.d);
+  }
+  const e = w.store.items.get("appt#22|email#new#1#studio");
+  assert.equal(e.status, "given-up");
+  assert.equal(e.attempts, 5);
+  assert.equal(w.metrics.filter((m) => m === "EmailFailed").length, 2 + 5);
+});
+
+test("an email stuck sending (the Lambda died mid-send) is sent by the check after 10 minutes", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 23 });
+  const realSend = w.d.send;
+  w.d.send = () => new Promise(() => {}); // never returns
+  void hook(w, "scheduled", 23);
+  await new Promise((r) => setTimeout(r, 10));
+  w.d.send = realSend;
+  assert.equal(w.store.items.get("appt#23|email#new#1#studio").status, "sending");
+  w.clock.now += 5 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 0); // still within the 10 minutes
+  w.clock.now += 6 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 1);
+});
+
+test("webhook and check at the same moment: one email", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 24 });
+  await Promise.all([hook(w, "scheduled", 24), hook(w, "scheduled", 24), processAppointment(w.d, 24, "check"), reconcile(w.d)]);
+  assert.equal(w.outbox.length, 1);
+});
+
+test("webhooks: a wrong signature is refused, JSON bodies work, unknown actions are ignored", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 25 });
+  const body = "action=scheduled&id=25";
+  assert.equal((await webhook(w.d, body, sign(body, "someone-else"))).status, 401);
+  assert.equal((await webhook(w.d, body, "")).status, 401);
+  assert.equal(w.outbox.length, 0);
+  const json = JSON.stringify({ action: "appointment.scheduled", id: 25 });
+  assert.equal((await webhook(w.d, json, sign(json))).status, 200);
+  assert.equal(w.outbox.length, 1);
+  const odd = "action=something.else&id=25";
+  assert.equal((await webhook(w.d, odd, sign(odd))).body.note, "ignored: something.else");
+  const noId = "action=scheduled";
+  assert.equal((await webhook(w.d, noId, sign(noId))).status, 400);
+});
+
+test("a package bought in Acuity: the studio is told once; older orders are not", async () => {
+  const w = world();
+  w.orders.set(1, { id: 1, title: "Old pack", total: "100.00", time: orderTime(w.clock.now - 3 * 86_400_000), firstName: "Old", lastName: "Buyer" });
+  await seed(w.d);
+  w.store.items.delete("order#1|snap"); // even if the seed missed it, it's older than the start
+  w.clock.now += 60_000;
+  w.orders.set(2, { id: 2, title: "5 Session Pack", total: "250.00", time: orderTime(w.clock.now), firstName: "Sam", lastName: "Buyer", email: "sam@example.com", status: "completed" });
+  const body = "action=order.completed&id=2";
+  await webhook(w.d, body, sign(body));
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  await processOrder(w.d, 2, "check");
+  assert.deepEqual(subjects(w), ["New sale: 5 Session Pack, Sam Buyer, $250"]);
+  assert.equal(w.outbox[0].replyTo, "sam@example.com");
+});
+
+test("SES reports: delivered and bounced are recorded on the email", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 26 });
+  await hook(w, "scheduled", 26);
+  const id = w.outbox[0].id;
+  const mail = { messageId: id, timestamp: new Date(w.clock.now).toISOString() };
+  await sesEvent(w.d, { eventType: "Delivery", mail, delivery: { recipients: ["studio@example.com"] } });
+  await sesEvent(w.d, { eventType: "Bounce", mail, bounce: { bounceType: "Permanent", bouncedRecipients: [{ emailAddress: "copy@example.com" }] } });
+  const e = w.store.items.get("appt#26|email#new#1#studio") as EmailItem;
+  assert.equal(e.status, "delivered");
+  assert.deepEqual(e.delivery, { "studio@example.com": "delivered", "copy@example.com": "bounced" });
+  assert.ok(w.metrics.includes("EmailBounced"));
+  // A report that arrives before the send is recorded is retried while young, dropped when old.
+  await assert.rejects(() => sesEvent(w.d, { eventType: "Delivery", mail: { messageId: "unknown", timestamp: mail.timestamp }, delivery: { recipients: ["x@example.com"] } }));
+  w.clock.now += HOUR;
+  await sesEvent(w.d, { eventType: "Delivery", mail: { messageId: "unknown", timestamp: mail.timestamp }, delivery: { recipients: ["x@example.com"] } });
+});
+
+test("webhook health: missing or disabled webhooks are reported", async () => {
+  const w = world();
+  assert.equal((await webhookHealth(w.d)).ok, false);
+  for (const event of ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "order.completed"]) w.hooks.push({ event, target: w.d.cfg.webhookUrl, status: "active" });
+  assert.deepEqual(await webhookHealth(w.d), { ok: true, text: "all on (4)" });
+  w.hooks[1].status = "disabled";
+  const h = await webhookHealth(w.d);
+  assert.equal(h.ok, false);
+  assert.match(h.text, /appointment.rescheduled/);
+  assert.ok(w.metrics.includes("WebhookProblem"));
+});
+
+test("daily summary: yesterday's bookings, email problems and webhooks", async () => {
+  const w = world();
+  w.clock.now = Date.parse("2027-01-10T01:00:00Z"); // 9 am Perth, 10 Jan
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 27 });
+  await hook(w, "scheduled", 27);
+  w.book({ id: 28 });
+  w.failSends.n = 1;
+  await hook(w, "scheduled", 28);
+  w.clock.now = Date.parse("2027-01-10T23:00:00Z"); // 7 am Perth, 11 Jan
+  w.failSends.n = 0;
+  const r = await daily(w.d);
+  assert.equal(r.day, "2027-01-10");
+  assert.equal(r.events.length, 2);
+  assert.equal(r.emails.problems.length, 1);
+  const m = w.outbox.at(-1)!;
+  assert.deepEqual(m.to, ["ops@example.com"]);
+  assert.match(m.subject, /^StretchFLEX daily summary, 2027-01-10 \(needs a look\)$/);
+  assert.match(m.text, /New booking: Jo Client/);
+  // Once a day only.
+  await daily(w.d);
+  assert.equal(w.outbox.filter((x) => x.subject.startsWith("StretchFLEX daily")).length, 1);
+});

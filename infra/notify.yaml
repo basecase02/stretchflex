@@ -1,0 +1,452 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  StretchFLEX new email system (TEST). Emails about every booking change: new, rescheduled and
+  cancelled, whoever made it, plus Acuity shop sales, a daily summary and alerts. Acuity's
+  webhooks tell it at once; a check every 10 minutes catches anything they miss; every email is
+  logged, retried and tracked to delivery. A stack of its own: it reads Acuity and changes nothing
+  in the live stack (raymancini-stretchflex-prod). Every name carries the Stage ("test").
+
+Parameters:
+  Stage:
+    Type: String
+    Default: test
+    AllowedPattern: "^[a-z0-9-]*test[a-z0-9-]*$"
+    Description: Part of every name. Must contain "test" while this runs beside the live system.
+  KeysEnv:
+    Type: String
+    Default: prod
+    Description: Whose Acuity API keys to read (SSM /raymancini/<KeysEnv>/stretchflex/acuity-*). The real Acuity account is prod.
+  RoleBoundaryName:
+    Type: String
+    Default: AppRoleBoundary
+  MailFrom:
+    Type: String
+    Default: StretchFLEX test <bookings@stretchflex.au>
+  SubjectPrefix:
+    Type: String
+    Default: "[TEST] "
+  StudioTo:
+    Type: String
+    Default: info@basecasetech.com.au
+    Description: The studio's notices (comma-separated). Basecase only while testing.
+  CopyTo:
+    Type: String
+    Default: ""
+    Description: A hidden copy of every email (comma-separated).
+  DailyTo:
+    Type: String
+    Default: info@basecasetech.com.au
+  ClientReplyTo:
+    Type: String
+    Default: info@stretchflex.au
+  ClientEmails:
+    Type: String
+    Default: "off"
+    AllowedValues: ["on", "off"]
+    Description: on once Acuity's own client emails are switched off and this system sends them.
+  WebsiteSendsNew:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: yes while the website's own server emails the bookings it makes.
+  Running:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: Turns the schedules (and the alarm that watches them) on. Run the seed before setting yes.
+  AlertsTopicArn:
+    Type: String
+    Default: arn:aws:sns:ap-southeast-2:638593101547:raymancini-stretchflex-prod-alerts
+
+Conditions:
+  IsRunning: !Equals [!Ref Running, "yes"]
+
+Resources:
+  # ── Memory: snapshots, the email log, day events ─────────────────────────────
+  NotifyTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub raymancini-stretchflex-${Stage}-notify
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+        - { AttributeName: sk, AttributeType: S }
+        - { AttributeName: gsi1pk, AttributeType: S }
+        - { AttributeName: createdAt, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+        - { AttributeName: sk, KeyType: RANGE }
+      GlobalSecondaryIndexes:
+        - IndexName: byTime
+          KeySchema:
+            - { AttributeName: gsi1pk, KeyType: HASH }
+            - { AttributeName: createdAt, KeyType: RANGE }
+          Projection: { ProjectionType: ALL }
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+      PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }
+
+  # ── The function ─────────────────────────────────────────────────────────────
+  NotifyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/raymancini-stretchflex-${Stage}-notify
+      RetentionInDays: 90
+
+  NotifyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub app-raymancini-stretchflex-${Stage}-notify
+      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/${RoleBoundaryName}
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: notify
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub ${NotifyLogs.Arn}
+              - Effect: Allow
+                Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, dynamodb:Query]
+                Resource: [!GetAtt NotifyTable.Arn, !Sub "${NotifyTable.Arn}/index/*"]
+              - Effect: Allow
+                Action: [ssm:GetParameter]
+                Resource:
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/raymancini/${KeysEnv}/stretchflex/acuity-user
+                  - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/raymancini/${KeysEnv}/stretchflex/acuity-key
+              - Effect: Allow
+                Action: [kms:Decrypt]
+                Resource: "*"
+                Condition: { StringEquals: { "kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com" } }
+              - Effect: Allow
+                Action: [ses:SendEmail]
+                Resource:
+                  - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/stretchflex.au
+                  - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+                  - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/raymancini-stretchflex-${Stage}-notify
+
+  NotifyFunction:
+    Type: AWS::Lambda::Function
+    DependsOn: NotifyLogs
+    Properties:
+      FunctionName: !Sub raymancini-stretchflex-${Stage}-notify
+      Description: StretchFLEX new email system (test)
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 120
+      Role: !GetAtt NotifyRole.Arn
+      Code: ../.aws-sam/notify   # built and uploaded by infra/deploy-notify.sh
+      LoggingConfig: { LogGroup: !Ref NotifyLogs }
+      Environment:
+        Variables:
+          TABLE: !Ref NotifyTable
+          ACUITY_USER_PARAM: !Sub /raymancini/${KeysEnv}/stretchflex/acuity-user
+          ACUITY_KEY_PARAM: !Sub /raymancini/${KeysEnv}/stretchflex/acuity-key
+          MAIL_FROM: !Ref MailFrom
+          SUBJECT_PREFIX: !Ref SubjectPrefix
+          CONFIG_SET: !Ref NotifyConfigSet
+          STUDIO_TO: !Ref StudioTo
+          COPY_TO: !Ref CopyTo
+          DAILY_TO: !Ref DailyTo
+          CLIENT_REPLY_TO: !Ref ClientReplyTo
+          CLIENT_EMAILS: !Ref ClientEmails
+          WEBSITE_SENDS_NEW: !Ref WebsiteSendsNew
+          WEBHOOK_URL: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
+          METRIC_NAMESPACE: !Sub StretchFLEX/${Stage}-notify
+          MAX_ATTEMPTS: "5"
+
+  # ── Acuity's webhooks: POST /acuity ──────────────────────────────────────────
+  NotifyApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Sub raymancini-stretchflex-${Stage}-notify
+      ProtocolType: HTTP
+      Description: Acuity webhooks for the StretchFLEX new email system (test)
+
+  NotifyIntegration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref NotifyApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt NotifyFunction.Arn
+      PayloadFormatVersion: "2.0"
+      TimeoutInMillis: 29000
+
+  NotifyRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref NotifyApi
+      RouteKey: POST /acuity
+      Target: !Sub integrations/${NotifyIntegration}
+
+  NotifyStage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref NotifyApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 }
+
+  NotifyApiInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref NotifyFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${NotifyApi}/*/POST/acuity
+
+  # ── What happened to each email: SES → SNS → the function ────────────────────
+  NotifyConfigSet:
+    Type: AWS::SES::ConfigurationSet
+    Properties:
+      Name: !Sub raymancini-stretchflex-${Stage}-notify
+
+  NotifyMailEvents:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub raymancini-stretchflex-${Stage}-notify-mail-events
+
+  NotifyMailEventsPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref NotifyMailEvents]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: sns:Publish
+            Resource: !Ref NotifyMailEvents
+            Condition: { StringEquals: { "AWS:SourceAccount": !Ref AWS::AccountId } }
+
+  NotifyConfigSetEvents:
+    Type: AWS::SES::ConfigurationSetEventDestination
+    DependsOn: NotifyMailEventsPolicy
+    Properties:
+      ConfigurationSetName: !Ref NotifyConfigSet
+      EventDestination:
+        Name: !Sub raymancini-stretchflex-${Stage}-notify-events
+        Enabled: true
+        MatchingEventTypes: [delivery, bounce, complaint, reject, renderingFailure, deliveryDelay]
+        SnsDestination: { TopicARN: !Ref NotifyMailEvents }
+
+  NotifyMailEventsSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref NotifyMailEvents
+      Protocol: lambda
+      Endpoint: !GetAtt NotifyFunction.Arn
+
+  NotifyMailEventsInvoke:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref NotifyFunction
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Ref NotifyMailEvents
+
+  # ── Schedules ────────────────────────────────────────────────────────────────
+  NotifySchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub app-raymancini-stretchflex-${Stage}-notify-scheduler
+      PermissionsBoundary: !Sub arn:aws:iam::${AWS::AccountId}:policy/${RoleBoundaryName}
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: scheduler.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: invoke
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{ Effect: Allow, Action: lambda:InvokeFunction, Resource: !GetAtt NotifyFunction.Arn }]
+
+  # Every 10 minutes: compare Acuity with what we know; send anything owed; retry failed emails.
+  NotifyCheck:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub raymancini-stretchflex-${Stage}-notify-check
+      ScheduleExpression: rate(10 minutes)
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !If [IsRunning, ENABLED, DISABLED]
+      Target:
+        Arn: !GetAtt NotifyFunction.Arn
+        RoleArn: !GetAtt NotifySchedulerRole.Arn
+        Input: '{"action":"check"}'
+        RetryPolicy: { MaximumRetryAttempts: 0 }
+
+  # 7 am Perth: yesterday's bookings, email problems and webhook health.
+  NotifyDaily:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub raymancini-stretchflex-${Stage}-notify-daily
+      ScheduleExpression: cron(0 7 * * ? *)
+      ScheduleExpressionTimezone: Australia/Perth
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !If [IsRunning, ENABLED, DISABLED]
+      Target:
+        Arn: !GetAtt NotifyFunction.Arn
+        RoleArn: !GetAtt NotifySchedulerRole.Arn
+        Input: '{"action":"daily"}'
+
+  # Every hour: are Acuity's webhooks still registered and on?
+  NotifyWebhookCheck:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: !Sub raymancini-stretchflex-${Stage}-notify-webhooks
+      ScheduleExpression: rate(1 hour)
+      FlexibleTimeWindow: { Mode: "OFF" }
+      State: !If [IsRunning, ENABLED, DISABLED]
+      Target:
+        Arn: !GetAtt NotifyFunction.Arn
+        RoleArn: !GetAtt NotifySchedulerRole.Arn
+        Input: '{"action":"webhooks"}'
+        RetryPolicy: { MaximumRetryAttempts: 0 }
+
+  # ── Alarms (to the existing StretchFLEX alerts email) ────────────────────────
+  AlarmGaveUp:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub StretchFLEX ${Stage} - booking email given up
+      AlarmDescription: !Sub |-
+        WHAT FAILED: the new email system (${Stage}) tried 5 times over about 40 minutes to send an email about a booking and gave up.
+        SERVICE AFFECTED: new email system (Lambda raymancini-stretchflex-${Stage}-notify) sending through Amazon SES.
+        IMPACT: someone was not told about a booking, a change or a cancellation.
+        WHAT TO DO: open the logs (CloudWatch, /aws/lambda/raymancini-stretchflex-${Stage}-notify), find "email failed ... giving up", and tell the studio about the booking named there.
+      Namespace: !Sub StretchFLEX/${Stage}-notify
+      MetricName: EmailGaveUp
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopicArn]
+      OKActions: [!Ref AlertsTopicArn]
+
+  AlarmFailing:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub StretchFLEX ${Stage} - booking emails failing
+      AlarmDescription: !Sub |-
+        WHAT FAILED: emails about bookings keep failing to send (3 or more failures in 30 minutes).
+        SERVICE AFFECTED: new email system (Lambda raymancini-stretchflex-${Stage}-notify) sending through Amazon SES.
+        IMPACT: emails are delayed. Each is retried every 10 minutes, up to 5 times.
+        WHAT TO DO: open the logs, find "email failed", and read the error (an SES limit, a bad address or a permissions problem).
+      Namespace: !Sub StretchFLEX/${Stage}-notify
+      MetricName: EmailFailed
+      Statistic: Sum
+      Period: 1800
+      EvaluationPeriods: 1
+      Threshold: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopicArn]
+      OKActions: [!Ref AlertsTopicArn]
+
+  AlarmBounced:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub StretchFLEX ${Stage} - booking email bounced
+      AlarmDescription: !Sub |-
+        WHAT FAILED: an email about a booking bounced or was marked as spam.
+        SERVICE AFFECTED: new email system (Lambda raymancini-stretchflex-${Stage}-notify) and the recipient's mailbox.
+        IMPACT: that person did not get it (often a mistyped client email address).
+        WHAT TO DO: open the logs, find "email not delivered", check the address in Acuity, and phone the client if needed.
+      Metrics:
+        - Id: bounced
+          MetricStat: { Metric: { Namespace: !Sub "StretchFLEX/${Stage}-notify", MetricName: EmailBounced }, Period: 300, Stat: Sum }
+          ReturnData: false
+        - Id: complained
+          MetricStat: { Metric: { Namespace: !Sub "StretchFLEX/${Stage}-notify", MetricName: EmailComplaint }, Period: 300, Stat: Sum }
+          ReturnData: false
+        - Id: problems
+          Expression: FILL(bounced, 0) + FILL(complained, 0)
+          Label: Bounced or complained
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopicArn]
+      OKActions: [!Ref AlertsTopicArn]
+
+  AlarmWebhooks:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub StretchFLEX ${Stage} - Acuity webhooks off
+      AlarmDescription: !Sub |-
+        WHAT FAILED: one or more of Acuity's webhooks to the new email system (${Stage}) is missing or switched off, or a webhook couldn't be handled.
+        SERVICE AFFECTED: Acuity webhooks and the new email system (Lambda raymancini-stretchflex-${Stage}-notify).
+        IMPACT: emails still go out, but from the 10-minute check instead of at once.
+        WHAT TO DO: run "node infra/notify-webhooks.mjs list" and then "node infra/notify-webhooks.mjs on" to register them again.
+      Metrics:
+        - Id: problem
+          MetricStat: { Metric: { Namespace: !Sub "StretchFLEX/${Stage}-notify", MetricName: WebhookProblem }, Period: 3600, Stat: Sum }
+          ReturnData: false
+        - Id: failed
+          MetricStat: { Metric: { Namespace: !Sub "StretchFLEX/${Stage}-notify", MetricName: WebhookFailed }, Period: 3600, Stat: Sum }
+          ReturnData: false
+        - Id: any
+          Expression: FILL(problem, 0) + FILL(failed, 0)
+          Label: Webhook problems
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopicArn]
+      OKActions: [!Ref AlertsTopicArn]
+
+  AlarmCrashed:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub StretchFLEX ${Stage} - email system crashed
+      AlarmDescription: !Sub |-
+        WHAT FAILED: the new email system's function (${Stage}) ended with an error: the 10-minute check, the daily summary, the webhook check or an SES report.
+        SERVICE AFFECTED: new email system (Lambda raymancini-stretchflex-${Stage}-notify), often because Acuity's API or DynamoDB was unreachable.
+        IMPACT: one run was missed. The next check (10 minutes later) picks up anything owed.
+        WHAT TO DO: if it repeats, open the logs and read the error.
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref NotifyFunction }]
+      Statistic: Sum
+      Period: 1800
+      EvaluationPeriods: 1
+      Threshold: 2
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertsTopicArn]
+      OKActions: [!Ref AlertsTopicArn]
+
+  AlarmCheckStopped:
+    Type: AWS::CloudWatch::Alarm
+    Condition: IsRunning
+    Properties:
+      AlarmName: !Sub StretchFLEX ${Stage} - 10-minute check stopped
+      AlarmDescription: !Sub |-
+        WHAT FAILED: the new email system's 10-minute check (${Stage}) hasn't finished a run in 30 minutes.
+        SERVICE AFFECTED: new email system (Lambda raymancini-stretchflex-${Stage}-notify) and its schedule raymancini-stretchflex-${Stage}-notify-check.
+        IMPACT: missed webhooks and failed emails are not being caught or retried.
+        WHAT TO DO: open the logs for the error; check the schedule is enabled in EventBridge Scheduler.
+      Namespace: !Sub StretchFLEX/${Stage}-notify
+      MetricName: CheckRan
+      Statistic: Sum
+      Period: 600
+      EvaluationPeriods: 3
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertsTopicArn]
+      OKActions: [!Ref AlertsTopicArn]
+
+Outputs:
+  WebhookUrl:
+    Value: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
+  FunctionName:
+    Value: !Ref NotifyFunction
+  TableName:
+    Value: !Ref NotifyTable

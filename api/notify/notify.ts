@@ -1,0 +1,401 @@
+// The new system's core. Every booking change, however it was made, comes through
+// processAppointment: from Acuity's webhook at once, and from the check every 10 minutes
+// (reconcile), which compares Acuity with what we last knew and catches anything a webhook
+// missed. Each email is written to the email log before it is sent, so it is sent once,
+// retried if sending fails, and its delivery is recorded when SES reports back.
+import { createHmac, timingSafeEqual } from "node:crypto";
+import * as T from "./emails";
+import { decide, differs, fullName, money, perth, perthDay, when, type Appt, type Change, type Snapshot } from "./rules";
+
+export type Audience = "studio" | "client" | "ops";
+export type Status = "due" | "sending" | "sent" | "delivered" | "failed" | "bounced" | "given-up";
+
+export type EmailItem = {
+  pk: string;
+  sk: string;
+  kind: string;
+  audience: Audience;
+  to: string[];
+  bcc: string[];
+  replyTo?: string;
+  subject: string;
+  text: string;
+  html: string;
+  status: Status;
+  attempts: number;
+  createdAt: string;
+  claimedAt?: string;
+  sentAt?: string;
+  messageId?: string;
+  lastError?: string;
+  delivery?: Record<string, string>;
+};
+
+export interface Store {
+  meta(): Promise<{ start: number } | null>;
+  setMeta(m: { start: number }): Promise<void>;
+  snap<S = Snapshot>(key: string): Promise<S | null>;
+  /** Saves only if nobody saved since `prevSeenAt` (null: only if there was none). False if someone did. */
+  saveSnap(key: string, snap: { seenAt: string }, prevSeenAt: string | null): Promise<boolean>;
+  /** False if this email already exists (it is never made twice). */
+  addEmail(e: EmailItem): Promise<boolean>;
+  /** Takes an email to send: one that's due, failed (under maxAttempts) or stuck sending since before staleBefore. */
+  claim(pk: string, sk: string, nowIso: string, staleBefore: string, maxAttempts: number): Promise<EmailItem | null>;
+  sent(pk: string, sk: string, messageId: string, nowIso: string): Promise<void>;
+  failed(pk: string, sk: string, error: string, nowIso: string, giveUp: boolean): Promise<void>;
+  /** Records what SES said about one recipient; returns the email it was about. */
+  delivery(messageId: string, recipient: string, status: string, nowIso: string): Promise<EmailItem | null>;
+  open(): Promise<EmailItem[]>;
+  since(iso: string): Promise<EmailItem[]>;
+  addEvent(day: string, id: string, at: string, line: string): Promise<void>;
+  events(day: string): Promise<{ at: string; line: string }[]>;
+}
+
+export type Outgoing = { to: string[]; bcc: string[]; replyTo?: string; subject: string; text: string; html: string; kind: string };
+
+export type Config = {
+  /** The studio's inbox(es) for its notices. */
+  studioTo: string[];
+  /** A hidden copy of every email (Basecase). */
+  copyTo: string[];
+  /** Who gets the daily summary. */
+  dailyTo: string[];
+  /** Reply-To on the client's emails (the studio's inbox). */
+  clientReplyTo?: string;
+  clientEmails: boolean;
+  websiteSendsNew: boolean;
+  /** Where Acuity's webhooks should point. */
+  webhookUrl: string;
+  maxAttempts: number;
+};
+
+export type Deps = {
+  acuity: (path: string, init?: { method: string; body: unknown }) => Promise<any>;
+  acuityKey: () => Promise<string>;
+  apiUser: () => Promise<string>;
+  store: Store;
+  send: (m: Outgoing) => Promise<string>;
+  now: () => number;
+  cfg: Config;
+  metric: (name: string, value?: number) => void;
+  log: { info: (...a: unknown[]) => void; error: (...a: unknown[]) => void };
+};
+
+const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
+const iso = (ms: number) => new Date(ms).toISOString();
+const isEmail = (e: unknown) => EMAIL.test(String(e ?? "").trim());
+export const WEBHOOK_EVENTS = ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "order.completed"] as const;
+
+/* ─────────────── Making and sending emails ─────────────── */
+
+function emailFor(c: Change, audience: "studio" | "client", a: Appt, d: Deps): Omit<EmailItem, "pk" | "sk" | "status" | "attempts" | "createdAt"> | null {
+  const m =
+    audience === "studio"
+      ? c.kind === "new" ? T.studioNew(a) : c.kind === "rescheduled" ? T.studioRescheduled(a, c.was!) : T.studioCancelled(a, d.now())
+      : c.kind === "new" ? T.clientBooked(a) : c.kind === "rescheduled" ? T.clientRescheduled(a, c.was!) : T.clientCancelled(a);
+  if (audience === "studio") {
+    if (!d.cfg.studioTo.length) return null;
+    return { kind: c.kind, audience, to: d.cfg.studioTo, bcc: d.cfg.copyTo, replyTo: isEmail(a.email) ? String(a.email).trim() : undefined, ...m };
+  }
+  if (!isEmail(a.email)) return null;
+  return { kind: c.kind, audience, to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, ...m };
+}
+
+/** Sends one email from the log, if it's this caller's to send. */
+export async function sendItem(d: Deps, pk: string, sk: string): Promise<"sent" | "failed" | "skipped"> {
+  const now = d.now();
+  const item = await d.store.claim(pk, sk, iso(now), iso(now - 10 * 60_000), d.cfg.maxAttempts);
+  if (!item) return "skipped";
+  try {
+    const id = await d.send({ to: item.to, bcc: item.bcc, replyTo: item.replyTo, subject: item.subject, text: item.text, html: item.html, kind: item.kind });
+    await d.store.sent(pk, sk, id, iso(d.now()));
+    d.metric("EmailSent");
+    return "sent";
+  } catch (e) {
+    const giveUp = item.attempts >= d.cfg.maxAttempts;
+    d.log.error("email failed", pk, sk, `attempt ${item.attempts}${giveUp ? ", giving up" : ""}`, String((e as Error)?.message ?? e).slice(0, 300));
+    d.metric("EmailFailed");
+    if (giveUp) d.metric("EmailGaveUp");
+    await d.store.failed(pk, sk, String((e as Error)?.message ?? e).slice(0, 500), iso(d.now()), giveUp).catch((x) => d.log.error("email failed, not recorded", pk, sk, String(x)));
+    return "failed";
+  }
+}
+
+/* ─────────────── Bookings ─────────────── */
+
+export async function processAppointment(d: Deps, id: number | string, from: "webhook" | "check"): Promise<{ note: string; emails: number }> {
+  const meta = await d.store.meta();
+  if (!meta) throw new Error("not started: run the seed first");
+  const key = `appt#${id}`;
+  // Emails this call made: sent by this call even if it has to look at the booking again.
+  const made: [string, string][] = [];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const a = (await d.acuity(`appointments/${id}`)) as Appt;
+    if (!a?.id) throw new Error(`Acuity booking ${id} not found`);
+    const snap = await d.store.snap<Snapshot>(key);
+    const now = d.now();
+    const out = decide(a, snap, { start: meta.start, apiUser: await d.apiUser(), websiteSendsNew: d.cfg.websiteSendsNew, clientEmails: d.cfg.clientEmails }, iso(now));
+    for (const c of out.changes) {
+      for (const audience of ["studio", "client"] as const) {
+        if (!c[audience]) continue;
+        const e = emailFor(c, audience, a, d);
+        if (!e) continue;
+        const sk = `email#${c.kind}#${c.version}#${audience}`;
+        if (await d.store.addEmail({ ...e, pk: key, sk, status: "due", attempts: 0, createdAt: iso(now) })) made.push([key, sk]);
+      }
+    }
+    if (!(await d.store.saveSnap(key, out.snap, snap?.seenAt ?? null))) continue; // someone else just looked at it: look again
+    if (out.changes.length || /new booking|emails these itself/.test(out.note)) {
+      const label = out.changes[0]?.kind === "rescheduled" ? "Rescheduled" : out.changes[0]?.kind === "cancelled" ? "Cancelled" : "New booking";
+      const how = out.snap.madeBy === "website" ? "on the website" : out.snap.madeBy === "studio" ? "by the studio" : "online by the client";
+      const was = out.changes[0]?.was ? `, was ${perth(out.changes[0].was.datetime)}` : "";
+      await d.store
+        .addEvent(perthDay(now), `${out.changes[0]?.kind ?? "new"}#${id}#${out.changes[0]?.version ?? "1"}`, iso(now), `${label}: ${fullName(a) || `booking ${id}`}, ${a.type ?? ""}, ${perth(a.datetime)}${was} (${how})`)
+        .catch((e) => d.log.error("event not recorded", id, String(e)));
+    }
+    if (from === "check" && made.length) d.metric("FoundByCheck", made.length);
+    let n = 0;
+    for (const [pk, sk] of made) if ((await sendItem(d, pk, sk)) === "sent") n++;
+    d.log.info("booking", id, from, out.note, `${made.length} email(s)`);
+    return { note: out.note, emails: n };
+  }
+  throw new Error(`booking ${id}: kept changing while being checked`);
+}
+
+/* ─────────────── Orders (packages, memberships, gift certificates bought in Acuity) ─────────────── */
+
+export async function processOrder(d: Deps, id: number | string, from: "webhook" | "check"): Promise<{ note: string; emails: number }> {
+  const meta = await d.store.meta();
+  if (!meta) throw new Error("not started: run the seed first");
+  const key = `order#${id}`;
+  const known = await d.store.snap<{ seenAt: string }>(key);
+  if (known) return { note: "already handled", emails: 0 };
+  const o = (await d.acuity(`orders/${id}`)) as T.Order;
+  if (!o?.id) throw new Error(`Acuity order ${id} not found`);
+  const now = d.now();
+  // Acuity gives an order's time without a time zone, so allow two days either way. Orders that
+  // existed at the start were remembered by the seed; this only stops very old ones being announced.
+  const old = when(o.time) < meta.start - 2 * 86_400_000;
+  let made = false;
+  if (!old && d.cfg.studioTo.length) {
+    const m = T.studioSale(o);
+    made = await d.store.addEmail({ pk: key, sk: "email#sale#1#studio", kind: "sale", audience: "studio", to: d.cfg.studioTo, bcc: d.cfg.copyTo, replyTo: isEmail(o.email) ? String(o.email) : undefined, ...m, status: "due", attempts: 0, createdAt: iso(now) });
+  }
+  await d.store.saveSnap(key, { seenAt: iso(now) }, null);
+  if (!old) await d.store.addEvent(perthDay(now), `sale#${id}`, iso(now), `Sale: ${o.title ?? "a purchase"}${money(o.total) ? `, ${money(o.total)}` : ""}, ${fullName(o) || `order ${id}`}`).catch(() => {});
+  if (from === "check" && made) d.metric("FoundByCheck");
+  const sent = made && (await sendItem(d, key, "email#sale#1#studio")) === "sent";
+  return { note: old ? "made before the new system started" : "sale", emails: sent ? 1 : 0 };
+}
+
+/* ─────────────── The check every 10 minutes ─────────────── */
+
+const day = (ms: number) => perthDay(ms);
+
+async function upcoming(d: Deps): Promise<Appt[]> {
+  const now = d.now();
+  const range = `minDate=${day(now - 86_400_000)}&maxDate=${day(now + 180 * 86_400_000)}&max=1000`;
+  const [active, cancelled] = await Promise.all([d.acuity(`appointments?${range}`), d.acuity(`appointments?${range}&canceled=true`)]);
+  return [...(Array.isArray(active) ? active : []), ...(Array.isArray(cancelled) ? cancelled : []).map((a: Appt) => ({ ...a, canceled: true }))];
+}
+
+export async function reconcile(d: Deps) {
+  const meta = await d.store.meta();
+  if (!meta) throw new Error("not started: run the seed first");
+  const found = { checked: 0, looked: 0, emails: 0, retried: 0, reminders: 0, orders: 0, errors: 0 };
+
+  const list = await upcoming(d);
+  for (const a of list) {
+    found.checked++;
+    try {
+      const snap = await d.store.snap<Snapshot>(`appt#${a.id}`);
+      if (!differs(a, snap)) continue;
+      found.looked++;
+      found.emails += (await processAppointment(d, a.id, "check")).emails;
+    } catch (e) {
+      found.errors++;
+      d.log.error("check booking", a.id, String((e as Error)?.message ?? e).slice(0, 300));
+    }
+  }
+
+  if (d.cfg.clientEmails) found.reminders = await reminders(d, list).catch((e) => (d.log.error("check reminders", String(e)), 0));
+
+  try {
+    const orders = await d.acuity("orders?max=50");
+    for (const o of Array.isArray(orders) ? orders : []) {
+      if (await d.store.snap(`order#${o.id}`)) continue;
+      found.orders++;
+      await processOrder(d, o.id, "check").catch((e) => (found.errors++, d.log.error("check order", o.id, String(e).slice(0, 300))));
+    }
+  } catch (e) {
+    found.errors++;
+    d.log.error("check orders", String((e as Error)?.message ?? e).slice(0, 300));
+  }
+
+  // Emails still due, failed, or stuck sending: try again.
+  for (const e of await d.store.open()) {
+    if (e.status === "failed" || e.status === "due" || (e.status === "sending" && Date.parse(e.claimedAt ?? "") < d.now() - 10 * 60_000)) {
+      if ((await sendItem(d, e.pk, e.sk)) === "sent") found.retried++;
+    }
+  }
+
+  d.metric("CheckRan");
+  d.log.info("check", JSON.stringify(found));
+  return found;
+}
+
+/** The day-before reminder, once per booking time, for sessions 2 to 24 hours away. */
+async function reminders(d: Deps, list: Appt[]): Promise<number> {
+  const now = d.now();
+  let n = 0;
+  for (const a of list) {
+    if (a.canceled) continue;
+    const hours = (when(a.datetime) - now) / 3_600_000;
+    if (!(hours > 2 && hours <= 24) || !isEmail(a.email)) continue;
+    const snap = await d.store.snap<Snapshot>(`appt#${a.id}`);
+    if (!snap?.announced) continue;
+    const pk = `appt#${a.id}`;
+    const sk = `email#reminder#${a.datetime}#client`;
+    const m = T.clientReminder(a);
+    if (await d.store.addEmail({ pk, sk, kind: "reminder", audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
+      if ((await sendItem(d, pk, sk)) === "sent") n++;
+    }
+  }
+  return n;
+}
+
+/** First run only: remembers every current booking and order, so nothing old is emailed. */
+export async function seed(d: Deps) {
+  const had = await d.store.meta();
+  const start = had?.start ?? d.now();
+  if (!had) await d.store.setMeta({ start });
+  let bookings = 0;
+  let orders = 0;
+  const apiUser = await d.apiUser();
+  for (const a of await upcoming(d)) {
+    const key = `appt#${a.id}`;
+    if (await d.store.snap(key)) continue;
+    // Made after the start (a second run of the seed): left for the check, which emails it.
+    if (when(a.datetimeCreated) >= start) continue;
+    // Made before the start: decide() remembers it without emailing.
+    const out = decide(a, null, { start, apiUser, websiteSendsNew: true, clientEmails: false }, iso(d.now()));
+    if (await d.store.saveSnap(key, out.snap, null)) bookings++;
+  }
+  const list = await d.acuity("orders?max=50").catch(() => []);
+  for (const o of Array.isArray(list) ? list : []) if (await d.store.saveSnap(`order#${o.id}`, { seenAt: iso(d.now()) }, null)) orders++;
+  d.log.info("seed", { start: iso(start), bookings, orders });
+  return { start: iso(start), bookings, orders };
+}
+
+/* ─────────────── Acuity's webhooks ─────────────── */
+
+/** True if Acuity signed this body with our API key (base64 HMAC-SHA256 in x-acuity-signature). */
+export function signedByAcuity(body: string, signature: string, key: string): boolean {
+  if (!signature || !key) return false;
+  const want = Buffer.from(createHmac("sha256", key).update(body, "utf8").digest("base64"));
+  const got = Buffer.from(signature.trim());
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+/** Reads a webhook body: form fields (as Acuity documents) or JSON. */
+export function readWebhook(body: string): { action: string; id: string } {
+  let action = "";
+  let id = "";
+  const t = body.trim();
+  if (t.startsWith("{")) {
+    try {
+      const j = JSON.parse(t);
+      action = String(j.action ?? j.event ?? "");
+      id = String(j.id ?? "");
+    } catch {}
+  } else {
+    const f = new URLSearchParams(t);
+    action = f.get("action") ?? "";
+    id = f.get("id") ?? "";
+  }
+  return { action: action.replace(/^appointment\./, ""), id };
+}
+
+export async function webhook(d: Deps, body: string, signature: string): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (!signedByAcuity(body, signature, await d.acuityKey())) {
+    d.log.error("webhook", "signature didn't match; ignored");
+    return { status: 401, body: { error: "bad signature" } };
+  }
+  const { action, id } = readWebhook(body);
+  if (!/^\d{1,12}$/.test(id)) return { status: 400, body: { error: "no id" } };
+  // An error here answers 500, so Acuity tries again (for up to 24 hours); the 10-minute check also catches it.
+  if (action === "order.completed") return { status: 200, body: { ok: true, ...(await processOrder(d, id, "webhook")) } };
+  if (["scheduled", "rescheduled", "canceled", "changed"].includes(action)) return { status: 200, body: { ok: true, ...(await processAppointment(d, id, "webhook")) } };
+  return { status: 200, body: { ok: true, note: `ignored: ${action}` } };
+}
+
+/** Are all our webhooks registered with Acuity, pointing at us, and on? */
+export async function webhookHealth(d: Deps): Promise<{ ok: boolean; text: string }> {
+  const list = (await d.acuity("webhooks")) as { event: string; target: string; status: string }[];
+  const ours = (Array.isArray(list) ? list : []).filter((w) => w.target === d.cfg.webhookUrl);
+  // Acuity marks a webhook it has given up on; anything else counts as on.
+  const problems = WEBHOOK_EVENTS.filter((ev) => !ours.some((w) => w.event === ev && !/disabled|inactive|fail|off/i.test(String(w.status ?? ""))));
+  const ok = problems.length === 0;
+  if (!ok) d.metric("WebhookProblem");
+  return { ok, text: ok ? `all on (${WEBHOOK_EVENTS.length})` : `missing or off: ${problems.join(", ")}` };
+}
+
+/* ─────────────── What SES says happened ─────────────── */
+
+export async function sesEvent(d: Deps, message: any) {
+  const type = String(message?.eventType ?? message?.notificationType ?? "");
+  const id = String(message?.mail?.messageId ?? "");
+  if (!id) return;
+  const now = iso(d.now());
+  // A report can arrive before the send is recorded: if so, fail, and Lambda brings it back in a minute.
+  const young = d.now() - Date.parse(String(message?.mail?.timestamp ?? "")) < 5 * 60_000;
+  const mark = async (list: { emailAddress?: string }[] | string[] | undefined, status: string) => {
+    for (const r of list ?? []) {
+      const addr = typeof r === "string" ? r : String(r.emailAddress ?? "");
+      const e = await d.store.delivery(id, addr, status, now);
+      if (!e && young) throw new Error(`SES message ${id} not recorded yet`);
+      if (status !== "delivered") d.log.error("email not delivered", status, e?.pk ?? "?", e?.sk ?? "?", e?.audience ?? "?", addr.replace(/^(.).*(@.*)$/, "$1…$2"));
+    }
+  };
+  if (type === "Delivery") await mark(message.delivery?.recipients, "delivered");
+  else if (type === "Bounce") {
+    const hard = message.bounce?.bounceType === "Permanent";
+    d.metric("EmailBounced");
+    await mark(message.bounce?.bouncedRecipients, hard ? "bounced" : "soft-bounced");
+  } else if (type === "Complaint") {
+    d.metric("EmailComplaint");
+    await mark(message.complaint?.complainedRecipients, "complaint");
+  } else if (type === "Reject" || type === "Rendering Failure" || type === "RenderingFailure") {
+    d.metric("EmailFailed");
+    await mark(message.mail?.destination, "rejected");
+  } else if (type === "DeliveryDelay") await mark(message.deliveryDelay?.delayedRecipients, "delayed");
+}
+
+/* ─────────────── The daily summary ─────────────── */
+
+export async function daily(d: Deps) {
+  const now = d.now();
+  const yesterday = perthDay(now - 86_400_000);
+  const [events, emails, hooks, today] = await Promise.all([
+    d.store.events(yesterday),
+    d.store.since(iso(now - 86_400_000)),
+    webhookHealth(d).catch((e) => ({ ok: false, text: `couldn't check (${String((e as Error)?.message ?? e).slice(0, 80)})` })),
+    d.acuity(`appointments?minDate=${perthDay(now)}&maxDate=${perthDay(now)}&max=200`).catch(() => []),
+  ]);
+  const real = emails.filter((e) => e.audience !== "ops");
+  const problems = real
+    .filter((e) => !["sent", "delivered"].includes(e.status) || Object.values(e.delivery ?? {}).some((s) => s !== "delivered"))
+    .map((e) => `${e.subject}: ${e.status}${e.lastError ? ` (${e.lastError.slice(0, 80)})` : ""}${Object.entries(e.delivery ?? {}).filter(([, s]) => s !== "delivered").map(([r, s]) => `, ${r.replace(/^(.).*(@.*)$/, "$1…$2")} ${s}`).join("")}`);
+  const report: T.DayReport = {
+    day: yesterday,
+    events: events.sort((x, y) => x.at.localeCompare(y.at)).map((e) => ({ at: perth(e.at).split(", ")[1] ?? "", line: e.line })),
+    emails: { sent: real.filter((e) => e.sentAt).length, delivered: real.filter((e) => e.status === "delivered").length, problems },
+    today: (Array.isArray(today) ? today : []).sort((x: Appt, y: Appt) => when(x.datetime) - when(y.datetime)).map((a: Appt) => ({ at: perth(a.datetime).split(", ")[1] ?? "", line: `${a.type ?? ""} with ${a.calendar ?? ""}: ${fullName(a)}` })),
+    webhooks: hooks.text,
+  };
+  if (!d.cfg.dailyTo.length) return report;
+  const m = T.dailySummary(report);
+  const pk = `daily#${yesterday}`;
+  if (await d.store.addEmail({ pk, sk: "email#daily#1#ops", kind: "daily", audience: "ops", to: d.cfg.dailyTo, bcc: [], ...m, status: "due", attempts: 0, createdAt: iso(now) })) await sendItem(d, pk, "email#daily#1#ops");
+  return report;
+}

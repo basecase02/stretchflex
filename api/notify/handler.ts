@@ -1,0 +1,145 @@
+// The new system's Lambda. It is called:
+//   by Acuity's webhooks     HTTP POST /acuity          a booking or order changed
+//   by SES, through SNS      { Records: [Sns] }         an email was delivered, bounced or complained about
+//   by the schedules         { action: "check" }        every 10 minutes: compare Acuity with what we know
+//                            { action: "daily" }        7 am Perth: yesterday's summary
+//                            { action: "webhooks" }     every hour: are Acuity's webhooks still on?
+//   by hand                  { action: "seed" }         first run: remember every booking, email nothing
+//                            { action: "booking", id }  look at one booking now
+import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
+import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
+import { daily, processAppointment, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { dynamoStore } from "./store";
+
+const env = (name: string) => process.env[name] ?? "";
+const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
+const ssm = new SSMClient({});
+const ses = new SESv2Client({});
+const params = new Map<string, Promise<string>>();
+
+function param(name: string): Promise<string> {
+  if (!params.has(name)) {
+    const p = ssm.send(new GetParameterCommand({ Name: name, WithDecryption: true })).then((r) => r.Parameter?.Value ?? "");
+    params.set(name, p);
+    p.then((v) => !v && params.delete(name), () => params.delete(name));
+  }
+  return params.get(name)!;
+}
+
+async function acuity(path: string, init?: { method: string; body: unknown }) {
+  const [user, key] = await Promise.all([param(env("ACUITY_USER_PARAM")), param(env("ACUITY_KEY_PARAM"))]);
+  if (!user || !key) throw new Error("Acuity API key missing");
+  const res = await fetch(`https://acuityscheduling.com/api/v1/${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: "Basic " + Buffer.from(`${user}:${key}`).toString("base64"), "Content-Type": "application/json" },
+    body: init ? JSON.stringify(init.body) : undefined,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const json = (await res.json().catch(() => ({}))) as any;
+  if (!res.ok) throw Object.assign(new Error(`Acuity ${res.status} on ${path.split("?")[0]}: ${json?.message ?? json?.error ?? "error"}`), { status: res.status });
+  return json;
+}
+
+let me: Promise<string> | null = null;
+/** The Acuity user our API key belongs to: the website's bookings say scheduledBy = this email. */
+const apiUser = () => (me ??= acuity("me").then((m) => String(m?.email ?? "")).catch((e) => ((me = null), Promise.reject(e))));
+
+/** A CloudWatch metric, written as a log line (Embedded Metric Format): the alarms read these. */
+function metric(name: string, value = 1) {
+  console.log(JSON.stringify({ _aws: { Timestamp: Date.now(), CloudWatchMetrics: [{ Namespace: env("METRIC_NAMESPACE") || "StretchFLEX/notify", Dimensions: [[]], Metrics: [{ Name: name, Unit: "Count" }] }] }, [name]: value }));
+}
+
+const cfg = (): Config => ({
+  studioTo: list(env("STUDIO_TO")),
+  copyTo: list(env("COPY_TO")),
+  dailyTo: list(env("DAILY_TO")),
+  clientReplyTo: env("CLIENT_REPLY_TO") || undefined,
+  clientEmails: env("CLIENT_EMAILS") === "on",
+  websiteSendsNew: env("WEBSITE_SENDS_NEW") !== "no",
+  webhookUrl: env("WEBHOOK_URL"),
+  maxAttempts: Number(env("MAX_ATTEMPTS") || 5),
+});
+
+export const deps = (): Deps => ({
+  acuity,
+  acuityKey: () => param(env("ACUITY_KEY_PARAM")),
+  apiUser,
+  store: dynamoStore(env("TABLE")),
+  async send(m) {
+    const r = await ses.send(
+      new SendEmailCommand({
+        FromEmailAddress: env("MAIL_FROM"),
+        Destination: { ToAddresses: m.to, BccAddresses: m.bcc.length ? m.bcc : undefined },
+        ReplyToAddresses: m.replyTo ? [m.replyTo] : undefined,
+        Content: { Simple: { Subject: { Data: env("SUBJECT_PREFIX") + m.subject, Charset: "UTF-8" }, Body: { Text: { Data: m.text, Charset: "UTF-8" }, Html: { Data: m.html, Charset: "UTF-8" } } } },
+        ConfigurationSetName: env("CONFIG_SET") || undefined,
+        EmailTags: [{ Name: "kind", Value: m.kind.replace(/[^A-Za-z0-9_-]/g, "-") || "email" }],
+      }),
+    );
+    if (!r.MessageId) throw new Error("SES gave no message id");
+    return r.MessageId;
+  },
+  now: () => Date.now(),
+  cfg: cfg(),
+  metric,
+  log: { info: (...a) => console.log(...a), error: (...a) => console.error(...a) },
+});
+
+type HttpEvent = { requestContext?: { http?: { method?: string; path?: string } }; rawPath?: string; headers?: Record<string, string | undefined>; body?: string; isBase64Encoded?: boolean };
+type SnsEvent = { Records: { Sns?: { Message?: string } }[] };
+type Action = { action: string; id?: string | number };
+
+export async function handler(event: HttpEvent | SnsEvent | Action) {
+  const d = deps();
+
+  if ("Records" in event && Array.isArray(event.Records)) {
+    for (const r of event.Records) {
+      let message: any;
+      try {
+        message = JSON.parse(r.Sns?.Message ?? "");
+      } catch {
+        continue;
+      }
+      await sesEvent(d, message);
+    }
+    return { ok: true };
+  }
+
+  if ("requestContext" in event && event.requestContext?.http) {
+    const method = event.requestContext.http.method;
+    const path = event.rawPath ?? event.requestContext.http.path ?? "";
+    const reply = (status: number, body: Record<string, unknown>) => ({ statusCode: status, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (method !== "POST" || !/\/acuity$/.test(path)) return reply(404, { error: "not found" });
+    const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString("utf8") : event.body ?? "";
+    const signature = Object.entries(event.headers ?? {}).find(([k]) => k.toLowerCase() === "x-acuity-signature")?.[1] ?? "";
+    try {
+      const r = await webhook(d, body, signature);
+      return reply(r.status, r.body);
+    } catch (e) {
+      // 500 makes Acuity send it again; the 10-minute check would catch it anyway.
+      d.metric("WebhookFailed");
+      d.log.error("webhook failed", String((e as Error)?.message ?? e).slice(0, 300));
+      return reply(500, { error: "try again" });
+    }
+  }
+
+  const a = event as Action;
+  switch (a.action) {
+    case "check":
+      return reconcile(d);
+    case "daily":
+      return daily(d);
+    case "webhooks": {
+      const h = await webhookHealth(d);
+      if (!h.ok) d.log.error("webhooks", h.text);
+      return h;
+    }
+    case "seed":
+      return seed(d);
+    case "booking":
+      if (!/^\d{1,12}$/.test(String(a.id ?? ""))) throw new Error("booking needs an id");
+      return processAppointment(d, String(a.id), "check");
+    default:
+      throw new Error(`unknown action: ${String(a.action)}`);
+  }
+}
