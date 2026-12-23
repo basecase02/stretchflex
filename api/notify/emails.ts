@@ -9,7 +9,7 @@
 // "Before your session", and the client as Reply-To.
 // Tables and inline styles throughout, so they hold up in Gmail, Outlook and Apple Mail.
 import { ADDRESS, INTRO_SESSION, PHONE, SESSIONS, SITE_URL } from "../../src/content/site";
-import { LIGHT_NOTE, LIGHT_TYPES } from "../../src/lib/session-questions";
+import { ASKING_TYPES, LIGHT_NOTE, LIGHT_TYPES } from "../../src/lib/session-questions";
 import { FIELDS } from "../../src/lib/session-questions";
 import { answer, fullName, isStretch, money, perth, perthDay, refundRule, when, type Appt, type Maker } from "./rules";
 
@@ -493,7 +493,11 @@ export function studioNew(a: Appt, c: Ctx): Mail {
     ["Booked", madeByText(c.by)],
     ["Acuity booking", String(a.id)],
   ]);
-  const page2 = studioPage("New booking", "New booking", `${who} booked ${name} for ${t.day} at ${t.time}.`, list, a, ["It's in Acuity already. Reply to this email to write to the client."]);
+  const unanswered = c.by !== "studio" && ASKING_TYPES.includes(Number(a.appointmentTypeID)) && !answer(a, FIELDS.health);
+  const page2 = studioPage("New booking", "New booking", `${who} booked ${name} for ${t.day} at ${t.time}.`, list, a, [
+    ...(unanswered ? ["Not answered online yet: the health and focus questions. Please ask them at the session."] : []),
+    "It's in Acuity already. Reply to this email to write to the client.",
+  ]);
   return { subject: `New booking: ${who}, ${name}, ${t.short} at ${t.time}`, ...page2 };
 }
 

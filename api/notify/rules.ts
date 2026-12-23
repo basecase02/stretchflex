@@ -7,7 +7,7 @@
 //   cancelled    once, when it is cancelled
 // and nothing for what the system does by itself: a time the website held for payment and let go,
 // or a booking moved to another therapist's calendar at the same time.
-import { FIELDS, STRETCH_TYPES } from "../../src/lib/session-questions";
+import { ASKING_TYPES, FIELDS, STRETCH_TYPES } from "../../src/lib/session-questions";
 import { BILJANA, RAY, therapistFor } from "../../src/lib/therapist";
 
 /** An appointment as Acuity's API returns it (only the fields used here). */
@@ -54,6 +54,8 @@ export type Snapshot = {
   changes: number;
   /** The client's "booked" email is owed but waits for the gender answer, to name the right therapist. */
   clientPending?: boolean;
+  /** The studio's "new booking" email is owed but waits for the questions the website asks after payment. */
+  studioPending?: boolean;
   /** The therapist last known for it, kept if the booking later moves to a calendar with no therapist. */
   therapist?: string;
   /** When its time last changed (no reminder for a session moved to within 26 hours: the "new time" email told them). */
@@ -129,6 +131,20 @@ export function therapistPending(a: Appt, by: Maker, nowMs: number): boolean {
   return Number.isFinite(made) && nowMs - made < THERAPIST_WAIT_MS;
 }
 
+/** How long the studio's "new booking" email waits for the answers to the questions asked after payment. */
+export const ANSWERS_WAIT_MS = 10 * 60_000;
+
+/**
+ * True while a client's booking of a session the website asks questions for has no answers yet and is
+ * under 10 minutes old. The website asks them straight after payment, so the studio's email waits a
+ * little for them rather than arriving without them. (Bookings the studio makes aren't asked.)
+ */
+export function answersPending(a: Appt, by: Maker, nowMs: number): boolean {
+  if (by === "studio" || !ASKING_TYPES.includes(Number(a.appointmentTypeID)) || answer(a, FIELDS.health)) return false;
+  const made = when(a.datetimeCreated);
+  return Number.isFinite(made) && nowMs - made < ANSWERS_WAIT_MS;
+}
+
 export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string): { snap: Snapshot; changes: Change[]; note: string } {
   const by = snap?.madeBy ?? madeBy(a, s.apiUser);
   const paid = String(a.paid ?? "") === "yes";
@@ -146,6 +162,7 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     cancelNoticed: snap?.cancelNoticed ?? false,
     changes: snap?.changes ?? 0,
     clientPending: snap?.clientPending ?? false,
+    studioPending: snap?.studioPending ?? false,
     movedAt: snap?.movedAt,
     firstSeen: snap?.firstSeen ?? now,
     seenAt: now,
@@ -168,9 +185,13 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     next.announced = true;
     // A client never told of the booking (still waiting for the therapist) isn't told of its cancellation.
     const told = !snap?.clientPending;
+    const studioTold = !snap?.studioPending;
     next.clientPending = false;
+    next.studioPending = false;
     if (held) return { snap: next, changes, note: "a time held for payment was let go" };
-    changes.push({ kind: "cancelled", version: "1", studio: true, client: s.clientEmails && told });
+    const client = s.clientEmails && told;
+    if (!studioTold && !client) return { snap: next, changes, note: "cancelled before anyone was told of it" };
+    changes.push({ kind: "cancelled", version: "1", studio: studioTold, client });
     return { snap: next, changes, note: "cancelled" };
   }
 
@@ -181,9 +202,17 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     // The studio knows about a booking it made; the client is told either way.
     const studio = by !== "studio";
     const wait = s.clientEmails && therapistPending(a, by, nowMs);
+    const studioWait = studio && answersPending(a, by, nowMs);
     if (wait) next.clientPending = true;
-    if (studio || (s.clientEmails && !wait)) changes.push({ kind: "new", version: "1", studio, client: s.clientEmails && !wait });
-    return { snap: next, changes, note: (studio ? "new booking" : "new booking made by the studio") + (wait ? "; client email waits for the therapist" : "") };
+    if (studioWait) next.studioPending = true;
+    const toStudio = studio && !studioWait;
+    const toClient = s.clientEmails && !wait;
+    if (toStudio || toClient) changes.push({ kind: "new", version: "1", studio: toStudio, client: toClient });
+    return {
+      snap: next,
+      changes,
+      note: (studio ? "new booking" : "new booking made by the studio") + (wait ? "; client email waits for the therapist" : "") + (studioWait ? "; studio email waits for the answers" : ""),
+    };
   }
 
   // The client's "booked" email, once the therapist is known (or the wait is over).
@@ -197,6 +226,14 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     }
   }
 
+  // The studio's "new booking" email, once the answers are in (or the wait is over).
+  let studioToldNow = false;
+  if (snap?.studioPending && !answersPending(a, by, nowMs)) {
+    next.studioPending = false;
+    studioToldNow = true;
+    changes.push({ kind: "new", version: "1", studio: true, client: false });
+  }
+
   if (snap && a.datetime !== snap.datetime) {
     next.changes = (snap.changes ?? 0) + 1;
     next.movedAt = now;
@@ -204,13 +241,17 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
       kind: "rescheduled",
       version: String(next.changes),
       was: { datetime: snap.datetime, calendar: snap.calendar },
-      studio: true,
+      // Likewise the studio: its "new booking" email, sent now or still to come, shows the new time.
+      studio: !studioToldNow && !next.studioPending,
       // A client just sent "booked" (with the new time), or still waiting for it, needs no "new time" email.
       client: s.clientEmails && !toldNow && !next.clientPending,
     });
+    // Nothing to send if both have yet to hear of it at all.
+    const last = changes[changes.length - 1];
+    if (!last.studio && !last.client) changes.pop();
     return { snap: next, changes, note: "rescheduled" };
   }
-  if (toldNow) return { snap: next, changes, note: "client told, therapist known" };
+  if (toldNow || studioToldNow) return { snap: next, changes, note: [toldNow && "client told, therapist known", studioToldNow && "studio told, answers in"].filter(Boolean).join("; ") };
 
   // Same time, maybe another calendar: the system assigning a therapist. Nothing to send.
   return { snap: next, changes, note: snap && Number(a.calendarID) !== snap.calendarID ? "moved to another calendar" : "no change" };
@@ -225,7 +266,8 @@ export function differs(a: Appt, snap: Snapshot | null): boolean {
     Number(a.calendarID) !== snap.calendarID ||
     String(a.paid ?? "") !== snap.paid ||
     !snap.announced ||
-    Boolean(snap.clientPending)
+    Boolean(snap.clientPending) ||
+    Boolean(snap.studioPending)
   );
 }
 
