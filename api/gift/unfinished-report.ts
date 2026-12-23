@@ -11,12 +11,11 @@ const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 
 /**
  * Whether the booking page asks name, phone and email itself, before Acuity
- * (DETAILS_FIRST in src/components/booking-embed.tsx). Off since 21 December
- * 2026, at the studio's request: clients type them once, in Acuity, which
- * keeps nothing until they pay. So visits are still counted, step by step,
- * but they have no names to contact.
+ * (DETAILS_FIRST in src/components/booking-embed.tsx). On again from 23
+ * December 2026: Acuity opens with all three filled in, so they are typed once,
+ * on the site, and people who stop before paying can be contacted.
  */
-export const ASKS_DETAILS = false;
+export const ASKS_DETAILS = true;
 
 /**
  * The steps of a booking, numbered as VISIT_STEP (src/lib/booking-visit.ts):

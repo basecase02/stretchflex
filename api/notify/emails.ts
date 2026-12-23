@@ -16,7 +16,32 @@ import { answer, fullName, isStretch, money, perth, perthDay, refundRule, when, 
 export type Attachment = { name: string; type: string; content: string };
 export type Mail = { subject: string; text: string; html: string; attachments?: Attachment[] };
 /** What a template needs besides the booking. */
-export type Ctx = { therapist: string; nowMs: number; by: Maker; sequence?: number };
+export type Ctx = {
+  therapist: string;
+  nowMs: number;
+  by: Maker;
+  sequence?: number;
+  /** The client's one-click link to their bookings page (/my-bookings?r=…&k=…). */
+  bookings?: string;
+  /** The client's link to the questions for their therapist (/before-your-session?r=…&k=…), while unanswered. */
+  questions?: string;
+};
+
+/** The link to the questions, in a client's email, while they're unanswered. */
+const askBlock = (a: Appt, c: Ctx) =>
+  c.questions && ASKING_TYPES.includes(Number(a.appointmentTypeID)) && !answer(a, FIELDS.health)
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:4px 0 18px;"><tr><td bgcolor="${ROSE}" style="background:${ROSE};border-radius:18px;padding:18px 20px;font-family:${SANS};color:${NAVY};">
+<div style="font-family:${DISPLAY};font-size:18px;line-height:22px;padding-bottom:6px;">Help your therapist prepare</div><div style="font-size:15px;line-height:22px;padding-bottom:12px;">A few questions about injuries and what you'd like to work on. It takes about a minute.</div>
+<a href="${esc(c.questions)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:${NAVY};font-size:15px;line-height:20px;font-weight:700;color:#ffffff;text-decoration:none;">Answer the questions</a></td></tr></table>`
+    : "";
+const askText = (a: Appt, c: Ctx) =>
+  c.questions && ASKING_TYPES.includes(Number(a.appointmentTypeID)) && !answer(a, FIELDS.health)
+    ? `Help your therapist prepare: a few questions about injuries and what you'd like to work on, about a minute: ${c.questions}`
+    : "";
+
+/** The booking reference, linked to the client's bookings page. */
+const refRow = (a: Appt, c: Ctx): Row => ["Booking reference", String(a.id), c.bookings, "See your bookings"];
+const refText = (a: Appt, c: Ctx) => [`Booking reference: ${a.id}`, c.bookings ? `Your bookings: ${c.bookings}` : ""];
 
 const PERTH = "Australia/Perth";
 const POLICY = `${SITE_URL}/refund-and-cancellation-policy`;
@@ -181,17 +206,17 @@ ${o.was ? `<div style="padding-top:12px;font-size:14px;line-height:20px;color:#b
 </td></tr></table>`;
 }
 
-type Row = [label: string, value: string, href?: string];
+type Row = [label: string, value: string, href?: string, linkText?: string];
 function rows(list: Row[]) {
   const shown = list.filter(([, v]) => v);
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
 ${shown
   .map(
-    ([k, v, href], i) => `<tr><td class="lab" valign="top" style="padding:10px 14px 10px 0;width:128px;font-family:${SANS};font-size:14px;line-height:21px;color:${SOFT};${i ? `border-top:1px solid ${RULE};` : ""}">${esc(k)}</td>
+    ([k, v, href, linkText], i) => `<tr><td class="lab" valign="top" style="padding:10px 14px 10px 0;width:128px;font-family:${SANS};font-size:14px;line-height:21px;color:${SOFT};${i ? `border-top:1px solid ${RULE};` : ""}">${esc(k)}</td>
 <td valign="top" style="padding:10px 0;font-family:${SANS};font-size:15px;line-height:21px;font-weight:600;color:${NAVY};${i ? `border-top:1px solid ${RULE};` : ""}">${
       href && /^(tel|mailto):/.test(href)
         ? `<a href="${esc(href)}" style="font-weight:600;color:${BLUE};text-decoration:none;">${esc(v)}</a>`
-        : `${esc(v)}${href ? `<br><a href="${esc(href)}" style="font-weight:600;color:${BLUE};">Get directions</a>` : ""}`
+        : `${esc(v)}${href ? `<br><a href="${esc(href)}" style="font-weight:600;color:${BLUE};">${esc(linkText ?? "Get directions")}</a>` : ""}`
     }</td></tr>`,
   )
   .join("\n")}
@@ -256,9 +281,10 @@ export function clientBooked(a: Appt, c: Ctx): Mail {
     hero: hero({ heading: first ? `You're booked in, ${first}.` : "You're booked in.", day: t.day, time: t.time, line: sessionLine(a, c.therapist) }),
     body: [
       noTherapistYet(a, c.therapist),
-      rows([["Where", PLACE, MAP], ["Booking number", String(a.id)], ["Paid", paidLine(a)]]),
+      rows([["Where", PLACE, MAP], refRow(a, c), ["Paid", paidLine(a)]]),
       buttons([[manage(a), "Reschedule or cancel"], [googleCalendar(a, c.therapist), "Add to Google Calendar"]]),
       small(`${esc(changeLine(a, c.nowMs))} The calendar file attached works with Apple Calendar and Outlook.`),
+      askBlock(a, c),
       rule,
       firstVisit(a) ? panel("Your first session", FIRST) : "",
       prep(a),
@@ -277,11 +303,13 @@ export function clientBooked(a: Appt, c: Ctx): Mail {
     "",
     `Where: ${PLACE}`,
     `Directions: ${MAP}`,
-    `Booking number: ${a.id}`,
+    ...refText(a, c),
     paidLine(a) ? `Paid: ${paidLine(a)}` : "",
     "",
     manage(a) ? `Reschedule or cancel: ${manage(a)}` : "",
     changeLine(a, c.nowMs),
+    "",
+    askText(a, c),
     "",
     firstVisit(a) ? `Your first session\n${FIRST}\n` : "",
     "Before you come",
@@ -308,7 +336,7 @@ export function clientRescheduled(a: Appt, was: { datetime: string }, c: Ctx): M
     preheader: `Moved from ${w.short} at ${w.time}. Your calendar file is attached.`,
     hero: hero({ heading: "Your session has a new time.", day: t.day, time: t.time, line: sessionLine(a, c.therapist), was: `${w.day} at ${w.time}` }),
     body: [
-      rows([["Where", PLACE, MAP], ["Booking number", String(a.id)]]),
+      rows([["Where", PLACE, MAP], refRow(a, c)]),
       buttons([[manage(a), "Reschedule or cancel"], [googleCalendar(a, c.therapist), "Add to Google Calendar"]]),
       small(`${esc(changeLine(a, c.nowMs))} The calendar file attached replaces the old time in Apple Calendar and Outlook.`),
       p(`If you didn't ask for this change, call us on <a href="${PHONE.href}" style="color:${BLUE};font-weight:700;">${PHONE.label}</a> and we'll sort it out.`),
@@ -328,7 +356,7 @@ export function clientRescheduled(a: Appt, was: { datetime: string }, c: Ctx): M
     "",
     `Where: ${PLACE}`,
     `Directions: ${MAP}`,
-    `Booking number: ${a.id}`,
+    ...refText(a, c),
     "",
     manage(a) ? `Reschedule or cancel: ${manage(a)}` : "",
     changeLine(a, c.nowMs),
@@ -354,7 +382,7 @@ export function clientCancelled(a: Appt, c: Ctx): Mail {
     body: [
       p(`If you didn't cancel this, call us on <a href="${PHONE.href}" style="color:${BLUE};font-weight:700;">${PHONE.label}</a> and we'll sort it out.`),
       p(`Refunds follow our cancellation policy. ${esc(POLICY_TEXT.replace(/^Our cancellation policy: /, "In short: "))} <a href="${POLICY}" style="color:${BLUE};">Read the full policy</a>.`),
-      rows([["Booking number", String(a.id)]]),
+      rows([refRow(a, c)]),
       buttons([[BOOK, "Book another time"]]),
       p(`We hope to see you soon,<br>The StretchFLEX team`, "margin:10px 0 0;"),
     ].join("\n"),
@@ -364,7 +392,7 @@ export function clientCancelled(a: Appt, c: Ctx): Mail {
     "Your booking is cancelled.",
     "",
     `${name} on ${t.day} at ${t.time}${c.therapist ? `, with ${c.therapist}` : ""}.`,
-    `Booking number: ${a.id}`,
+    ...refText(a, c),
     "",
     `If you didn't cancel this, call us on ${PHONE.label}.`,
     `Refunds follow our cancellation policy: ${POLICY}`,
@@ -388,10 +416,11 @@ export function clientReminder(a: Appt, c: Ctx): Mail {
     hero: hero({ heading: first ? `See you ${rel}, ${first}.` : `See you ${rel}.`, day: t.day, time: t.time, line: sessionLine(a, c.therapist) }),
     body: [
       panel("Bring clean socks", SOCKS),
-      rows([["Where", PLACE, MAP]]),
+      rows([["Where", PLACE, MAP], refRow(a, c)]),
       p(`<strong>Getting there.</strong> ${esc(FIND)}`),
       buttons([[MAP, "Get directions"], [manage(a), "Reschedule or cancel"]]),
       small(esc(changeLine(a, c.nowMs))),
+      askBlock(a, c),
       isLight(a) ? small(`${esc(WEAR_LIGHT)} ${esc(LIGHT_NOTE)}`) : "",
       p(`See you soon,<br>The StretchFLEX team`, "margin:10px 0 0;"),
     ].join("\n"),
@@ -408,9 +437,12 @@ export function clientReminder(a: Appt, c: Ctx): Mail {
     `Where: ${PLACE}`,
     `Getting there: ${FIND}`,
     `Directions: ${MAP}`,
+    ...refText(a, c),
     "",
     manage(a) ? `Reschedule or cancel: ${manage(a)}` : "",
     changeLine(a, c.nowMs),
+    "",
+    askText(a, c),
     "",
     "See you soon,",
     "The StretchFLEX team",
@@ -495,10 +527,25 @@ export function studioNew(a: Appt, c: Ctx): Mail {
   ]);
   const unanswered = c.by !== "studio" && ASKING_TYPES.includes(Number(a.appointmentTypeID)) && !answer(a, FIELDS.health);
   const page2 = studioPage("New booking", "New booking", `${who} booked ${name} for ${t.day} at ${t.time}.`, list, a, [
-    ...(unanswered ? ["Not answered online yet: the health and focus questions. Please ask them at the session."] : []),
+    ...(unanswered ? ["Not answered online yet: the health and focus questions. If they answer them online, the answers come to you in another email; if not, please ask them at the session."] : []),
     "It's in Acuity already. Reply to this email to write to the client.",
   ]);
   return { subject: `New booking: ${who}, ${name}, ${t.short} at ${t.time}`, ...page2 };
+}
+
+/** The answers to the questions, given online after the studio's "new booking" email went. */
+export function studioAnswers(a: Appt, c: Ctx): Mail {
+  const who = clean(fullName(a), 80) || `booking ${a.id}`;
+  const t = parts(a.datetime);
+  const name = sessionName(a);
+  const list = studioRows(a, c, ["When", `${t.day}, ${t.time}`], [
+    ["First visit", firstVisit(a) ? "Yes" : ""],
+    ["Acuity booking", String(a.id)],
+  ]);
+  const page2 = studioPage("Answers before the session", "Answers before the session", `${who} answered the questions for ${name} on ${t.day} at ${t.time}.`, list, a, [
+    "They're on the booking in Acuity too. Reply to this email to write to the client.",
+  ]);
+  return { subject: `Answers: ${who}, ${name}, ${t.short} at ${t.time}`, ...page2 };
 }
 
 export function studioRescheduled(a: Appt, was: { datetime: string; calendar: string }, c: Ctx): Mail {

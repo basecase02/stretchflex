@@ -14,6 +14,10 @@ export const SITE_URL = "https://stretchflex.au";
  */
 export const BOOK_URL = "/book-your-session";
 
+/** Where clients see, change or cancel their bookings (src/components/my-bookings.tsx), and what links to it say. */
+export const TRACK_URL = "/my-bookings";
+export const TRACK_LABEL = "Track your appointment";
+
 /**
  * The Acuity scheduling page that /book-your-session embeds.
  *
@@ -559,6 +563,7 @@ export const FOOTER = {
         { label: "Blog", href: "/blog" },
         { label: "Contact Us", href: "/contact-us" },
         { label: "Book Your Session", href: "/book-your-session" },
+        { label: "Track Your Appointment", href: TRACK_URL },
       ],
     },
     {

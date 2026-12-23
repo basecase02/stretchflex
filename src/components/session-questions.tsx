@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ADDRESS, PHONE } from "@/content/site";
 import {
-  ASKING_TYPES, GENDER_QUESTION, LIGHT_NOTE, LIGHT_QUESTION, LIGHT_TITLE, LIGHT_TYPES, GENDERS, HEARD_FROM, POLICY_TEXT, STRETCH_TYPES, type Answers,
+  ASKING_TYPES, LIGHT_NOTE, LIGHT_QUESTION, LIGHT_TITLE, LIGHT_TYPES, GENDERS, HEARD_FROM, POLICY_TEXT, STRETCH_TYPES, type Answers,
 } from "@/lib/session-questions";
 
 const INTRO_TYPE = 101324648;
@@ -14,9 +14,13 @@ export const asksQuestions = (typeId?: number) => !typeId || ASKING_TYPES.includ
 type Need = "firstVisit" | "health" | "light" | "gender" | "socks" | "policy";
 
 /**
- * Step 4 of booking, after payment: the questions Acuity used to ask before it
- * (src/lib/session-questions.ts). Shown in place of the scheduler as soon as
- * Acuity says the booking is made.
+ * The questions Acuity used to ask before booking (src/lib/session-questions.ts),
+ * on their own page since 23 December 2026 (/before-your-session, linked from the
+ * confirmation and the emails), no longer a step of booking.
+ *
+ * The gender question is never asked here (the studio's rule: a client is
+ * never asked their gender by email or from an email's link). It is asked on
+ * the booking page, before the times, and saved there.
  *
  * The questions, their wording and their order are the studio's own, exactly
  * as on Acuity's forms "Before your session" and "Your therapist" (client's
@@ -26,11 +30,15 @@ type Need = "firstVisit" | "health" | "light" | "gender" | "socks" | "policy";
  * page never see these answers (privacy policy, section 5).
  */
 export function SessionQuestions({
-  appointment, typeId, sessionName, manageUrl, gender: given, onDone,
+  appointment, token, typeId, sessionName, when, manageUrl, gender: given, onDone,
 }: {
   appointment: string;
+  /** The token from the email's link (api/booking-token.ts): answers are taken until the session, not only for a few hours after booking. */
+  token?: string;
   typeId?: number;
   sessionName: string;
+  /** "Tuesday 5 January, 2:30 pm", shown with the session's name. */
+  when?: string;
   /** Acuity's page for the booking (add to calendar, change it), when the scheduler isn't on the page to show it. */
   manageUrl?: string;
   /** The gender answer, when it was asked before the times (step 1 on stretch sessions): not asked again. */
@@ -44,10 +52,8 @@ export function SessionQuestions({
   const [firstVisit, setFirstVisit] = useState<"yes" | "no" | "">(askFirst ? "" : "yes");
   const [focus, setFocus] = useState("");
   const [health, setHealth] = useState("");
-  const askedFirst = stretch && GENDERS.includes(given as never);
-  const [gender, setGender] = useState(askedFirst ? given! : "");
-  /** Five steps when the therapist was chosen first, four otherwise. */
-  const total = askedFirst ? 5 : 4;
+  // Never asked here: given only when the booking page asked it.
+  const [gender] = useState(stretch && GENDERS.includes(given as never) ? given! : "");
   const [light, setLight] = useState<"yes" | "no" | "">("");
   const [heardFrom, setHeardFrom] = useState("");
   const [socks, setSocks] = useState(false);
@@ -57,7 +63,7 @@ export function SessionQuestions({
   const [error, setError] = useState("");
   const top = useRef<HTMLDivElement>(null);
 
-  const touched = Boolean(firstVisit && askFirst) || Boolean(focus) || Boolean(health) || Boolean(gender && !askedFirst) || socks || policy;
+  const touched = Boolean(firstVisit && askFirst) || Boolean(focus) || Boolean(health) || socks || policy;
 
   // Bring the step into view when it appears and when it's finished.
   useEffect(() => {
@@ -84,7 +90,6 @@ export function SessionQuestions({
     if (!firstVisit) out.push("firstVisit");
     if (!health.trim()) out.push("health");
     if (withLight && !light) out.push("light");
-    if (stretch && !gender) out.push("gender");
     if (!socks) out.push("socks");
     if (!policy) out.push("policy");
     return out;
@@ -119,7 +124,7 @@ export function SessionQuestions({
       const res = await fetch("/api/gift/booking-answers", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ appointment, answers }),
+        body: JSON.stringify({ appointment, k: token || undefined, answers }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) throw new Error(data.error || "We couldn't save that just now.");
@@ -163,20 +168,14 @@ export function SessionQuestions({
 
   return (
     <div className="sq" ref={top}>
-      <div className="sq__booked" role="status">
+      <div className="sq__booked">
         <span className="sq__tick sq__tick--sm" aria-hidden="true">✓</span>
         <span>
-          <strong>You&rsquo;re booked: {sessionName}.</strong> Your confirmation email is on its way.
+          <strong>{sessionName}</strong>
+          {when ? `, ${when}` : ""}
         </span>
       </div>
 
-      <div className="sq__progress" aria-hidden="true">
-        <span style={{ width: `${((total - 1) / total) * 100}%` }} />
-      </div>
-      <p className="booking__label">
-        Step {total} of {total} · about 30 seconds
-      </p>
-      <h2 className="sq__title">Before your session</h2>
       <p className="sq__lead">
         A few quick questions so your therapist can tailor your session. Please wear comfortable activewear and bring a clean, unworn pair of socks.
       </p>
@@ -253,26 +252,6 @@ export function SessionQuestions({
                 <label key={v} className="sq__opt">
                   <input type="radio" name="sq-f" checked={light === v} onChange={() => setLight(v)} />
                   <span>{v === "yes" ? "Yes" : "No"}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </>
-      )}
-
-      {stretch && !askedFirst && (
-        <>
-          <h3 className="sq__sub">Your therapist</h3>
-          <p className="sq__why">We ask so we can match you with your therapist.</p>
-          <fieldset className={`sq__q sq__q--sub${flag("gender")}`} id="sq-gender">
-            <legend>
-              {GENDER_QUESTION} <span className="sq__req">*</span>
-            </legend>
-            <div className="sq__opts">
-              {GENDERS.map((g) => (
-                <label key={g} className="sq__opt">
-                  <input type="radio" name="sq-d" checked={gender === g} onChange={() => setGender(g)} />
-                  <span>{g}</span>
                 </label>
               ))}
             </div>

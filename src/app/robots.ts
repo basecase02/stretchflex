@@ -20,6 +20,7 @@ const RULES = {
 const AI_SEARCH = ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "ClaudeBot", "Google-Extended", "Bingbot"];
 
 export default function robots(): MetadataRoute.Robots {
+  if (process.env.NEXT_PUBLIC_SITE_ENV === "test") return { rules: [{ userAgent: "*", disallow: "/" }] };
   return {
     rules: [
       { userAgent: "*", ...RULES },

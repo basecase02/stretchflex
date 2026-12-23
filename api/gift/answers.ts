@@ -1,12 +1,15 @@
-// POST /api/gift/booking-answers: the questions asked after payment, saved on
-// the booking in Acuity (see src/lib/session-questions.ts).
+// POST /api/gift/booking-answers: the questions on the page /before-your-session
+// (src/components/before-your-session.tsx), saved on the booking in Acuity (see
+// src/lib/session-questions.ts). GET /api/gift/booking-questions tells that page
+// which questions a booking needs.
 //
-//   { appointment: "<Acuity appointment id>", answers: Answers } → { ok: true }
+//   { appointment: "<Acuity appointment id>", k?: "<token>", answers: Answers } → { ok: true }
 //
-// The id comes from Acuity's confirmation page (infra/acuity-conversion-code.html).
-// It isn't secret, so answers are only taken for a booking that is still to
-// come, in a session that asks them, and only once: a booking that already
-// has answers is left alone. Answers go into the booking's own (internal)
+// The booking number isn't secret, so answers are only taken with the token from
+// the client's email link (api/booking-token.ts), or, from the confirmation on
+// the booking page, within 6 hours of booking; only for a booking still to come,
+// in a session that asks them, and only once: a booking that already has
+// answers is left alone. Answers go into the booking's own (internal)
 // forms; if Acuity refuses that, into its notes; if that fails too, they are
 // emailed to the studio, so they are never lost.
 //
@@ -14,9 +17,11 @@
 // that gets no answer is dealt with in ./unanswered.ts.
 import { ASKING_TYPES, FIELDS, GENDERS, HEARD_FROM, LIGHT_TYPES, STRETCH_TYPES, type Answers } from "../../src/lib/session-questions";
 import { BILJANA, RAY, therapistFor } from "../../src/lib/therapist";
-import { acuity, sendMail } from "./services";
+import { tokenMatches } from "../booking-token";
+import { acuity, param, sendMail } from "./services";
 
-export const STUDIO = "info@stretchflex.au";
+/** The studio's inbox (STUDIO_EMAIL: Basecase's on a test copy of the site). */
+export const STUDIO = process.env.STUDIO_EMAIL || "info@stretchflex.au";
 export const MARK = "Before your session (answered online after payment)";
 
 type Result = { status: number; body: Record<string, unknown> };
@@ -38,8 +43,8 @@ function read(input: Record<string, unknown>, stretch: boolean): Answers | null 
     gender: GENDERS.includes(a.gender as never) ? String(a.gender) : "",
     light: a.light === "yes" || a.light === "no" ? a.light : "",
   };
+  // The gender isn't asked with these questions (the booking page asks it, before the times).
   if (!answers.health || !answers.socks || !answers.policy) return null;
-  if (stretch && !answers.gender) return null;
   return answers;
 }
 
@@ -56,7 +61,7 @@ function lines(a: Answers, stretch: boolean, light = false) {
     `Will bring clean socks: Yes`,
     `Agrees to the cancellation policy: Yes`,
     `Heard about StretchFLEX: ${a.heardFrom || "(not given)"}`,
-    ...(stretch ? [`Gender: ${a.gender}`] : []),
+    ...(stretch && a.gender ? [`Gender: ${a.gender}`] : []),
     ...(light && a.light ? [`Light therapy safety check (pregnant, pacemaker or implant, epilepsy, light-sensitive condition, skin cancer or blood clots, light-sensitising medication): ${a.light === "yes" ? "YES" : "No"}`] : []),
   ];
 }
@@ -163,6 +168,42 @@ export async function saveGender(raw: string): Promise<Result> {
   return ok({ saved: false });
 }
 
+/** May this visitor answer for this booking: the token from their email, or within 6 hours of booking (the confirmation's link). */
+async function mayAnswer(appt: Record<string, any>, token: string): Promise<boolean> {
+  if (token) return tokenMatches(await param(process.env.ACUITY_KEY_PARAM ?? ""), String(appt.id), token);
+  return Date.now() - new Date(appt.datetimeCreated).getTime() < 6 * 3_600_000;
+}
+
+/** The booking a questions link is for: checked, or the reason it can't be answered. */
+async function questionsBooking(id: string, token: string): Promise<Record<string, any> | Result> {
+  if (!/^\d{1,12}$/.test(id)) return no(400, "Bad request");
+  let appt: Record<string, any>;
+  try {
+    appt = await acuity(`appointments/${id}`);
+  } catch (e) {
+    if ([400, 404].includes((e as { status?: number }).status ?? 0)) return no(422, "We couldn't find that booking. Please call us on 0432 569 077.");
+    throw e;
+  }
+  if (!(await mayAnswer(appt, token))) return no(422, "This link has expired. Please call us on 0432 569 077 and we'll take your answers by phone.");
+  if (appt.canceled) return no(422, "This booking is cancelled.");
+  if (!ASKING_TYPES.includes(Number(appt.appointmentTypeID))) return no(422, "This booking doesn't need these questions.");
+  if (new Date(appt.datetime).getTime() < Date.now()) return no(422, "This booking has already happened.");
+  return appt;
+}
+const isResult = (v: Record<string, any> | Result): v is Result => typeof (v as Result).status === "number" && "body" in v;
+
+/** GET /api/gift/booking-questions?r=&k=: which questions the page asks, and whether they're answered already. */
+export async function bookingQuestions(id: string, token: string): Promise<Result> {
+  const appt = await questionsBooking(id, token);
+  if (isResult(appt)) return appt;
+  return ok({
+    typeId: Number(appt.appointmentTypeID),
+    session: text(appt.type, 80),
+    time: String(appt.datetime ?? ""),
+    answered: Boolean(held(appt, FIELDS.health) || String(appt.notes ?? "").includes(MARK)),
+  });
+}
+
 export async function saveAnswers(raw: string): Promise<Result> {
   let input: Record<string, unknown>;
   try {
@@ -171,18 +212,10 @@ export async function saveAnswers(raw: string): Promise<Result> {
     return no(400, "Bad request");
   }
   const id = String(input.appointment ?? "");
-  if (!/^\d{1,12}$/.test(id)) return no(400, "Bad request");
-
-  let appt: Record<string, any>;
-  try {
-    appt = await acuity(`appointments/${id}`);
-  } catch (e) {
-    if ((e as { status?: number }).status === 404) return no(422, "We couldn't find that booking. Please call us on 0432 569 077.");
-    throw e;
-  }
+  const found = await questionsBooking(id, String(input.k ?? "").trim());
+  if (isResult(found)) return found;
+  const appt = found;
   const type = Number(appt.appointmentTypeID);
-  if (!ASKING_TYPES.includes(type)) return no(422, "This booking doesn't need these questions.");
-  if (new Date(appt.datetime).getTime() < Date.now()) return no(422, "This booking has already happened.");
 
   const stretch = STRETCH_TYPES.includes(type);
   const light = LIGHT_TYPES.includes(type);
@@ -192,7 +225,8 @@ export async function saveAnswers(raw: string): Promise<Result> {
   // Answered already (a second tap, or the page reloaded): keep the first answers.
   if (held(appt, FIELDS.health) || String(appt.notes ?? "").includes(MARK)) return ok({ already: true });
 
-  if (stretch) await assignTherapist(appt, answers.gender);
+  // A gender answer only comes from the booking page; it applies the therapist rule if it hasn't yet.
+  if (stretch && answers.gender && !held(appt, FIELDS.gender)) await assignTherapist(appt, answers.gender);
 
   const fields = [
     { id: FIELDS.firstVisit, value: answers.firstVisit },
@@ -201,7 +235,7 @@ export async function saveAnswers(raw: string): Promise<Result> {
     { id: FIELDS.socks, value: "yes" },
     { id: FIELDS.policy, value: "yes" },
     { id: FIELDS.heardFrom, value: answers.heardFrom },
-    ...(stretch ? [{ id: FIELDS.gender, value: answers.gender }] : []),
+    ...(stretch && answers.gender && !held(appt, FIELDS.gender) ? [{ id: FIELDS.gender, value: answers.gender }] : []),
     ...(light ? [{ id: FIELDS.light, value: answers.light ?? "" }] : []),
   ].filter((f) => f.value); // an optional question left blank stays blank
 

@@ -17,7 +17,7 @@ Parameters:
   Env:
     Type: String
     Default: prod
-    AllowedValues: [prod, stage]
+    AllowedValues: [prod, stage, test]
   DomainName:
     Type: String
     Default: ""
@@ -57,6 +57,20 @@ Parameters:
     Type: String
     Default: StretchFLEX <gifts@stretchflex.au>
     Description: Sender of the gift certificate emails.
+  KeysEnv:
+    Type: String
+    Default: ""
+    Description: Read the Square and Acuity keys from /raymancini/<KeysEnv>/stretchflex/ in place of <Env> (a test copy of the site uses prod's).
+  Jobs:
+    Type: String
+    Default: "on"
+    AllowedValues: ["on", "off"]
+    Description: The scheduled runs (gift sweep, midnight gifts, unanswered bookings). Off for a test copy, which shares Acuity with the live site.
+  OwnsMailIdentity:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: This stack verifies MailDomain in SES. Only one stack can; a test copy says no and uses the live stack's.
 
 Conditions:
   HasDomain: !Not [!Equals [!Ref DomainName, ""]]
@@ -64,6 +78,11 @@ Conditions:
   HasBoundary: !Not [!Equals [!Ref RoleBoundaryName, ""]]
   HasWebDomain: !Not [!Equals [!Ref WebDomain, ""]]
   HasMailZone: !Not [!Equals [!Ref HostedZoneId, ""]]
+  HasKeysEnv: !Not [!Equals [!Ref KeysEnv, ""]]
+  JobsOn: !Equals [!Ref Jobs, "on"]
+  OwnsMail: !Equals [!Ref OwnsMailIdentity, "yes"]
+  OwnsMailRecords: !And [!Condition HasMailZone, !Condition OwnsMail]
+  HasSiteOrigin: !Not [!Equals [!Ref SiteOrigin, ""]]
 
 Resources:
   # ------------------------------------------------------------------------- website
@@ -103,12 +122,13 @@ Resources:
   # short thank-you to the visitor, both through SES from MailDomain.
   MailIdentity:
     Type: AWS::SES::EmailIdentity
+    Condition: OwnsMail
     Properties:
       EmailIdentity: !Ref MailDomain
       DkimSigningAttributes: { NextSigningKeyLength: RSA_2048_BIT }
   MailDkimRecords:
     Type: AWS::Route53::RecordSetGroup
-    Condition: HasMailZone
+    Condition: OwnsMailRecords
     Properties:
       HostedZoneId: !Ref HostedZoneId
       RecordSets:
@@ -476,6 +496,7 @@ __EDGE_CODE__
       PreventUserExistenceErrors: ENABLED
   StudioUser:
     Type: AWS::Cognito::UserPoolUser
+    Condition: HasSiteOrigin   # its invite links to SiteOrigin (a new test copy learns its address on the first deploy)
     Properties:
       UserPoolId: !Ref StudioUsers
       Username: !Ref ContactEmail
@@ -509,7 +530,9 @@ __EDGE_CODE__
                 Resource: !GetAtt ContactRateTable.Arn
               - Effect: Allow
                 Action: [ssm:GetParameter]
-                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/raymancini/${Env}/stretchflex/*
+                Resource: !Sub
+                  - arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/raymancini/${Keys}/stretchflex/*
+                  - { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }
               - Effect: Allow
                 Action: [kms:Decrypt]
                 Resource: "*"
@@ -557,9 +580,10 @@ __EDGE_CODE__
           STUDIO_CLIENT_ID: !Ref StudioUsersClient
           SITE_ORIGIN: !Ref SiteOrigin
           MAIL_FROM: !Ref MailFrom
-          SQUARE_TOKEN_PARAM: !Sub /raymancini/${Env}/stretchflex/square-token
-          ACUITY_USER_PARAM: !Sub /raymancini/${Env}/stretchflex/acuity-user
-          ACUITY_KEY_PARAM: !Sub /raymancini/${Env}/stretchflex/acuity-key
+          STUDIO_EMAIL: !Ref ContactEmail
+          SQUARE_TOKEN_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/square-token", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
+          ACUITY_USER_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-user", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
+          ACUITY_KEY_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-key", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
       Events:
         Api:
           Type: HttpApi
@@ -585,6 +609,7 @@ __EDGE_CODE__
     Type: AWS::Scheduler::Schedule
     Properties:
       Name: !Sub raymancini-stretchflex-${Env}-gift-sweep
+      State: !If [JobsOn, ENABLED, DISABLED]
       ScheduleExpression: rate(10 minutes)
       FlexibleTimeWindow: { Mode: "OFF" }
       Target:
@@ -592,11 +617,12 @@ __EDGE_CODE__
         RoleArn: !GetAtt GiftSchedulerRole.Arn
         Input: '{"action":"sweep"}'
 
-  # Every minute: online bookings with no gender answer 5 minutes after they were made (api/gift/unanswered.ts).
+  # Every minute: online bookings with no gender answer 5 minutes after they were made; the studio is told (api/gift/unanswered.ts).
   GiftUnanswered:
     Type: AWS::Scheduler::Schedule
     Properties:
       Name: !Sub raymancini-stretchflex-${Env}-gift-unanswered
+      State: !If [JobsOn, ENABLED, DISABLED]
       ScheduleExpression: rate(1 minute)
       FlexibleTimeWindow: { Mode: "OFF" }
       Target:
@@ -609,6 +635,7 @@ __EDGE_CODE__
     Type: AWS::Scheduler::Schedule
     Properties:
       Name: !Sub raymancini-stretchflex-${Env}-gift-midnight
+      State: !If [JobsOn, ENABLED, DISABLED]
       ScheduleExpression: cron(0 0 * * ? *)
       ScheduleExpressionTimezone: Australia/Perth
       FlexibleTimeWindow: { Mode: "OFF" }

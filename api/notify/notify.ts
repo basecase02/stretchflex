@@ -4,6 +4,8 @@
 // missed. Each email is written to the email log before it is sent, so it is sent once,
 // retried if sending fails, and its delivery is recorded when SES reports back.
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { SITE_URL } from "../../src/content/site";
+import { bookingToken } from "../booking-token";
 import * as T from "./emails";
 import { decide, differs, fullName, money, perth, perthDay, therapistName, when, type Appt, type Change, type Snapshot } from "./rules";
 
@@ -69,8 +71,12 @@ export type Config = {
   /** While testing: client emails go only to these addresses (empty: to every client). */
   clientOnlyTo: string[];
   websiteSendsNew: boolean;
+  /** The live site's hold flow still makes unpaid bookings while clients pay (see Settings.websiteHolds). */
+  websiteHolds: boolean;
   /** Where Acuity's webhooks should point. */
   webhookUrl: string;
+  /** The website, for the bookings page links in client emails (a test copy's address while testing). */
+  siteOrigin?: string;
   maxAttempts: number;
 };
 
@@ -96,11 +102,23 @@ export const WEBHOOK_EVENTS = ["appointment.scheduled", "appointment.rescheduled
 
 /* ─────────────── Making and sending emails ─────────────── */
 
-function emailFor(c: Change, audience: "studio" | "client", a: Appt, snap: Snapshot, d: Deps): Omit<EmailItem, "pk" | "sk" | "status" | "attempts" | "createdAt"> | null {
-  const ctx: T.Ctx = { therapist: snap.therapist ?? "", nowMs: d.now(), by: snap.madeBy, sequence: snap.changes };
+/**
+ * The client's one-click links: to their bookings page, and to the questions for their therapist.
+ * Without the Acuity key, the bookings page asks for their email instead (and the questions link is left out).
+ */
+async function clientLinks(d: Deps, id: string | number): Promise<{ bookings: string; questions?: string }> {
+  const site = (d.cfg.siteOrigin || SITE_URL).replace(/\/+$/, "");
+  const key = await d.acuityKey().catch(() => "");
+  const k = key ? bookingToken(key, id) : "";
+  return { bookings: `${site}/my-bookings?r=${id}${k ? `&k=${k}` : ""}`, ...(k ? { questions: `${site}/before-your-session?r=${id}&k=${k}` } : {}) };
+}
+
+function emailFor(c: Change, audience: "studio" | "client", a: Appt, snap: Snapshot, d: Deps, links?: { bookings: string; questions?: string }): Omit<EmailItem, "pk" | "sk" | "status" | "attempts" | "createdAt"> | null {
+  const ctx: T.Ctx = { therapist: snap.therapist ?? "", nowMs: d.now(), by: snap.madeBy, sequence: snap.changes, ...links };
+  if (c.kind === "answers" && audience === "client") return null;
   const m =
     audience === "studio"
-      ? c.kind === "new" ? T.studioNew(a, ctx) : c.kind === "rescheduled" ? T.studioRescheduled(a, c.was!, ctx) : T.studioCancelled(a, ctx)
+      ? c.kind === "new" ? T.studioNew(a, ctx) : c.kind === "rescheduled" ? T.studioRescheduled(a, c.was!, ctx) : c.kind === "answers" ? T.studioAnswers(a, ctx) : T.studioCancelled(a, ctx)
       : c.kind === "new" ? T.clientBooked(a, ctx) : c.kind === "rescheduled" ? T.clientRescheduled(a, c.was!, ctx) : T.clientCancelled(a, ctx);
   if (audience === "studio") {
     if (!d.cfg.studioTo.length) return null;
@@ -143,11 +161,12 @@ export async function processAppointment(d: Deps, id: number | string, from: "we
     if (!a?.id) throw new Error(`Acuity booking ${id} not found`);
     const snap = await d.store.snap<Snapshot>(key);
     const now = d.now();
-    const out = decide(a, snap, { start: meta.start, apiUser: await d.apiUser(), websiteSendsNew: d.cfg.websiteSendsNew, clientEmails: d.cfg.clientEmails }, iso(now));
+    const out = decide(a, snap, { start: meta.start, apiUser: await d.apiUser(), websiteSendsNew: d.cfg.websiteSendsNew, websiteHolds: d.cfg.websiteHolds, clientEmails: d.cfg.clientEmails }, iso(now));
+    const links = out.changes.some((c) => c.client) ? await clientLinks(d, a.id) : undefined;
     for (const c of out.changes) {
       for (const audience of ["studio", "client"] as const) {
         if (!c[audience]) continue;
-        const e = emailFor(c, audience, a, out.snap, d);
+        const e = emailFor(c, audience, a, out.snap, d, audience === "client" ? links : undefined);
         if (!e) continue;
         const sk = `email#${c.kind}#${c.version}#${audience}`;
         if (await d.store.addEmail({ ...e, pk: key, sk, status: "due", attempts: 0, createdAt: iso(now) })) made.push([key, sk]);
@@ -155,7 +174,7 @@ export async function processAppointment(d: Deps, id: number | string, from: "we
     }
     if (!(await d.store.saveSnap(key, out.snap, snap?.seenAt ?? null))) continue; // someone else just looked at it: look again
     if (out.changes.length || /new booking|emails these itself/.test(out.note)) {
-      const label = out.changes[0]?.kind === "rescheduled" ? "Rescheduled" : out.changes[0]?.kind === "cancelled" ? "Cancelled" : "New booking";
+      const label = { rescheduled: "Rescheduled", cancelled: "Cancelled", answers: "Answers", new: "New booking" }[out.changes[0]?.kind ?? "new"];
       const how = out.snap.madeBy === "website" ? "on the website" : out.snap.madeBy === "studio" ? "by the studio" : "online by the client";
       const was = out.changes[0]?.was ? `, was ${perth(out.changes[0].was.datetime)}` : "";
       await d.store
@@ -271,7 +290,7 @@ async function reminders(d: Deps, list: Appt[]): Promise<number> {
     if (when(a.datetime) - settled < 26 * 3_600_000) continue;
     const pk = `appt#${a.id}`;
     const sk = `email#reminder#${a.datetime}#client`;
-    const m = T.clientReminder(a, { therapist: snap.therapist || therapistName(a, snap.madeBy), nowMs: now, by: snap.madeBy });
+    const m = T.clientReminder(a, { therapist: snap.therapist || therapistName(a, snap.madeBy), nowMs: now, by: snap.madeBy, ...(await clientLinks(d, a.id)) });
     if (await d.store.addEmail({ pk, sk, kind: "reminder", audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
       if ((await sendItem(d, pk, sk)) === "sent") n++;
     }
@@ -293,7 +312,7 @@ export async function seed(d: Deps) {
     // Made after the start (a second run of the seed): left for the check, which emails it.
     if (when(a.datetimeCreated) >= start) continue;
     // Made before the start: decide() remembers it without emailing.
-    const out = decide(a, null, { start, apiUser, websiteSendsNew: true, clientEmails: false }, iso(d.now()));
+    const out = decide(a, null, { start, apiUser, websiteSendsNew: true, websiteHolds: true, clientEmails: false }, iso(d.now()));
     if (await d.store.saveSnap(key, out.snap, null)) bookings++;
   }
   const list = await d.acuity("orders?max=50").catch(() => []);

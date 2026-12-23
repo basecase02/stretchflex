@@ -1,0 +1,63 @@
+/*
+ * Acuity → Advanced CSS (https://secure.acuityscheduling.com/preferences.php?tab=advanced),
+ * added below the existing StretchFLEX CSS. Only for Acuity inside a website: Acuity puts
+ * .is-embedded on its page when embedded, so its own booking page is unchanged, and its
+ * package checkout (memberships, gift certificates) doesn't carry it either.
+ *
+ * The website asks name, phone and email first and opens Acuity with them filled in
+ * (src/components/booking-embed.tsx), so Acuity's "Your information" needs only
+ * "Continue to payment". The payment step keeps the name on card (filled in, can be
+ * changed when someone else pays). Sign up / Log in are also switched off in Acuity (Scheduling
+ * Page → Settings → Booking behavior → "Client log in & registration").
+ *
+ * On a phone the website gives Acuity the panel's whole width (at least 340px, which its card
+ * step needs; src/styles/booking.css). "Your information" keeps the session's photo and
+ * description (the user wants them shown, 24 December 2026): hiding the photo left Acuity's
+ * empty 200px photo column on wider screens.
+ *
+ * None of these selectors is on Acuity's list of supported ones (checked 23 December 2026).
+ * Each is written to fail safe: if Acuity changes its page, or a browser doesn't know
+ * :has() or :user-valid, the rule stops matching and Acuity's fields simply show again.
+ *
+ * Acuity escapes > and & when it saves this (> becomes &amp;gt;), which breaks a selector
+ * silently: keep both out of the rules (in comments they do no harm).
+ */
+
+/* Sign up / Log in (backup for the switched-off setting) */
+.is-embedded li:has(button[color="header.primary"]) {
+  display: none !important;
+}
+
+/* The session card's x would leave the website's booking steps for Acuity's list of sessions. */
+.is-embedded button[aria-label="Remove Appointment"] {
+  display: none !important;
+}
+
+/* "Your information" when the website has already filled it in (the email is there and nobody
+   has typed here): only the session and "Continue to payment". The fields come back as soon as
+   Acuity flags one, or when someone fills the form in themselves (live site today, fallback). */
+.is-embedded:has([data-testid="chip-input-client.email"] button[aria-label="Delete"]):not(:has(input:user-valid, input:user-invalid, [data-textinput-control-invalid="true"], [aria-invalid="true"])) :is(
+  button[aria-label^="Return to Date"],
+  .step-title,
+  form h3,
+  form ul:has(input[name="client.firstName"])
+) {
+  display: none !important;
+}
+
+/* Acuity's top bar when it is empty (log in and sign up are off): only a blank strip above
+   every step. It shows again if Acuity ever puts a logo, link, button or text in it. */
+.is-embedded header:not(:has(img, a, button, h1, h2, p)) {
+  display: none !important;
+}
+
+/* Same condition as above: the empty step bar. */
+.is-embedded:has([data-testid="chip-input-client.email"] button[aria-label="Delete"]):not(:has(input:user-valid, input:user-invalid, [data-textinput-control-invalid="true"], [aria-invalid="true"])) :is(
+  #pylon-nav
+) {
+  display: none !important;
+}
+
+.is-embedded:has([data-testid="chip-input-client.email"] button[aria-label="Delete"]):not(:has(input:user-valid, input:user-invalid, [data-textinput-control-invalid="true"], [aria-invalid="true"])) #your-information-form-container .btn {
+  margin-top: 0 !important;
+}

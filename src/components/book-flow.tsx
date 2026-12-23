@@ -65,7 +65,7 @@ type Back = { state: "checking" | "unpaid" | "stuck" | "expired"; pay?: string }
  * No <form>, so the ad pixels on the page don't read what is typed here.
  */
 export function BookFlow({
-  session, therapist, onStep, onBooked, onUseCode, onTime, onFail, startDay,
+  session, therapist, onStep, onBooked, onTime, onFail, startDay,
 }: {
   session: Session;
   /** On stretch sessions, the therapist from the gender question ("biljana" or "ray"): only their free times are shown. */
@@ -73,8 +73,6 @@ export function BookFlow({
   /** 1 time, 2 details, 3 paying. */
   onStep: (step: number) => void;
   onBooked: (booked: SiteBooked) => void;
-  /** Gift codes and session packs are redeemed in Acuity's own scheduler. */
-  onUseCode?: () => void;
   /** A time was chosen and the rest happens elsewhere (Acuity's scheduler). */
   onTime?: (time: string) => void;
   /** The times couldn't be read; without it, a message is shown. */
@@ -83,8 +81,10 @@ export function BookFlow({
   startDay?: string;
 }) {
   const who = therapist ? `&c=${encodeURIComponent(therapist)}` : "";
-  const [months, setMonths] = useState(() => monthsTo(startDay));
-  const [days, setDays] = useState<string[] | null>(null);
+  /** The days with a free time, by month ("2027-01"); a month not in it yet is loading. */
+  const [byMonth, setByMonth] = useState<Record<string, string[]>>({});
+  /** The month on show in the calendar. */
+  const [view, setView] = useState("");
   const [day, setDay] = useState(startDay ?? "");
   const [times, setTimes] = useState<string[] | null>(null);
   const [time, setTime] = useState("");
@@ -94,6 +94,7 @@ export function BookFlow({
   const [error, setError] = useState("");
   const [back, setBack] = useState<Back | null>(null);
   const top = useRef<HTMLDivElement>(null);
+  const timesRef = useRef<HTMLDivElement>(null);
   const handlers = useRef({ onStep, onBooked, onFail });
   handlers.current = { onStep, onBooked, onFail };
   const failed = () => {
@@ -162,26 +163,72 @@ export function BookFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The days with a free time, this month and the next ones.
+  const loadMonth = (month: string) =>
+    fetch(`/api/gift/book-days?s=${session.id}&m=${month}${who}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("days"))))
+      .then((data: { days?: string[] }) => (data.days ?? []).filter((d) => d.startsWith(month) && d >= today()).sort());
+
+  // First, the months up to the one to open on (at least three): the calendar opens on the
+  // chosen day's month, or on the first month with a free time.
   useEffect(() => {
     let stopped = false;
     const first = today().slice(0, 7);
-    Promise.all(
-      Array.from({ length: months }, (_, i) =>
-        fetch(`/api/gift/book-days?s=${session.id}&m=${monthAfter(first, i)}${who}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error("days")))),
-      ),
-    )
-      .then((all: { days: string[] }[]) => {
+    const list = Array.from({ length: Math.max(3, monthsTo(startDay)) }, (_, i) => monthAfter(first, i));
+    Promise.all(list.map(loadMonth))
+      .then((all) => {
         if (stopped) return;
-        const list = [...new Set(all.flatMap((m) => m.days ?? []))].filter((d) => d >= today()).sort();
-        setDays(list);
-        setDay((now) => (now && list.includes(now) ? now : list[0] ?? ""));
+        setByMonth(Object.fromEntries(list.map((m, i) => [m, all[i]])));
+        const open = all.flat();
+        const start = startDay && open.includes(startDay) ? startDay : open[0] ?? "";
+        setDay(start);
+        setView(start ? start.slice(0, 7) : first);
       })
       .catch(() => !stopped && failed());
     return () => {
       stopped = true;
     };
-  }, [session.id, months, who]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.id, who]);
+
+  // A later month, when it's shown: loaded then, and its first free day chosen.
+  useEffect(() => {
+    if (!view || byMonth[view]) return;
+    let stopped = false;
+    loadMonth(view)
+      .then((list) => {
+        if (stopped) return;
+        setByMonth((now) => ({ ...now, [view]: list }));
+        setDay((now) => (now.startsWith(view) ? now : list[0] ?? ""));
+      })
+      .catch(() => !stopped && setByMonth((now) => ({ ...now, [view]: [] })));
+    return () => {
+      stopped = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  /** Shows another month; its first free day is chosen, so its times show straight away. */
+  const showMonth = (month: string) => {
+    setView(month);
+    setError("");
+    const list = byMonth[month];
+    if (list) setDay(list.includes(day) ? day : list[0] ?? "");
+  };
+
+  /** A day tapped: its times, brought into view on a phone, where they sit under the calendar. */
+  const pickDay = (d: string) => {
+    setDay(d);
+    setError("");
+    requestAnimationFrame(() => {
+      const el = timesRef.current;
+      if (!el || window.matchMedia("(min-width: 720px)").matches) return;
+      const box = el.getBoundingClientRect();
+      if (box.top > window.innerHeight - 140) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.scrollBy({ top: box.top - window.innerHeight / 3, behavior: reduce ? "auto" : "smooth" });
+      }
+    });
+  };
 
   const loadTimes = (date: string) => {
     setTimes(null);
@@ -191,7 +238,7 @@ export function BookFlow({
   };
 
   useEffect(() => {
-    if (!day) return;
+    if (!day) return setTimes(null);
     let stopped = false;
     loadTimes(day)
       .then((list) => !stopped && setTimes(list))
@@ -282,8 +329,6 @@ export function BookFlow({
     </label>
   );
 
-  const photo = sessionPhoto(session.acuityId);
-
   if (back) {
     return (
       <div className="bf bf--back" ref={top} aria-live="polite">
@@ -370,74 +415,141 @@ export function BookFlow({
     );
   }
 
+  const first = today().slice(0, 7);
+  /** Six months ahead at most, as far as the studio takes bookings online. */
+  const last = monthAfter(first, 5);
+  const inView = view ? byMonth[view] : undefined;
+  const loaded = Object.keys(byMonth).length > 0;
+  /** Nothing free in any month loaded so far (at least three). */
+  const none = loaded && Object.values(byMonth).every((list) => list.length === 0);
+  const groups = times ? dayParts(times) : [];
+
   return (
     <div className="bf" ref={top}>
-      <div className="bf__card">
-        {photo && <img src={photo} alt="" width={160} height={107} decoding="async" onError={(e) => (e.currentTarget.hidden = true)} />}
-        <div>
-          <strong>{session.name}</strong>
-          <span>
-            {session.duration} · ${session.price}
-          </span>
-          <p>{session.lead}</p>
-        </div>
-      </div>
-      <h2 className="pick__title">Choose a time</h2>
+      <h2 className="pick__title">Choose a day and time</h2>
       {error && (
         <p className="sq__alert" role="alert">
           {error}
         </p>
       )}
-      {days === null ? (
+      {!loaded ? (
         <div className="bf__wait" aria-hidden="true" />
-      ) : days.length === 0 ? (
-        <p className="bf__lead">
-          No times are open online right now. Call us on <a href={PHONE.href}>{PHONE.label}</a> and we&rsquo;ll fit you in.
-        </p>
       ) : (
-        <>
-          <div className="bf__days" role="group" aria-label="Day">
-            {days.map((d) => (
-              <button key={d} type="button" className={`bf__day${d === day ? " is-on" : ""}`} aria-pressed={d === day} onClick={() => (setDay(d), setError(""))}>
-                <span>{d === today() ? "Today" : part(d, { weekday: "short" })}</span>
-                <strong>{part(d, { day: "numeric" })}</strong>
-                <span>{part(d, { month: "short" })}</span>
+        <div className="cal">
+          <div className="cal__month">
+            <div className="cal__head">
+              <button type="button" className="cal__nav" aria-label="Previous month" disabled={view <= first} onClick={() => showMonth(monthAfter(view, -1))}>
+                <Arrow back />
               </button>
-            ))}
-            {months < 6 && (
-              <button type="button" className="bf__day bf__day--more" onClick={() => setMonths(months + 1)}>
-                <span>More</span>
-                <strong>+</strong>
-                <span>dates</span>
+              <h3 className="cal__name" aria-live="polite">
+                {monthName(view)}
+              </h3>
+              <button type="button" className="cal__nav" aria-label="Next month" disabled={view >= last} onClick={() => showMonth(monthAfter(view, 1))}>
+                <Arrow />
               </button>
-            )}
-          </div>
-          <p className="bf__date">{day && part(day, { weekday: "long", day: "numeric", month: "long" })} · Perth time</p>
-          {times === null ? (
-            <div className="bf__wait" aria-hidden="true" />
-          ) : times.length === 0 ? (
-            <p className="bf__lead">No times left on this day. Please try another.</p>
-          ) : (
-            <div className="bf__times" role="group" aria-label="Time">
-              {times.map((t) => (
-                <button key={t} type="button" className="bf__time" onClick={() => choose(t)}>
-                  {clock(t)}
-                </button>
+            </div>
+            <div className="cal__week" aria-hidden="true">
+              {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+                <span key={i}>{d}</span>
               ))}
             </div>
-          )}
-        </>
-      )}
-      {onUseCode ? (
-        <p className="bf__code">
-          Have a gift code or a session pack?{" "}
-          <button type="button" onClick={onUseCode}>
-            Book with it here
-          </button>
-        </p>
-      ) : (
-        <p className="bf__code">Have a gift code or a session pack? Enter it at the payment step.</p>
+            <div className="cal__days" role="group" aria-label={`Days in ${monthName(view)}`} aria-busy={!inView}>
+              {monthCells(view).map((d, i) => {
+                if (!d) return <span key={`b${i}`} />;
+                const open = Boolean(inView?.includes(d));
+                const on = d === day;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    className={`cal__day${open ? " is-open" : ""}${on ? " is-on" : ""}${d === today() ? " is-today" : ""}`}
+                    disabled={!open}
+                    aria-pressed={open ? on : undefined}
+                    aria-label={`${part(d, { weekday: "long", day: "numeric", month: "long" })}${open ? "" : ", no times"}`}
+                    onClick={() => pickDay(d)}
+                  >
+                    {Number(d.slice(8))}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="cal__key">
+              <span className="cal__dot" aria-hidden="true" /> Days with free times
+            </p>
+          </div>
+
+          <div className="cal__times" ref={timesRef} aria-live="polite">
+            {!inView ? (
+              <div className="bf__wait" aria-hidden="true" />
+            ) : !day ? (
+              <p className="bf__lead">
+                {none || view >= last ? (
+                  <>
+                    No times are open online right now. Call us on <a href={PHONE.href}>{PHONE.label}</a> and we&rsquo;ll fit you in.
+                  </>
+                ) : (
+                  `No free times in ${monthName(view).split(" ")[0]}. Try the next month.`
+                )}
+              </p>
+            ) : (
+              <>
+                <p className="cal__date">
+                  {part(day, { weekday: "long", day: "numeric", month: "long" })}
+                  <span>Perth time</span>
+                </p>
+                {times === null ? (
+                  <div className="bf__wait" aria-hidden="true" />
+                ) : times.length === 0 ? (
+                  <p className="bf__lead">No times left on this day. Please choose another.</p>
+                ) : (
+                  groups.map(([name, list]) => (
+                    <div key={name} className="cal__part" role="group" aria-label={`${name} times`}>
+                      <p className="cal__part-name">{name}</p>
+                      <div className="bf__times">
+                        {list.map((t) => (
+                          <button key={t} type="button" className="bf__time" onClick={() => choose(t)}>
+                            {clock(t)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
+  );
+}
+
+/** "2027-01" → "January 2027" */
+const monthName = (month: string) => (month ? part(`${month}-15`, { month: "long", year: "numeric" }) : "");
+
+/** The month's days as "2027-01-04", with "" before the 1st so it falls on its weekday (weeks start on Monday). */
+function monthCells(month: string): string[] {
+  if (!month) return [];
+  const [y, m] = month.split("-").map(Number);
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [...Array<string>(lead).fill(""), ...Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
+}
+
+/** A day's times as morning, afternoon and evening (Acuity writes them in Perth time: the hour is in the text). */
+function dayParts(times: string[]): [string, string[]][] {
+  const parts: [string, string[]][] = [
+    ["Morning", times.filter((t) => Number(t.slice(11, 13)) < 12)],
+    ["Afternoon", times.filter((t) => Number(t.slice(11, 13)) >= 12 && Number(t.slice(11, 13)) < 17)],
+    ["Evening", times.filter((t) => Number(t.slice(11, 13)) >= 17)],
+  ];
+  return parts.filter(([, list]) => list.length);
+}
+
+function Arrow({ back = false }: { back?: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={back ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
+    </svg>
   );
 }

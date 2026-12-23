@@ -24,6 +24,8 @@ import { page as bookYourSession } from "./book-your-session";
 import { page as refundAndCancellationPolicy } from "./refund-and-cancellation-policy";
 import { page as thankYou } from "./thank-you";
 import { page as thankYouBooking } from "./thank-you-booking";
+import { page as myBookings } from "./my-bookings";
+import { page as beforeYourSession } from "./before-your-session";
 import { page as riskOfInjury } from "./risk-of-injury";
 import { page as muscleTensionAndStiffness } from "./muscle-tension-and-stiffness";
 import { page as membershipTerms } from "./membership-terms";
@@ -58,6 +60,8 @@ export const PAGES = {
   "/refund-and-cancellation-policy": refundAndCancellationPolicy,
   "/thank-you": thankYou,
   "/thank-you-booking": thankYouBooking,
+  "/my-bookings": myBookings,
+  "/before-your-session": beforeYourSession,
   "/risk-of-injury": riskOfInjury,
   "/muscle-tension-and-stiffness": muscleTensionAndStiffness,
   "/membership-terms": membershipTerms,

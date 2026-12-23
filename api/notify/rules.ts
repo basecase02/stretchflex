@@ -56,6 +56,13 @@ export type Snapshot = {
   clientPending?: boolean;
   /** The studio's "new booking" email is owed but waits for the questions the website asks after payment. */
   studioPending?: boolean;
+  /**
+   * Whether the studio has the client's answers to the questions (health, focus): true once its
+   * "new booking" email carried them or an "answers" email did; false while it's owed them, sent
+   * when the client answers on the questions page (/before-your-session). Unset for bookings it
+   * isn't kept for (the studio's own, and those from before it was kept).
+   */
+  answersKnown?: boolean;
   /** The therapist last known for it, kept if the booking later moves to a calendar with no therapist. */
   therapist?: string;
   /** When its time last changed (no reminder for a session moved to within 26 hours: the "new time" email told them). */
@@ -65,7 +72,7 @@ export type Snapshot = {
 };
 
 export type Change = {
-  kind: "new" | "rescheduled" | "cancelled";
+  kind: "new" | "rescheduled" | "cancelled" | "answers";
   /** Tells one change of a kind from the next, so each is emailed once. */
   version: string;
   was?: { datetime: string; calendar: string };
@@ -80,6 +87,13 @@ export type Settings = {
   apiUser: string;
   /** The website's own server already emails "New booking" and "Booked" for the bookings it makes. */
   websiteSendsNew: boolean;
+  /**
+   * The website's server keeps a time with an unpaid booking while the client pays (the hold flow
+   * on the live site until the new booking page replaces it). Off once it's gone: a booking made with
+   * the server's Acuity login (Basecase's, also used to book by hand in Acuity) is then a real booking,
+   * paid or not, and is emailed like any other.
+   */
+  websiteHolds: boolean;
   /** Our system sends the client's emails (Acuity's own client emails switched off). */
   clientEmails: boolean;
 };
@@ -133,6 +147,8 @@ export function therapistPending(a: Appt, by: Maker, nowMs: number): boolean {
 
 /** How long the studio's "new booking" email waits for the answers to the questions asked after payment. */
 export const ANSWERS_WAIT_MS = 10 * 60_000;
+/** A session that has the questions (health, focus). */
+const asks = (a: Appt) => ASKING_TYPES.includes(Number(a.appointmentTypeID));
 
 /**
  * True while a client's booking of a session the website asks questions for has no answers yet and is
@@ -149,7 +165,7 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
   const by = snap?.madeBy ?? madeBy(a, s.apiUser);
   const paid = String(a.paid ?? "") === "yes";
   // A time the website's server holds while the client pays on Acuity's payment page.
-  const held = by === "website" && !paid;
+  const held = by === "website" && !paid && s.websiteHolds;
   const next: Snapshot = {
     datetime: a.datetime,
     calendarID: Number(a.calendarID),
@@ -163,6 +179,7 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     changes: snap?.changes ?? 0,
     clientPending: snap?.clientPending ?? false,
     studioPending: snap?.studioPending ?? false,
+    answersKnown: snap?.answersKnown,
     movedAt: snap?.movedAt,
     firstSeen: snap?.firstSeen ?? now,
     seenAt: now,
@@ -208,6 +225,7 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     if (studioWait) next.studioPending = true;
     const toStudio = studio && !studioWait;
     const toClient = s.clientEmails && !wait;
+    if (toStudio && asks(a)) next.answersKnown = Boolean(answer(a, FIELDS.health));
     if (toStudio || toClient) changes.push({ kind: "new", version: "1", studio: toStudio, client: toClient });
     return {
       snap: next,
@@ -232,7 +250,16 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
   if (snap?.studioPending && !answersPending(a, by, nowMs)) {
     next.studioPending = false;
     studioToldNow = true;
+    if (asks(a)) next.answersKnown = Boolean(answer(a, FIELDS.health));
     changes.push({ kind: "new", version: "1", studio: true, client: false });
+  }
+
+  // The client answered the questions after the studio's "new booking" email went: the answers, to the studio.
+  let answersNow = false;
+  if (snap?.answersKnown === false && !studioToldNow && answer(a, FIELDS.health)) {
+    next.answersKnown = true;
+    answersNow = true;
+    changes.push({ kind: "answers", version: "1", studio: true, client: false });
   }
 
   if (snap && a.datetime !== snap.datetime) {
@@ -252,7 +279,8 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     if (!last.studio && !last.client) changes.pop();
     return { snap: next, changes, note: "rescheduled" };
   }
-  if (toldNow || studioToldNow) return { snap: next, changes, note: [toldNow && "client told, therapist known", studioToldNow && "studio told, answers in"].filter(Boolean).join("; ") };
+  if (toldNow || studioToldNow || answersNow)
+    return { snap: next, changes, note: [toldNow && "client told, therapist known", studioToldNow && "studio told, answers in", answersNow && "answers sent to the studio"].filter(Boolean).join("; ") };
 
   // Same time, maybe another calendar: the system assigning a therapist. Nothing to send.
   return { snap: next, changes, note: snap && Number(a.calendarID) !== snap.calendarID ? "moved to another calendar" : "no change" };

@@ -62,7 +62,9 @@ const cfg = (): Config => ({
   clientEmails: env("CLIENT_EMAILS") === "on",
   clientOnlyTo: list(env("CLIENT_ONLY_TO").toLowerCase()),
   websiteSendsNew: env("WEBSITE_SENDS_NEW") !== "no",
+  websiteHolds: env("WEBSITE_HOLDS") !== "no",
   webhookUrl: env("WEBHOOK_URL"),
+  siteOrigin: env("SITE_ORIGIN") || undefined,
   maxAttempts: Number(env("MAX_ATTEMPTS") || 5),
 });
 

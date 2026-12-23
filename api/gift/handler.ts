@@ -8,7 +8,7 @@
 //   POST /api/gift/booking-gender   the gender answer, asked before the times, saved once the booking is made (./answers.ts)
 //   POST /api/gift/booking-details  name, phone and email as they are typed, before payment (./unfinished.ts)
 //   /api/gift/unfinished and under it: the studio's page of unfinished bookings, behind a sign-in (./unfinished-page.ts)
-//   GET  /api/gift/book-days, book-times, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
+//   GET  /api/gift/book-days, book-times, book-check, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
 // minutes: completes paid gifts whose buyer closed the tab before returning,
@@ -16,8 +16,8 @@
 // receipt that didn't go), { action: "deliver", code }
 // (sends one paid gift now, by hand), { action: "complete", code, order }
 // (completes a gift with the Acuity order that paid for it, by hand),
-// { action: "unanswered" } (every minute: online bookings whose client didn't
-// answer the questions after payment, ./unanswered.ts), { action: "check" }
+// { action: "unanswered" } (every minute: online stretch bookings with no gender
+// answer, for the studio to check the therapist, ./unanswered.ts), { action: "check" }
 // (setup check).
 //
 // Payment is Acuity's own checkout for the matching private product, shown in
@@ -35,11 +35,12 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { acuityProductFor, describe, validUntil, type GiftChoice } from "../../src/lib/gift/catalog";
 import type { CertificateFields } from "../../src/lib/gift/certificate";
-import { saveAnswers, saveGender } from "./answers";
+import { bookingQuestions, saveAnswers, saveGender } from "./answers";
+import { myBookings } from "./my-bookings";
 import { sweepUnanswered } from "./unanswered";
 import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
-import { bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
+import { bookCheck, bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
@@ -105,9 +106,23 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
       if (!(await underLimit(visitorIp(event), trying ? 30 : 600, trying ? "signin" : "unfinished"))) return json(429, { error: "Too many attempts. Please try again in an hour." });
       return (await unfinishedRoute(method, path.slice("/api/gift/unfinished".length), { query, raw, cookies: (event.cookies ?? []).join("; ") })) ?? notFound("Not found");
     }
+    if (route === "GET /api/gift/book-check") {
+      if (!(await underLimit(visitorIp(event), 400, "times"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      const r = await bookCheck(query.get("s"), query.get("t"), query.get("c"));
+      return json(r.status, r.body);
+    }
     if (route === "GET /api/gift/book-days" || route === "GET /api/gift/book-times") {
       if (!(await underLimit(visitorIp(event), 400, "times"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
       const r = route.endsWith("days") ? await bookDays(query.get("s"), query.get("m"), query.get("c")) : await bookTimes(query.get("s"), query.get("d"), query.get("c"));
+      return json(r.status, r.body);
+    }
+    if (route === "GET /api/gift/booking-questions") {
+      if (!(await underLimit(visitorIp(event), 60, "questions"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      const r = await bookingQuestions(query.get("r") ?? "", query.get("k") ?? "");
+      return json(r.status, r.body);
+    }
+    if (route === "GET /api/gift/my-bookings") {
+      const r = await myBookings(Object.fromEntries(query), visitorIp(event));
       return json(r.status, r.body);
     }
     if (route === "GET /api/gift/prices") {
@@ -336,7 +351,7 @@ async function mailWithCertificate(g: Gift, to: string, mail: { subject: string;
   });
 }
 
-const STUDIO = "info@stretchflex.au";
+const STUDIO = process.env.STUDIO_EMAIL || "info@stretchflex.au";
 
 /** Emails the buyer their receipt: true once it has gone. One that fails is tried again by the sweep, six times in all. */
 async function sendReceipt(g: Gift): Promise<boolean> {

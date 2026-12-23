@@ -52,7 +52,10 @@ export const FEEDS = {
   ],
 };
 
-export const ROBOTS_INDEX = "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+/** A test copy of the site (built with NEXT_PUBLIC_SITE_ENV=test): kept out of search engines and analytics. */
+export const TEST_SITE = process.env.NEXT_PUBLIC_SITE_ENV === "test";
+
+export const ROBOTS_INDEX = TEST_SITE ? "noindex, nofollow" : "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
 
 /** The live snapshot, plus the SEO of posts written for the new site. */
 const entries: Record<string, SeoEntry> = {
@@ -227,7 +230,7 @@ export function pageMetadata(entry: SeoEntry, path: string): Metadata {
   return {
     title: { absolute: entry.title },
     description: entry.description,
-    robots: entry.robots,
+    robots: TEST_SITE ? "noindex, nofollow" : entry.robots,
     authors: entry.author ? [{ name: entry.author }] : null,
     alternates: { ...(entry.canonical && !home ? { canonical: entry.canonical } : {}), types: FEEDS },
     other: {

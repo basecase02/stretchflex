@@ -151,6 +151,44 @@
   font-weight: 700;
 }
 
+/* The time they chose went while they typed their details (BookingEmbed): above the times again. */
+.booking__gone {
+  margin: clamp(14px, 3vw, 24px) clamp(14px, 3vw, 24px) 0;
+}
+
+/* "Already booked? Track your appointment", under the page title. */
+.booking__track {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  min-height: 44px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.booking__track strong {
+  color: var(--navy);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.booking__track:hover strong {
+  color: var(--blue);
+}
+
+.booking__track:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
 @media (max-width: 719.98px) {
   /* The scheduler needs every pixel on a phone: the bar keeps the gutter,
      the frame runs almost edge to edge. */
@@ -164,8 +202,19 @@
     padding-inline: 12px;
   }
 
+  /* Acuity's card step needs 340px or it cuts off the card box, so the frame
+     takes the panel's whole width: the wrap's gutter and its 4px padding. */
   .booking__frame {
+    margin-inline: calc(-4px - var(--gutter));
     border-radius: 16px;
+  }
+
+  /* One centred pill across the page, so it reads as one thing when it wraps. */
+  .booking__track {
+    justify-content: center;
+    width: 100%;
+    padding: 8px 14px;
+    text-align: center;
   }
 
   /* The scheduler's own "Select appointment" says the same thing. */
@@ -217,55 +266,211 @@ body:has(.booking) .quick__book {
 }
 
 .pick__group {
-  margin-top: 22px;
+  margin-top: 26px;
 }
 
+.pick__group-name {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+/* Small tiles: two to a row on a phone, three on wider screens. An opened
+   tile's note (.pick__more) spans the row under it; dense packing lets the
+   tiles after it fill the rest of the tile's own row (see SessionPicker). */
 .pick__list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
   gap: 10px;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.pick__row {
+@media (min-width: 720px) {
+  .pick__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.pick__tile {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 20px;
-  min-height: 60px;
-  padding: 12px 16px;
+}
+
+.pick__card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0 0 12px;
+  overflow: hidden;
   border: 1.5px solid var(--rule);
   border-radius: var(--radius);
+  background: var(--white);
   color: var(--navy);
-  text-decoration: none;
-  transition: border-color 0.2s, background 0.2s;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-.pick__row:hover {
+.pick__card:hover {
   border-color: var(--blue);
-  background: var(--rose);
 }
 
-.pick__row:focus-visible {
+.pick__card:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
 
-.pick__name {
-  display: grid;
-  gap: 2px;
+.pick__card.is-open {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 1.5px var(--navy);
 }
 
-.pick__name span {
-  color: var(--ink-soft);
-  font-size: 0.92rem;
+.pick__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  background: var(--rose);
+}
+
+.pick__name {
+  margin: 10px 12px 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .pick__price {
+  margin: 4px 12px 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+/* The note under an opened tile's row. */
+.pick__more {
+  grid-column: 1 / -1;
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: var(--radius);
+  background: var(--rose);
+  color: var(--navy);
+  animation: pick-open 0.18s ease-out;
+}
+
+@keyframes pick-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pick__more {
+    animation: none;
+  }
+}
+
+.pick__lead {
+  margin: 0;
+  font-size: 1.02rem;
   font-weight: 700;
-  white-space: nowrap;
+}
+
+.pick__cols {
+  display: grid;
+  gap: 14px 28px;
+  margin-top: 14px;
+}
+
+@media (min-width: 720px) {
+  .pick__cols {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.pick__sub {
+  margin: 0 0 6px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.pick__steps,
+.pick__good {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.pick__steps {
+  counter-reset: pick-step;
+}
+
+.pick__steps li,
+.pick__good li {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.pick__steps li::before {
+  counter-increment: pick-step;
+  content: counter(pick-step);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.pick__good li::before {
+  content: "✓";
+  color: var(--blue);
+  font-weight: 700;
+  text-align: center;
+}
+
+.pick__note {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.pick__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+  margin-top: 18px;
+}
+
+.pick__learn {
+  color: var(--navy);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 519.98px) {
+  .pick__book {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 /* ───────── The steps (see BookingEmbed) ─────────
@@ -683,63 +888,6 @@ textarea.sq__text {
   font-weight: 700;
 }
 
-/* The days with a free time, in a row that scrolls sideways. */
-.bf__days {
-  display: flex;
-  gap: 8px;
-  margin: 16px calc(-1 * clamp(22px, 4vw, 44px)) 0;
-  padding: 4px clamp(22px, 4vw, 44px) 12px;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-}
-
-.bf__day {
-  display: grid;
-  flex: none;
-  justify-items: center;
-  gap: 2px;
-  width: 68px;
-  padding: 10px 0;
-  border: 1.5px solid var(--rule);
-  border-radius: 14px;
-  background: var(--white);
-  color: var(--navy);
-  font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  line-height: 1.1;
-  scroll-snap-align: start;
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
-}
-
-.bf__day strong {
-  font-size: 1.35rem;
-  font-weight: 700;
-}
-
-.bf__day:hover {
-  border-color: var(--blue);
-}
-
-.bf__day.is-on {
-  border-color: var(--navy);
-  background: var(--navy);
-  color: var(--white);
-}
-
-.bf__day--more {
-  border-style: dashed;
-  color: var(--blue);
-}
-
-.bf__date {
-  margin: 8px 0 12px;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
 .bf__times {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -765,9 +913,9 @@ textarea.sq__text {
   color: var(--white);
 }
 
-.bf__day:focus-visible,
 .bf__time:focus-visible,
-.bf__code button:focus-visible {
+.cal__day:focus-visible,
+.cal__nav:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
@@ -778,26 +926,6 @@ textarea.sq__text {
   border-radius: 14px;
   background: linear-gradient(100deg, var(--white) 40%, var(--rose) 50%, var(--white) 60%) 0 0 / 200% 100%;
   animation: booking-shimmer 1.4s linear infinite;
-}
-
-.bf__code {
-  margin: 26px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-}
-
-.bf__code button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--navy);
-  font: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
 }
 
 /* The time they chose, above their details. */
@@ -952,97 +1080,9 @@ textarea.sq__text {
   margin-top: 14px;
 }
 
-/* The session being booked, with its photo, above the times. */
-.bf__card {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  margin: 0 0 24px;
-  padding: 14px;
-  border-radius: 16px;
-  background: var(--rose);
-}
-
-.bf__card img {
-  flex: none;
-  width: clamp(104px, 22vw, 168px);
-  height: auto;
-  aspect-ratio: 3 / 2;
-  border-radius: 10px;
-  object-fit: cover;
-}
-
-.bf__card > div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.bf__card strong {
-  font-size: 1.08rem;
-}
-
-.bf__card span {
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-
-.bf__card p {
-  margin: 6px 0 0;
-  color: var(--ink-soft);
-  font-size: 0.92rem;
-  line-height: 1.45;
-}
-
-@media (max-width: 520px) {
-  .bf__card p {
-    display: none;
-  }
-}
-
 /* The chosen time, above Acuity's scheduler. */
 .bf__chosen--frame {
   margin: clamp(14px, 3vw, 24px) clamp(14px, 3vw, 24px) 0;
-}
-
-/* Each session's photo in the list, as Acuity's own list has it. */
-.pick__row {
-  flex-wrap: nowrap;
-}
-
-.pick__img {
-  flex: none;
-  width: clamp(84px, 18vw, 132px);
-  height: auto;
-  aspect-ratio: 3 / 2;
-  border-radius: 10px;
-  object-fit: cover;
-}
-
-.pick__name {
-  flex: 1;
-  min-width: 0;
-}
-
-.pick__price {
-  flex: none;
-  text-align: right;
-}
-
-@media (max-width: 520px) {
-  .pick__row {
-    flex-wrap: wrap;
-  }
-
-  .pick__name {
-    flex: 1 1 50%;
-  }
-
-  .pick__price {
-    flex-basis: 100%;
-    text-align: left;
-  }
 }
 
 /* ───────── Step 1 on stretch sessions: your therapist (TherapistStep) ───────── */
@@ -1107,24 +1147,505 @@ textarea.sq__text {
   border-top: 1px solid rgba(9, 41, 72, 0.12);
 }
 
-/* The therapist's photo beside their name. */
-.bf__chosen-row > .bf__who {
+/* ───────── The calendar (BookFlow): a month in a box, the day's times beside it ─────────
+   Side by side from 720px; on a phone the times sit under the month. */
+.cal {
+  display: grid;
+  gap: 0;
+  margin-top: 16px;
+  overflow: hidden;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--white);
+}
+
+@media (min-width: 720px) {
+  .cal {
+    grid-template-columns: minmax(280px, 340px) 1fr;
+  }
+}
+
+.cal__month {
+  padding: 14px 14px 12px;
+  background: var(--rose);
+}
+
+.cal__head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
-.bf__who > span {
+.cal__name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.cal__nav {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--rule);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--navy);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.cal__nav:hover:not(:disabled) {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--white);
+}
+
+.cal__nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cal__week,
+.cal__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cal__week span {
+  padding: 4px 0;
+  text-align: center;
+  color: var(--ink-soft);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+/* Every day of the month; only those with a free time can be tapped. */
+.cal__day {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgb(6 49 78 / 0.32);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.cal__day.is-open {
+  position: relative;
+  background: var(--white);
+  color: var(--navy);
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  transition: box-shadow 0.15s, background 0.15s, color 0.15s;
+}
+
+/* The dot under a day with free times (and in the key under the month). */
+.cal__day.is-open::after,
+.cal__dot {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.cal__day.is-open::after {
+  position: absolute;
+  bottom: 5px;
+  left: 50%;
+  translate: -50% 0;
+}
+
+.cal__day.is-open:hover {
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+
+.cal__day.is-on,
+.cal__day.is-on:hover {
+  background: var(--navy);
+  color: var(--white);
+  box-shadow: none;
+}
+
+.cal__day.is-on::after {
+  background: var(--white);
+}
+
+.cal__day.is-today:not(.is-on) {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.cal__key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 2px 0;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cal__dot {
+  display: inline-block;
+}
+
+.cal__times {
+  min-width: 0;
+  padding: 16px clamp(14px, 3vw, 22px) 20px;
+}
+
+@media (max-width: 719.98px) {
+  .cal__times {
+    border-top: 1.5px solid var(--rule);
+  }
+}
+
+.cal__times .bf__wait {
+  margin-top: 0;
+}
+
+.cal__date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 0 0 4px;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.cal__date span {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.cal__part {
+  margin-top: 12px;
+}
+
+.cal__part-name {
+  margin: 0 0 6px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cal .bf__times {
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+}
+
+@media (max-width: 559.98px) {
+  .cal .bf__times {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* A step already done can be tapped to change it (see BookingEmbed). */
+.bsteps__go {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.bsteps li:has(.bsteps__go) {
+  transition: background 0.15s, box-shadow 0.15s;
+}
+
+.bsteps li:has(.bsteps__go):hover {
+  background: var(--white);
+  box-shadow: 0 0 0 1.5px var(--blue);
+}
+
+.bsteps__go .bsteps__name {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.bsteps__go:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+@media (max-width: 719.98px) {
+  .bsteps__go {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+
+/* ───────── Booking confirmed (BookingDone) ───────── */
+.done__what {
   display: grid;
   gap: 2px;
+  margin: 0 0 14px;
+  font-size: 1.05rem;
 }
 
-.bf__face {
+.done__what span {
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.done__ref {
+  display: inline-grid;
+  gap: 2px;
+  margin: 0 auto 14px;
+  padding: 12px 22px;
+  border: 1.5px dashed var(--navy);
+  border-radius: 14px;
+}
+
+.done__ref span {
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.done__ref strong {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.done__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 16px;
+  margin: 18px 0 4px;
+}
+
+/* ───────── Your bookings (/my-bookings, MyBookings) ───────── */
+.mb__fields {
+  max-width: 560px;
+}
+
+.mb__go {
+  margin-top: 18px;
+}
+
+.mb__list {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mb__item {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1.5px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.mb__item.is-off {
+  opacity: 0.7;
+}
+
+.mb__date {
+  display: grid;
   flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  object-fit: cover;
+  justify-items: center;
+  width: 64px;
+  margin: 0;
+  padding: 8px 0;
+  border-radius: 12px;
   background: var(--navy);
-  box-shadow: 0 0 0 2px var(--white);
+  color: var(--white);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.mb__item.is-off .mb__date {
+  background: var(--rose);
+  color: var(--navy);
+}
+
+.mb__date strong {
+  font-size: 1.5rem;
+}
+
+.mb__body {
+  min-width: 0;
+}
+
+.mb__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.mb__status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--rose);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.mb__when {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+
+.mb__ref {
+  margin: 2px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
+.mb__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mb__btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.mb__note {
+  margin: 10px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.mb__note a {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.mb__after {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 519.98px) {
+  .mb__item {
+    gap: 12px;
+    padding: 14px 12px;
+  }
+
+  .mb__date {
+    width: 54px;
+  }
+}
+
+.done__ask {
+  max-width: 52ch;
+  margin: 4px auto 0;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--rose);
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+
+.done__ask a {
+  color: var(--navy);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ───────── Phones: the booking steps fit the screen ─────────
+   The time they chose is one line with its Change button, first and last
+   name share a row, and the floating call and $45 buttons (QuickActions)
+   stay off this page, where they covered Continue and the booking reference.
+   "Trouble booking? Call us" under the frame keeps the phone number. */
+@media (max-width: 759.98px) {
+  body:has(.booking) .quick {
+    display: none;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .bf__fields--details {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 10px;
+    margin-top: 14px;
+  }
+
+  .bf__fields--details .bf__field:nth-child(n + 3) {
+    grid-column: 1 / -1;
+  }
+
+  .bf:has(.bf__fields--details) .bf__lead {
+    margin-top: 6px;
+    font-size: 0.92rem;
+  }
+
+  .bf:has(.bf__fields--details) .bf__pay {
+    margin-top: 18px;
+  }
+
+  .bf__chosen--frame {
+    margin: 12px 12px 0;
+    padding: 10px 12px;
+  }
+
+  .bf__chosen--frame .bf__chosen-row {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+
+  .bf__chosen--frame .bf__chosen-row > span {
+    min-width: 0;
+  }
+
+  .bf__chosen--frame strong {
+    font-size: 0.98rem;
+    line-height: 1.25;
+  }
+
+  .bf__chosen--frame .booking__all {
+    flex: none;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+  }
 }

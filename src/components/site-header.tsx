@@ -3,14 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { BOOK_LABEL, BOOK_URL, NAV, PHONE, SOCIAL, type NavItem } from "@/content/site";
+import { BOOK_LABEL, BOOK_URL, NAV, PHONE, SOCIAL, TRACK_LABEL, TRACK_URL, type NavItem } from "@/content/site";
 import { images } from "@/content/images";
 import { ChevronIcon, FacebookIcon, InstagramIcon } from "./icons";
 
 /**
  * Sits inside the top of the first panel, then becomes a white bar once the
  * page scrolls. The logo is always the original colour logo. Below 1180px the
- * links move into a full-screen menu.
+ * links move into a full-screen menu. "Track your appointment" (the bookings
+ * page) sits beside Book everywhere, shortened to "Track" where it doesn't fit.
  */
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -98,6 +99,9 @@ export function SiteHeader() {
             <a className="btn btn--lg" href={BOOK_URL}>
               {BOOK_LABEL}
             </a>
+            <a className="nav__track" href={TRACK_URL}>
+              {TRACK_LABEL}
+            </a>
             <a className="nav__phone" href={PHONE.href}>
               {PHONE.label}
             </a>
@@ -116,6 +120,13 @@ export function SiteHeader() {
             </a>
           </li>
         </ul>
+
+        {/* Beside Book on every page and screen: clients come back to see or change a booking. */}
+        <a className="btn header__track" href={TRACK_URL} aria-label={TRACK_LABEL}>
+          <span>
+            Track<span className="header__track-rest"> your appointment</span>
+          </span>
+        </a>
 
         <a className="btn header__cta" href={BOOK_URL} aria-label={BOOK_LABEL}>
           <span>

@@ -548,6 +548,47 @@ html[data-bar-off] .abar {
   transform: none;
 }
 
+/* Track your appointment: as big as Book, white with a navy outline so the two don't blur together. */
+.header__track {
+  --btn-bg: var(--white);
+  --btn-fg: var(--navy);
+  flex: none;
+  min-height: 42px;
+  padding: 0 20px;
+  border-color: var(--navy);
+}
+
+.header__track:hover {
+  transform: none;
+}
+
+/* The full label where the bar has room for it (measured: 560px up with the menu
+   button, and wide desktops); elsewhere just "Track". */
+.header__track-rest {
+  display: none;
+}
+
+@media (min-width: 560px) and (max-width: 1179.98px), (min-width: 1680px) {
+  .header__track-rest {
+    display: inline;
+  }
+}
+
+/* The narrowest desktop bar (all the links showing): a little less air, so both buttons fit. */
+@media (min-width: 1180px) and (max-width: 1279.98px) {
+  .header__bar {
+    gap: 10px;
+  }
+
+  .header__track {
+    padding: 0 14px;
+  }
+
+  .header__cta {
+    padding: 0 16px;
+  }
+}
+
 .header__menu {
   display: none;
 }
@@ -707,6 +748,14 @@ html[data-bar-off] .abar {
 
   .header__cta {
     margin-left: auto;
+  }
+
+  .header__track {
+    margin-left: auto;
+  }
+
+  .header__track + .header__cta {
+    margin-left: 0;
   }
 
   .header__menu {
@@ -947,6 +996,20 @@ html[data-bar-off] .abar {
     font-weight: 600;
     text-underline-offset: 4px;
   }
+
+  /* Clients who have booked come back for this, so it is a button, not a line of text. */
+  .nav__track {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 22px;
+    border: 1.5px solid var(--navy);
+    border-radius: 999px;
+    color: var(--navy);
+    font-size: 1rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
 }
 
 @media (max-width: 699.98px) {
@@ -959,6 +1022,11 @@ html[data-bar-off] .abar {
     padding: 0 16px;
   }
 
+  .header__track {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+
   .header__menu {
     width: 40px;
     height: 40px;
@@ -968,6 +1036,29 @@ html[data-bar-off] .abar {
 @media (max-width: 479.98px) {
   .header__cta-rest {
     display: none;
+  }
+}
+
+/* Small phones: logo, Track, Book and the menu button on one line. */
+@media (max-width: 419.98px) {
+  .header__bar {
+    gap: 8px;
+    padding-inline: 14px 8px;
+  }
+
+  .header__logo {
+    width: 112px;
+  }
+
+  .header__track,
+  .header__cta {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 349.98px) {
+  .header__logo {
+    width: 96px;
   }
 }
 

@@ -4,6 +4,7 @@
 //
 //   GET  /api/gift/book-days    ?s=<session>&m=YYYY-MM     → { days: ["2026-12-15", …] }
 //   GET  /api/gift/book-times   ?s=<session>&d=YYYY-MM-DD  → { times: ["2026-12-15T09:00:00+0800", …] }
+//   GET  /api/gift/book-check   ?s=<session>&t=<time>      → { free: true | false | null }
 //   POST /api/gift/book-start   { session, time, firstName, lastName, phone, email, replaces? } → { url, b, t }
 //   GET  /api/gift/book-status  ?b=&t= → { state, name, time, typeId, appointment?, pay? }
 //
@@ -26,7 +27,7 @@ import {
 
 const HOLD_MINUTES = 30;
 const PERTH = "Australia/Perth";
-const STUDIO = "info@stretchflex.au";
+const STUDIO = process.env.STUDIO_EMAIL || "info@stretchflex.au";
 const SITE = () => process.env.SITE_ORIGIN ?? "https://stretchflex.au";
 
 /**
@@ -183,6 +184,37 @@ export async function bookTimes(sessionId: string | null, date: string | null, c
     [...(await timesOn(session.acuityId!, date!, who)).keys()].sort((a, b) => at(a) - at(b)),
   );
   return ok({ times });
+}
+
+/**
+ * Is one time still free, read from Acuity now (not from the 20-second memory above)? Asked as the
+ * client leaves the details step for Acuity, so a time someone else booked, or the therapist blocked,
+ * while they typed is caught on the site rather than on Acuity's page. Acuity leaves out times inside
+ * its minimum notice too. null if Acuity can't be asked: the client goes on, and Acuity checks again
+ * before it takes payment.
+ */
+export async function bookCheck(sessionId: string | null, time: string | null, c?: string | null): Promise<Result> {
+  const session = sessionOf(sessionId);
+  if (!session || !TIME.test(time ?? "")) return no(400, "Bad request");
+  const who = whoFor(session, c);
+  if (who === false) return no(400, "Choose your therapist first.");
+  // Acuity writes times in Perth time, so the date is the first ten characters.
+  const date = time!.slice(0, 10);
+  try {
+    const info = await typeInfo(session.acuityId!);
+    const lists = await Promise.all(
+      calendarsOf(info, who).map((calendar) =>
+        acuity(`availability/times?appointmentTypeID=${session.acuityId}&calendarID=${calendar}&date=${date}&timezone=${encodeURIComponent(PERTH)}`),
+      ),
+    );
+    const free = lists.some((list) => Array.isArray(list) && (list as any[]).some((t) => t.time === time && (t.slotsAvailable ?? 1) > 0));
+    // Gone: the picker shouldn't offer it again from its memory.
+    if (!free) kept.delete(`times ${session.acuityId} ${date} ${who?.id ?? ""}`);
+    return ok({ free });
+  } catch (e) {
+    console.error("check time", session.id, time, e);
+    return ok({ free: null });
+  }
 }
 
 /* ───────────────────────────── keeping a time and paying ───────────────────────────── */

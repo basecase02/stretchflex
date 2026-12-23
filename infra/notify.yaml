@@ -39,6 +39,10 @@ Parameters:
   ClientReplyTo:
     Type: String
     Default: info@stretchflex.au
+  SiteOrigin:
+    Type: String
+    Default: https://stretchflex.au
+    Description: The website, for the "See your bookings" links in client emails. While testing, the test copy of the site (it has the bookings page first).
   ClientEmails:
     Type: String
     Default: "off"
@@ -53,6 +57,11 @@ Parameters:
     Default: "yes"
     AllowedValues: ["yes", "no"]
     Description: yes while the website's own server emails the bookings it makes.
+  WebsiteHolds:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: yes while the live site's hold flow keeps times with unpaid bookings; no once the new booking page is live (bookings made with the website's Acuity login are then real bookings).
   Running:
     Type: String
     Default: "no"
@@ -159,9 +168,11 @@ Resources:
           COPY_TO: !Ref CopyTo
           DAILY_TO: !Ref DailyTo
           CLIENT_REPLY_TO: !Ref ClientReplyTo
+          SITE_ORIGIN: !Ref SiteOrigin
           CLIENT_EMAILS: !Ref ClientEmails
           CLIENT_ONLY_TO: !Ref ClientOnlyTo
           WEBSITE_SENDS_NEW: !Ref WebsiteSendsNew
+          WEBSITE_HOLDS: !Ref WebsiteHolds
           WEBHOOK_URL: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
           ASSET_BASE: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/email
           METRIC_NAMESPACE: !Sub StretchFLEX/${Stage}-notify

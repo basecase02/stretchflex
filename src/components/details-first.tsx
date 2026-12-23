@@ -3,15 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import type { Details } from "@/lib/booking-visit";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+/** As strict as Acuity's email box: no spaces, commas or semicolons (it would split the address in two). */
+const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 const PAUSE_MS = 800;
 
 /**
- * Step 2 on the site: name, phone and email, saved as they are typed
+ * Step 2 on the site: name, phone and email (all required), saved as they are typed
  * (src/lib/booking-visit.ts), so the studio has them even if the client never
  * pays. Acuity keeps nothing before payment and its frame can't be read from
  * here, so the details have to be asked on the page; Acuity's scheduler then
- * opens with the name and phone filled in (it won't take the email).
+ * opens with the name, phone and email filled in. They are checked here as Acuity
+ * checks them (its phone box uses libphonenumber too), so Acuity never sends the
+ * client back to fix them: its "Your information" step only needs "Continue to payment".
  *
  * No <form>, so the ad pixels on the page don't read what is typed here.
  */
@@ -22,9 +25,11 @@ export function DetailsFirst({
   onChange: (value: Details) => void;
   /** Called with what is typed so far; calling it again with the same is harmless. */
   onSave: (value: Details) => void;
-  onContinue: () => void;
+  /** Called with the details as they go to Acuity: the phone in international form (+61…). May take a moment (the time is checked). */
+  onContinue: (value: Details) => void | Promise<void>;
 }) {
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const saveRef = useRef(() => {});
   saveRef.current = () => onSave(value);
 
@@ -47,24 +52,33 @@ export function DetailsFirst({
     };
   }, []);
 
-  const next = () => {
+  const next = async () => {
+    if (busy) return;
     if (!value.firstName.trim() || !value.lastName.trim()) return setError("Add your first and last name.");
     if (!EMAIL.test(value.email.trim())) return setError("Check your email address.");
+    if (!value.phone.trim()) return setError("Add your phone number, so we can reach you about your booking.");
+    const { isValidPhoneNumber, parsePhoneNumber } = await import("libphonenumber-js/min");
+    if (!isValidPhoneNumber(value.phone.trim(), "AU")) return setError("Check your phone number. A mobile looks like 0412 345 678.");
+    const phone = parsePhoneNumber(value.phone.trim(), "AU").number;
     onSave(value);
-    onContinue();
+    setBusy(true);
+    try {
+      await onContinue({ ...value, phone });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const field = (key: keyof Details, label: string, type: string, autoComplete: string, optional = false) => (
+  const field = (key: keyof Details, label: string, type: string, autoComplete: string) => (
     <label className="bf__field">
-      <span>
-        {label} {optional && <small>Optional</small>}
-      </span>
+      <span>{label}</span>
       <input
         type={type}
         name={`bf-${key}`}
         autoComplete={autoComplete}
         inputMode={type === "tel" ? "tel" : type === "email" ? "email" : undefined}
         maxLength={key === "email" ? 120 : 60}
+        aria-required="true"
         value={value[key]}
         onChange={(e) => (onChange({ ...value, [key]: e.target.value }), setError(""))}
         onKeyDown={(e) => e.key === "Enter" && next()}
@@ -76,10 +90,10 @@ export function DetailsFirst({
     <div className="bf">
       <h2 className="pick__title">Your details</h2>
       <p className="bf__lead">We save these as you type, so we can help if you don&rsquo;t finish booking.</p>
-      <div className="bf__fields">
+      <div className="bf__fields bf__fields--details">
         {field("firstName", "First name", "text", "given-name")}
         {field("lastName", "Last name", "text", "family-name")}
-        {field("phone", "Phone", "tel", "tel", true)}
+        {field("phone", "Phone", "tel", "tel")}
         {field("email", "Email", "email", "email")}
       </div>
       {error && (
@@ -87,8 +101,8 @@ export function DetailsFirst({
           {error}
         </p>
       )}
-      <button type="button" className="btn btn--lg bf__pay" onClick={next}>
-        Continue
+      <button type="button" className="btn btn--lg bf__pay" onClick={next} disabled={busy}>
+        {busy ? "Checking your time…" : "Continue"}
       </button>
     </div>
   );

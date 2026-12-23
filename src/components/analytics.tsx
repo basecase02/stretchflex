@@ -19,7 +19,8 @@ export const META_PIXEL_ID = "1297579229233758";
  */
 const CLARITY_ID = process.env.NEXT_PUBLIC_CLARITY_ID;
 
-const enabled = process.env.NODE_ENV === "production";
+// Never on a test copy of the site (NEXT_PUBLIC_SITE_ENV=test).
+const enabled = process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SITE_ENV !== "test";
 
 /** Goes first inside <body>. */
 export function AnalyticsNoScript() {
