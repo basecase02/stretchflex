@@ -955,3 +955,86 @@ test("moved after its reminder: one reminder for the new time, none if the new t
   await reconcile(w.d);
   assert.equal(reminders(), 2);
 });
+
+/* The studio's day-before reminder: tomorrow's sessions in one email, from 5 pm Perth. */
+
+const perthAt = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:00+08:00`);
+
+test("the studio's day-before list: one email from 5 pm, tomorrow's sessions in time order, none cancelled", async () => {
+  const w = world({ studioTomorrow: true });
+  w.clock.now = perthAt("2027-01-10", "09:00");
+  w.book({ id: 100, firstName: "Late", lastName: "Morning", datetime: "2027-01-11T10:00:00+0800", calendar: "Ray", phone: "0412 345 678" });
+  w.book({ id: 101, firstName: "Early", lastName: "Bird", datetime: "2027-01-11T08:30:00+0800" });
+  w.book({ id: 102, firstName: "Gone", lastName: "Away", datetime: "2027-01-11T09:00:00+0800", canceled: true });
+  w.book({ id: 103, firstName: "Next", lastName: "Week", datetime: "2027-01-12T09:00:00+0800" });
+  w.book({ id: 104, firstName: "Owes", lastName: "Money", datetime: "2027-01-11T12:00:00+0800", paid: "no", amountPaid: "0.00", price: "65.00" });
+  w.clock.now += 60_000;
+  await seed(w.d);
+  w.clock.now = perthAt("2027-01-10", "16:50");
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 0, "nothing before 5 pm");
+
+  w.clock.now = perthAt("2027-01-10", "17:00");
+  const r = await reconcile(w.d);
+  assert.equal(r.tomorrow, 1);
+  assert.equal(w.outbox.length, 1);
+  const m = w.outbox[0];
+  assert.equal(m.subject, "Sessions tomorrow, Monday 11 January: 3 sessions");
+  assert.deepEqual(m.to, ["studio@example.com"]);
+  assert.deepEqual(m.bcc, ["copy@example.com"]);
+  const at = (s: string) => m.text.indexOf(s);
+  assert.ok(at("Early Bird") > 0 && at("Early Bird") < at("Late Morning") && at("Late Morning") < at("Owes Money"), "in time order");
+  assert.ok(!m.text.includes("Gone Away") && !m.text.includes("Next Week"), "not cancelled ones, not the day after");
+  assert.match(m.text, /on Ray's calendar/);
+  assert.match(m.text, /0412 345 678/);
+  assert.match(m.text, /Not paid yet \(\$65\)/);
+  assert.match(m.html, /href="tel:0412345678"/);
+
+  w.clock.now = perthAt("2027-01-10", "17:10");
+  await reconcile(w.d);
+  w.clock.now = perthAt("2027-01-10", "20:00");
+  w.book({ id: 105, firstName: "Evening", lastName: "Booker", datetime: "2027-01-11T15:00:00+0800" });
+  await reconcile(w.d);
+  assert.deepEqual(subjects(w).filter((s) => s.startsWith("Sessions tomorrow")).length, 1, "one list a day");
+  assert.ok(subjects(w).some((s) => /^New booking: Evening Booker/.test(s)), "the late booking has its own email");
+
+  w.clock.now = perthAt("2027-01-11", "17:00");
+  await reconcile(w.d);
+  assert.equal(subjects(w).at(-1), "Sessions tomorrow, Tuesday 12 January: 1 session", "the next day has its own list");
+});
+
+test("the studio's day-before list: nothing booked tomorrow sends nothing, even if a booking comes later that evening", async () => {
+  const w = world({ studioTomorrow: true });
+  w.clock.now = perthAt("2027-01-10", "09:00");
+  await seed(w.d);
+  w.clock.now = perthAt("2027-01-10", "17:00");
+  await reconcile(w.d);
+  w.clock.now = perthAt("2027-01-10", "19:00");
+  w.book({ id: 110, firstName: "Only", lastName: "One", datetime: "2027-01-11T09:00:00+0800" });
+  await reconcile(w.d);
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]), ["New booking"]);
+});
+
+test("the studio's day-before list: off unless switched on, and a failed send is retried", async () => {
+  const off = world();
+  off.clock.now = perthAt("2027-01-10", "09:00");
+  off.book({ id: 120, datetime: "2027-01-11T09:00:00+0800" });
+  off.clock.now += 60_000;
+  await seed(off.d);
+  off.clock.now = perthAt("2027-01-10", "17:00");
+  await reconcile(off.d);
+  assert.deepEqual(off.outbox, []);
+
+  const w = world({ studioTomorrow: true });
+  w.clock.now = perthAt("2027-01-10", "09:00");
+  w.book({ id: 121, datetime: "2027-01-11T09:00:00+0800" });
+  w.clock.now += 60_000;
+  await seed(w.d);
+  w.clock.now = perthAt("2027-01-10", "17:00");
+  w.failSends.n = 2; // the first send and the same run's retry both fail
+  await reconcile(w.d);
+  assert.deepEqual(w.outbox, []);
+  w.clock.now = perthAt("2027-01-10", "17:10");
+  await reconcile(w.d);
+  assert.deepEqual(subjects(w), ["Sessions tomorrow, Monday 11 January: 1 session"]);
+});

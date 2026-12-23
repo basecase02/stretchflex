@@ -62,6 +62,11 @@ Parameters:
     Default: "yes"
     AllowedValues: ["yes", "no"]
     Description: yes while the live site's hold flow keeps times with unpaid bookings; no once the new booking page is live (bookings made with the website's Acuity login are then real bookings).
+  StudioTomorrow:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: yes = the studio gets one email a day from 5 pm Perth with every session booked for tomorrow (its day-before reminder).
   Running:
     Type: String
     Default: "no"
@@ -173,6 +178,7 @@ Resources:
           CLIENT_ONLY_TO: !Ref ClientOnlyTo
           WEBSITE_SENDS_NEW: !Ref WebsiteSendsNew
           WEBSITE_HOLDS: !Ref WebsiteHolds
+          STUDIO_TOMORROW: !Ref StudioTomorrow
           WEBHOOK_URL: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
           ASSET_BASE: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/email
           METRIC_NAMESPACE: !Sub StretchFLEX/${Stage}-notify

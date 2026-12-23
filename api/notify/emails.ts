@@ -602,6 +602,50 @@ export function studioSale(o: Order): Mail {
   return { subject: `New sale: ${what}, ${who}${money(o.total) ? `, ${money(o.total)}` : ""}`, ...page2 };
 }
 
+/* ─────────────── The studio's reminder: tomorrow's sessions ─────────────── */
+
+/** One of tomorrow's sessions, with the therapist the system knows (from the gender answer), if any. */
+export type TomorrowItem = { a: Appt; therapist: string };
+
+/** The day-before reminder for the studio: every session tomorrow in time order, in one email. */
+export function studioTomorrow(list: TomorrowItem[]): Mail {
+  const day = list.length ? parts(list[0].a.datetime).day : "";
+  const count = `${list.length} session${list.length === 1 ? "" : "s"}`;
+  const items = list.map(({ a, therapist }) => {
+    const cal = clean(a.calendar, 60);
+    const withWho = therapist ? `with ${therapist}` : /^(Biljana|Ray)$/.test(cal) ? `on ${cal}'s calendar` : isStretch(a) ? "therapist not set yet" : "";
+    const paid = paidLine(a);
+    return {
+      time: parts(a.datetime).time,
+      who: clean(fullName(a), 80) || `booking ${a.id}`,
+      what: [`${sessionName(a)}, ${length(a)}`, withWho].filter(Boolean).join(", "),
+      phone: clean(a.phone, 30),
+      notes: [firstVisit(a) ? "First visit" : "", paid ? "" : `Not paid yet${money(a.price) ? ` (${money(a.price)})` : ""}`].filter(Boolean).join(". "),
+    };
+  });
+  const cell = `font-family:${SANS};border-top:1px solid ${RULE};`;
+  const table = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
+${items
+  .map(
+    (s) => `<tr><td class="lab" valign="top" style="padding:12px 14px 12px 0;width:88px;${cell}font-size:15px;line-height:21px;font-weight:700;color:${NAVY};">${esc(s.time)}</td>
+<td valign="top" style="padding:12px 0;${cell}font-size:15px;line-height:21px;color:${NAVY};"><div style="font-weight:700;">${esc(s.who)}</div><div>${esc(s.what)}</div>${
+      s.phone ? `<div><a href="${esc(`tel:${s.phone.replace(/[^\d+]/g, "")}`)}" style="color:${BLUE};text-decoration:none;font-weight:600;">${esc(s.phone)}</a></div>` : ""
+    }${s.notes ? `<div style="font-size:13px;line-height:19px;color:${SOFT};">${esc(s.notes)}</div>` : ""}</td></tr>`,
+  )
+  .join("\n")}
+</table>`;
+  const intro = `${count} booked for tomorrow, ${day}.`;
+  const after = "Bookings made from now on still come to you as their own New booking email. Acuity has the full calendar.";
+  const html = page({
+    title: "Sessions tomorrow",
+    preheader: intro,
+    body: [`<div class="h1" style="font-family:${DISPLAY};font-size:30px;line-height:34px;color:${NAVY};padding:6px 0 10px;">Sessions tomorrow</div>`, p(esc(intro)), table, small(esc(after))].join("\n"),
+    why: WHY_STUDIO,
+  });
+  const text = tidy(["Sessions tomorrow", "", intro, "", ...items.flatMap((s) => [`${s.time}  ${s.who}`, `  ${s.what}`, ...(s.phone ? [`  ${s.phone}`] : []), ...(s.notes ? [`  ${s.notes}`] : []), ""]), after]);
+  return { subject: `Sessions tomorrow, ${day}: ${count}`, text, html };
+}
+
 /* ─────────────── The daily summary (Basecase, and the studio once live) ─────────────── */
 
 export type DayReport = {

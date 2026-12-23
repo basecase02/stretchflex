@@ -77,6 +77,8 @@ export type Config = {
   webhookUrl: string;
   /** The website, for the bookings page links in client emails (a test copy's address while testing). */
   siteOrigin?: string;
+  /** The studio's day-before reminder: one email with tomorrow's sessions, after TOMORROW_HOUR (Perth). */
+  studioTomorrow?: boolean;
   maxAttempts: number;
 };
 
@@ -230,7 +232,7 @@ async function upcoming(d: Deps): Promise<Appt[]> {
 export async function reconcile(d: Deps) {
   const meta = await d.store.meta();
   if (!meta) throw new Error("not started: run the seed first");
-  const found = { checked: 0, looked: 0, emails: 0, retried: 0, reminders: 0, orders: 0, errors: 0 };
+  const found = { checked: 0, looked: 0, emails: 0, retried: 0, reminders: 0, tomorrow: 0, orders: 0, errors: 0 };
 
   const list = await upcoming(d);
   for (const a of list) {
@@ -247,6 +249,7 @@ export async function reconcile(d: Deps) {
   }
 
   if (d.cfg.clientEmails) found.reminders = await reminders(d, list).catch((e) => (d.log.error("check reminders", String(e)), 0));
+  if (d.cfg.studioTomorrow) found.tomorrow = await studioTomorrowEmail(d, list).catch((e) => (found.errors++, d.log.error("check tomorrow", String(e)), 0));
 
   try {
     const orders = await d.acuity("orders?max=50");
@@ -296,6 +299,38 @@ async function reminders(d: Deps, list: Appt[]): Promise<number> {
     }
   }
   return n;
+}
+
+/** From this hour (Perth time), the studio gets the list of tomorrow's sessions. */
+export const TOMORROW_HOUR = 17;
+
+/**
+ * The studio's day-before reminder: once a day, at the first check from 5 pm Perth, one email with
+ * every session booked for tomorrow. A day with nothing booked sends nothing. Each day is decided
+ * once (remembered under tomorrow#<day>), so a booking made later that evening doesn't send a
+ * second list: it has its own New booking email.
+ */
+async function studioTomorrowEmail(d: Deps, list: Appt[]): Promise<number> {
+  if (!d.cfg.studioTo.length) return 0;
+  const now = d.now();
+  if (new Date(now + 8 * 3_600_000).getUTCHours() < TOMORROW_HOUR) return 0; // Perth is UTC+8 all year
+  const tomorrow = perthDay(now + 86_400_000);
+  const pk = `tomorrow#${tomorrow}`;
+  const sk = "email#tomorrow#1#studio";
+  if (await d.store.snap(pk)) {
+    // Decided already; an email left unsent (a failed send) is retried with the other open emails.
+    return 0;
+  }
+  const sessions = list.filter((a) => !a.canceled && perthDay(when(a.datetime)) === tomorrow).sort((x, y) => when(x.datetime) - when(y.datetime));
+  const items: T.TomorrowItem[] = [];
+  for (const a of sessions) items.push({ a, therapist: (await d.store.snap<Snapshot>(`appt#${a.id}`))?.therapist ?? "" });
+  let made = false;
+  if (items.length) {
+    const m = T.studioTomorrow(items);
+    made = await d.store.addEmail({ pk, sk, kind: "tomorrow", audience: "studio", to: d.cfg.studioTo, bcc: d.cfg.copyTo, ...m, status: "due", attempts: 0, createdAt: iso(now) });
+  }
+  if (!(await d.store.saveSnap(pk, { seenAt: iso(now) }, null))) return 0; // another check got there first
+  return made && (await sendItem(d, pk, sk)) === "sent" ? 1 : 0;
 }
 
 /** First run only: remembers every current booking and order, so nothing old is emailed. */

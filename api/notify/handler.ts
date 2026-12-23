@@ -63,6 +63,7 @@ const cfg = (): Config => ({
   clientOnlyTo: list(env("CLIENT_ONLY_TO").toLowerCase()),
   websiteSendsNew: env("WEBSITE_SENDS_NEW") !== "no",
   websiteHolds: env("WEBSITE_HOLDS") !== "no",
+  studioTomorrow: env("STUDIO_TOMORROW") !== "no",
   webhookUrl: env("WEBHOOK_URL"),
   siteOrigin: env("SITE_ORIGIN") || undefined,
   maxAttempts: Number(env("MAX_ATTEMPTS") || 5),
