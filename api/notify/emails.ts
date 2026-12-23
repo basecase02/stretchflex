@@ -25,6 +25,8 @@ export type Ctx = {
   bookings?: string;
   /** The client's link to the questions for their therapist (/before-your-session?r=…&k=…), while unanswered. */
   questions?: string;
+  /** Cancelled before the studio's New booking email went (it waits up to 10 minutes for the answers). */
+  early?: boolean;
 };
 
 /** The link to the questions, in a client's email, while they're unanswered. */
@@ -574,7 +576,10 @@ export function studioCancelled(a: Appt, c: Ctx): Mail {
     ["Refund policy", Number.isFinite(hours) ? refundRule(hours) : ""],
     ["Acuity booking", String(a.id)],
   ]);
-  const page2 = studioPage("Booking cancelled", "Booking cancelled", `${who} cancelled ${name} on ${t.day} at ${t.time}. The time is free again in Acuity.`, list, null, [
+  const intro = c.early
+    ? `${who} booked ${name} for ${t.day} at ${t.time} and cancelled it within minutes, before its New booking email went to you. The time is free again in Acuity.`
+    : `${who} cancelled ${name} on ${t.day} at ${t.time}. The time is free again in Acuity.`;
+  const page2 = studioPage("Booking cancelled", "Booking cancelled", intro, list, null, [
     paid ? "If a refund is due, give it in Square." : "",
     "If you cancelled it in Acuity yourself, there's nothing to do.",
   ].filter(Boolean));

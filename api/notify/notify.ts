@@ -116,7 +116,7 @@ async function clientLinks(d: Deps, id: string | number): Promise<{ bookings: st
 }
 
 function emailFor(c: Change, audience: "studio" | "client", a: Appt, snap: Snapshot, d: Deps, links?: { bookings: string; questions?: string }): Omit<EmailItem, "pk" | "sk" | "status" | "attempts" | "createdAt"> | null {
-  const ctx: T.Ctx = { therapist: snap.therapist ?? "", nowMs: d.now(), by: snap.madeBy, sequence: snap.changes, ...links };
+  const ctx: T.Ctx = { therapist: snap.therapist ?? "", nowMs: d.now(), by: snap.madeBy, sequence: snap.changes, ...links, ...(c.early ? { early: true } : {}) };
   if (c.kind === "answers" && audience === "client") return null;
   const m =
     audience === "studio"

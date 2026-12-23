@@ -78,6 +78,8 @@ export type Change = {
   was?: { datetime: string; calendar: string };
   studio: boolean;
   client: boolean;
+  /** A cancellation that came before the studio's "new booking" email went (it was waiting for the answers). */
+  early?: boolean;
 };
 
 export type Settings = {
@@ -202,15 +204,15 @@ export function decide(a: Appt, snap: Snapshot | null, s: Settings, now: string)
     next.announced = true;
     // The client always hears of a cancellation, even one made while their "booked" email still
     // waited for the therapist: they know they booked, and it confirms the cancel went through.
-    // The studio isn't told of a cancellation if it was never told of the booking.
-    const studioTold = !snap?.studioPending;
+    // The studio hears of every cancellation, even one that came while its "new booking" email still
+    // waited for the answers: it may have been paid for, and need a refund. That email says so.
+    const early = Boolean(snap?.studioPending);
     next.clientPending = false;
     next.studioPending = false;
     if (held) return { snap: next, changes, note: "a time held for payment was let go" };
     const client = s.clientEmails;
-    if (!studioTold && !client) return { snap: next, changes, note: "cancelled before the studio was told of it" };
-    changes.push({ kind: "cancelled", version: "1", studio: studioTold, client });
-    return { snap: next, changes, note: "cancelled" };
+    changes.push({ kind: "cancelled", version: "1", studio: true, client, ...(early ? { early } : {}) });
+    return { snap: next, changes, note: early ? "cancelled before the studio's new booking email went" : "cancelled" };
   }
 
   if (!next.announced) {

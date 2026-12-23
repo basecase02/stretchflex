@@ -769,7 +769,7 @@ test("moved while the studio's email waits: one New booking with the new time, n
   assert.match(w.outbox[2].subject, new RegExp(T_SHORT(later)));
 });
 
-test("cancelled while the studio's email waits: the studio gets nothing it can't place, the client is told", async () => {
+test("cancelled while the studio's email waits: the studio is still told (a paid booking may need a refund), and so is the client", async () => {
   const w = world({ clientEmails: true, websiteSendsNew: false });
   await seed(w.d);
   w.clock.now += 60_000;
@@ -780,7 +780,30 @@ test("cancelled while the studio's email waits: the studio gets nothing it can't
   await hook(w, "canceled", 83);
   w.clock.now += 15 * 60_000;
   await reconcile(w.d);
-  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["jo@example.com You're booked", "jo@example.com Cancelled"]);
+  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["jo@example.com You're booked", "studio@example.com Cancelled", "jo@example.com Cancelled"]);
+  const studio = w.outbox.find((m) => m.to[0] === "studio@example.com")!;
+  assert.match(studio.text, /cancelled it within minutes, before its New booking email went to you/);
+  assert.deepEqual(studio.bcc, ["copy@example.com"]);
+  assert.equal(w.outbox.filter((m) => m.subject.startsWith("New booking")).length, 0, "no New booking afterwards");
+});
+
+test("booked, moved and cancelled within two minutes, client emails off (the live set-up): the studio gets one Cancelled, with the copy", async () => {
+  const w = world({ websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 89, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray", certificate: "TEST100-K7QX", paid: "no", amountPaid: "0.00" });
+  await hook(w, "scheduled", 89);
+  w.clock.now += 80_000;
+  w.appts.set(89, { ...a, datetime: acuityTime(w.clock.now + 100 * HOUR) });
+  await hook(w, "rescheduled", 89);
+  w.clock.now += 20_000;
+  w.appts.set(89, { ...w.appts.get(89)!, canceled: true });
+  await hook(w, "canceled", 89);
+  w.clock.now += 15 * 60_000;
+  await reconcile(w.d);
+  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["studio@example.com Cancelled"]);
+  assert.match(w.outbox[0].text, /Code TEST100-K7QX/);
+  assert.deepEqual(w.outbox[0].bcc, ["copy@example.com"]);
 });
 
 test("the studio's own bookings never wait for answers", async () => {
@@ -800,7 +823,7 @@ function T_SHORT(acuity: string) {
   return `${p.weekday} ${p.day} ${p.month}`;
 }
 
-test("a client who books on Acuity's page and cancels within minutes still gets Cancelled; the studio, never told, gets nothing", async () => {
+test("a client who books on Acuity's page and cancels within minutes still gets Cancelled; so does the studio, though its New booking never went", async () => {
   const w = world({ clientEmails: true });
   await seed(w.d);
   w.clock.now += 60_000;
@@ -812,7 +835,7 @@ test("a client who books on Acuity's page and cancels within minutes still gets 
   await hook(w, "canceled", 85);
   w.clock.now += 15 * 60_000;
   await reconcile(w.d);
-  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["jo@example.com Cancelled"]);
+  assert.deepEqual(w.outbox.map((m) => `${m.to[0]} ${m.subject.split(":")[0]}`), ["studio@example.com Cancelled", "jo@example.com Cancelled"]);
 });
 
 test("client emails carry the booking reference and a one-click link to their bookings; the studio's never do", async () => {
