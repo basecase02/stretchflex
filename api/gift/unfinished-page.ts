@@ -4,6 +4,7 @@
 //
 //   GET  /api/gift/unfinished             the page, or the sign-in form (readAsk: dates, tab, filters, sorting)
 //   GET  /api/gift/unfinished/download    the people as shown, as a spreadsheet (CSV)
+//   GET  /api/gift/unfinished/members     the members, and visits to the Join page (./members-view.ts)
 //   POST /api/gift/unfinished/contacted   ticks someone off, or puts them back
 //   GET  /api/gift/unfinished/forgot      …and POST signin, choose, forgot, reset, signout
 //   GET  /api/gift/unfinished/font-400, font-600
@@ -19,6 +20,8 @@ import { acuity, allUnfinished, getUnfinished, saveUnfinished } from "./services
 import { choosePassword, resetPassword, sendCode, signIn, type SignIn } from "./studio-signin";
 import { linkTo, readAsk, spreadsheet, studioReport, type Appointment } from "./unfinished-report";
 import { dashboard, document, enterPage, field, hidden, note, PATH } from "./unfinished-view";
+import { inTab, membersPage, membersSheet, readDays, readTab } from "./members-view";
+import { joinReport, memberSessions, studioMembers } from "./membership";
 
 const COOKIE = "sf_unfinished";
 const VIEW_DAYS = 7;
@@ -123,6 +126,25 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
   const me = await signedIn(cookies);
   if (method === "GET") {
     if (path === "/forgot") return forgotForm(me?.email);
+    if (path === "/members" || path === "/members/download") {
+      if (!me) return go();
+      const tab = readTab(query);
+      const all = await studioMembers();
+      // Their sessions left this week and their bookings, live from Acuity (null if it can't be reached).
+      const sessions = await memberSessions(all);
+      if (path === "/members") {
+        const days = readDays(query);
+        return html(membersPage(all, tab, { email: me.email, joins: await joinReport(days), days, sessions }), "Members");
+      }
+      // A download only when there is someone in it.
+      if (!all.some((m) => inTab(m, tab))) return go(`/members?tab=${tab}`);
+      const day = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+      return {
+        statusCode: 200,
+        headers: { ...HEADERS, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="stretchflex-members-${day}.csv"` },
+        body: membersSheet(all, tab, sessions),
+      };
+    }
     if (path !== "" && path !== "/download") return null;
     if (!me) return path ? go() : signInForm("", query.has("out") ? note("You’re signed out.", "good") : "");
     const ask = readAsk(query), now = Date.now();

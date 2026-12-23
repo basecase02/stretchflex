@@ -1,0 +1,184 @@
+// The members table: memberships bought in Acuity's checkout (./membership.ts),
+// and the sign-ins to the member page. One table, rows told apart by their id:
+//
+//   m#<code id>      a member: their plan, code and how far into the term they are
+//   c#<code>         points a membership code at its member row (bookings name the code)
+//   o#<order id>     an Acuity order already handled, member or not (webhooks and the check both see orders)
+//   a#<booking id>   a booking already checked for a code used by someone else
+//   login#<email>    a sign-in code emailed to a member, for 10 minutes
+//   s#<hash>         a signed-in member, for 30 days (only the key's hash is kept)
+//   j#<visit id>     a visit to the Join page: the membership, how far it got, the device (a year)
+//
+// Rows with `expires` (seconds) delete themselves; member rows never do.
+import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+const TABLE = () => process.env.MEMBERS_TABLE ?? "";
+
+export type MemberStatus = "active" | "cancel-requested" | "stopped" | "cancelled";
+
+export type Member = {
+  id: string;
+  kind: "member";
+  /** Acuity's code, its id there, the order that paid for it and the subscription it belongs to. */
+  code: string;
+  certId: number;
+  orderId: number;
+  product: number;
+  /** The plan's slug in PLANS (src/content/memberships.ts). */
+  plan: string;
+  firstName: string;
+  lastName: string;
+  /** Lower case. */
+  email: string;
+  phone: string;
+  joinedAt: string;
+  /** The first day the member may cancel (Perth date, yyyy-mm-dd): joined + 13 or 4 weeks. */
+  minimumEnd: string;
+  /** Weekly payments the minimum term asks for. */
+  weeks: number;
+  /** Weekly payments Acuity has taken, counted from the code's expiry moving on a week each time. */
+  weeksPaid: number;
+  /** The code's expiry as Acuity gives it ("2026-12-30 23:59", Perth time): the end of the week paid for. */
+  expiration: string;
+  status: MemberStatus;
+  cancelRequestedAt?: string;
+  stoppedAt?: string;
+  /** Last time the daily check looked. */
+  checkedAt?: string;
+  updatedAt: string;
+};
+
+export type Row = Record<string, any> & { id: string };
+
+export async function getRow<T = Row>(id: string): Promise<T | null> {
+  const r = await db.send(new GetCommand({ TableName: TABLE(), Key: { id }, ConsistentRead: true }));
+  return (r.Item as T) ?? null;
+}
+
+/** Writes a row only if there is none with its id yet. False if there was. */
+export async function putNew(row: Row): Promise<boolean> {
+  try {
+    await db.send(new PutCommand({ TableName: TABLE(), Item: row, ConditionExpression: "attribute_not_exists(id)" }));
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
+export async function putRow(row: Row) {
+  await db.send(new PutCommand({ TableName: TABLE(), Item: row }));
+}
+
+export async function deleteRow(id: string) {
+  await db.send(new DeleteCommand({ TableName: TABLE(), Key: { id } }));
+}
+
+/** Sets fields on a row that exists. */
+export async function updateRow(id: string, fields: Record<string, unknown>) {
+  const all = Object.entries(fields);
+  if (!all.length) return;
+  await db.send(
+    new UpdateCommand({
+      TableName: TABLE(),
+      Key: { id },
+      UpdateExpression: "SET " + all.map((_, i) => `#f${i} = :v${i}`).join(", "),
+      ConditionExpression: "attribute_exists(id)",
+      ExpressionAttributeNames: Object.fromEntries(all.map(([k], i) => [`#f${i}`, k])),
+      ExpressionAttributeValues: Object.fromEntries(all.map(([, v], i) => [`:v${i}`, v])),
+    }),
+  );
+}
+
+/** Adds one to a row's count of tries and returns it (sign-in codes). */
+export async function addTry(id: string): Promise<number> {
+  const r = await db.send(
+    new UpdateCommand({
+      TableName: TABLE(),
+      Key: { id },
+      UpdateExpression: "ADD #t :one",
+      ConditionExpression: "attribute_exists(id)",
+      ExpressionAttributeNames: { "#t": "tries" },
+      ExpressionAttributeValues: { ":one": 1 },
+      ReturnValues: "UPDATED_NEW",
+    }),
+  );
+  return Number(r.Attributes?.tries ?? 0);
+}
+
+/** Every row of one kind (the table is small, so it is scanned). */
+async function allOf<T>(kind: string): Promise<T[]> {
+  const out: T[] = [];
+  let start: Record<string, any> | undefined;
+  do {
+    const r = await db.send(
+      new ScanCommand({ TableName: TABLE(), FilterExpression: "#k = :m", ExpressionAttributeNames: { "#k": "kind" }, ExpressionAttributeValues: { ":m": kind }, ExclusiveStartKey: start }),
+    );
+    out.push(...((r.Items as T[]) ?? []));
+    start = r.LastEvaluatedKey;
+  } while (start);
+  return out;
+}
+
+/** Every member. */
+export const allMembers = () => allOf<Member>("member");
+
+/** A visit to the Join page (src/lib/join-visit.ts). No names: those are typed only in Acuity. */
+export type JoinVisit = {
+  id: string;
+  kind: "join";
+  /** The plan's slug in PLANS. */
+  plan: string;
+  /** How far it got: 1 the terms, 2 Acuity's "Add to cart", 3 Acuity's cart and payment. */
+  step: number;
+  device: "phone" | "computer";
+  /** The Acuity order that paid, or "page" when the page heard it from the server. */
+  joined?: string;
+  startedAt: string;
+  updatedAt: string;
+  expires: number;
+};
+
+export const allJoins = () => allOf<JoinVisit>("join");
+
+/** Moves a visit on, only ever forward: a late or repeated request changes nothing. */
+export async function stepJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "updatedAt" | "expires">): Promise<boolean> {
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: TABLE(),
+        Key: { id },
+        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #u = :u, #e = :e, #b = if_not_exists(#b, :u)",
+        ConditionExpression: "attribute_not_exists(#s) OR #s < :s",
+        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#u": "updatedAt", "#e": "expires", "#b": "startedAt" },
+        ExpressionAttributeValues: { ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":u": v.updatedAt, ":e": v.expires },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
+/** The visit ended in a paid membership. Once. */
+export async function joinedVisit(id: string, order: string, at: string): Promise<boolean> {
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: TABLE(),
+        Key: { id },
+        UpdateExpression: "SET #j = :j, #u = :u",
+        ConditionExpression: "attribute_exists(id) AND attribute_not_exists(#j)",
+        ExpressionAttributeNames: { "#j": "joined", "#u": "updatedAt" },
+        ExpressionAttributeValues: { ":j": order, ":u": at },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
