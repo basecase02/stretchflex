@@ -139,6 +139,9 @@ export function dynamoStore(table: string, client = DynamoDBDocumentClient.from(
       if (!e) return null;
       const addr = recipient.trim().toLowerCase();
       const isTo = e.to.some((t) => t.trim().toLowerCase() === addr);
+      // Reports can arrive in any order: a late "delivered" or "delayed" never hides a bounce or complaint.
+      const had = e.delivery?.[addr];
+      if ((status === "delivered" || status === "delayed") && had && had !== "delayed") return e;
       // The email's own status follows its main recipient: delivered, or what went wrong.
       const own = isTo && (status === "delivered" ? e.status === "sent" : status !== "delayed") ? status : null;
       await client.send(
@@ -188,6 +191,11 @@ export function dynamoStore(table: string, client = DynamoDBDocumentClient.from(
         .catch((e) => {
           if (!failedCheck(e)) throw e;
         });
+    },
+
+    async emails(pk) {
+      const items = await queryAll({ KeyConditionExpression: "#pk = :pk AND begins_with(#sk, :e)", ExpressionAttributeNames: { "#pk": "pk", "#sk": "sk" }, ExpressionAttributeValues: { ":pk": pk, ":e": "email#" }, ConsistentRead: true });
+      return items as EmailItem[];
     },
 
     async events(day) {

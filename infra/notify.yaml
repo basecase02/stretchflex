@@ -28,7 +28,7 @@ Parameters:
   StudioTo:
     Type: String
     Default: info@basecasetech.com.au
-    Description: The studio's notices (comma-separated). Basecase only while testing.
+    Description: The studio's notices (comma-separated). Basecase only while testing; at the switch, "info@stretchflex.au,stretchflexperth@gmail.com" with CopyTo info@basecasetech.com.au.
   CopyTo:
     Type: String
     Default: ""
@@ -44,6 +44,10 @@ Parameters:
     Default: "off"
     AllowedValues: ["on", "off"]
     Description: on once Acuity's own client emails are switched off and this system sends them.
+  ClientOnlyTo:
+    Type: String
+    Default: ""
+    Description: While testing, client emails go only to these addresses (comma-separated). Empty at the switch, so every client is emailed.
   WebsiteSendsNew:
     Type: String
     Default: "yes"
@@ -156,6 +160,7 @@ Resources:
           DAILY_TO: !Ref DailyTo
           CLIENT_REPLY_TO: !Ref ClientReplyTo
           CLIENT_EMAILS: !Ref ClientEmails
+          CLIENT_ONLY_TO: !Ref ClientOnlyTo
           WEBSITE_SENDS_NEW: !Ref WebsiteSendsNew
           WEBHOOK_URL: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
           METRIC_NAMESPACE: !Sub StretchFLEX/${Stage}-notify

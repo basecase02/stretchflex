@@ -6,9 +6,11 @@
 //                            { action: "webhooks" }     every hour: are Acuity's webhooks still on?
 //   by hand                  { action: "seed" }         first run: remember every booking, email nothing
 //                            { action: "booking", id }  look at one booking now
+//                            { action: "selftest" }     emails Amazon's test mailboxes: delivered, bounced, complaint
+//                            { action: "log", key }     the email log for a key (appt#<id>, order#<id>, selftest#...)
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
-import { daily, processAppointment, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { daily, emailLog, processAppointment, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
 import { dynamoStore } from "./store";
 
 const env = (name: string) => process.env[name] ?? "";
@@ -55,6 +57,7 @@ const cfg = (): Config => ({
   dailyTo: list(env("DAILY_TO")),
   clientReplyTo: env("CLIENT_REPLY_TO") || undefined,
   clientEmails: env("CLIENT_EMAILS") === "on",
+  clientOnlyTo: list(env("CLIENT_ONLY_TO").toLowerCase()),
   websiteSendsNew: env("WEBSITE_SENDS_NEW") !== "no",
   webhookUrl: env("WEBHOOK_URL"),
   maxAttempts: Number(env("MAX_ATTEMPTS") || 5),
@@ -71,7 +74,7 @@ export const deps = (): Deps => ({
         FromEmailAddress: env("MAIL_FROM"),
         Destination: { ToAddresses: m.to, BccAddresses: m.bcc.length ? m.bcc : undefined },
         ReplyToAddresses: m.replyTo ? [m.replyTo] : undefined,
-        Content: { Simple: { Subject: { Data: env("SUBJECT_PREFIX") + m.subject, Charset: "UTF-8" }, Body: { Text: { Data: m.text, Charset: "UTF-8" }, Html: { Data: m.html, Charset: "UTF-8" } } } },
+        Content: { Simple: { Subject: { Data: [env("SUBJECT_PREFIX").trim(), m.subject].filter(Boolean).join(" "), Charset: "UTF-8" }, Body: { Text: { Data: m.text, Charset: "UTF-8" }, Html: { Data: m.html, Charset: "UTF-8" } } } },
         ConfigurationSetName: env("CONFIG_SET") || undefined,
         EmailTags: [{ Name: "kind", Value: m.kind.replace(/[^A-Za-z0-9_-]/g, "-") || "email" }],
       }),
@@ -87,7 +90,7 @@ export const deps = (): Deps => ({
 
 type HttpEvent = { requestContext?: { http?: { method?: string; path?: string } }; rawPath?: string; headers?: Record<string, string | undefined>; body?: string; isBase64Encoded?: boolean };
 type SnsEvent = { Records: { Sns?: { Message?: string } }[] };
-type Action = { action: string; id?: string | number };
+type Action = { action: string; id?: string | number; key?: string };
 
 export async function handler(event: HttpEvent | SnsEvent | Action) {
   const d = deps();
@@ -136,6 +139,11 @@ export async function handler(event: HttpEvent | SnsEvent | Action) {
     }
     case "seed":
       return seed(d);
+    case "selftest":
+      return selftest(d);
+    case "log":
+      if (!/^(appt|order|daily|selftest)#[\w:.-]+$/.test(String(a.key ?? ""))) throw new Error("log needs a key");
+      return emailLog(d, String(a.key));
     case "booking":
       if (!/^\d{1,12}$/.test(String(a.id ?? ""))) throw new Error("booking needs an id");
       return processAppointment(d, String(a.id), "check");

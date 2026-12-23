@@ -67,6 +67,8 @@ function memoryStore(): Store & { items: Map<string, any> } {
       if (!m) return null;
       const e = items.get(k(m.epk, m.esk));
       const isTo = e.to.includes(recipient);
+      const had = e.delivery[recipient];
+      if ((status === "delivered" || status === "delayed") && had && had !== "delayed") return copy(e);
       e.delivery[recipient] = status;
       if (isTo && (status === "delivered" ? e.status === "sent" : status !== "delayed")) e.status = status;
       return copy(e);
@@ -79,6 +81,9 @@ function memoryStore(): Store & { items: Map<string, any> } {
     },
     async addEvent(day, id, at, line) {
       if (!items.has(k(`day#${day}`, `ev#${id}`))) items.set(k(`day#${day}`, `ev#${id}`), { at, line, day });
+    },
+    async emails(pk) {
+      return [...items.entries()].filter(([key]) => key.startsWith(`${pk}|email#`)).map(([, v]) => copy(v));
     },
     async events(day) {
       return [...items.entries()].filter(([key]) => key.startsWith(`day#${day}|`)).map(([, v]) => ({ at: v.at, line: v.line }));
@@ -143,7 +148,7 @@ function world(cfg: Partial<Config> = {}): World {
       return id;
     },
     now: () => clock.now,
-    cfg: { studioTo: ["studio@example.com"], copyTo: ["copy@example.com"], dailyTo: ["ops@example.com"], clientReplyTo: "studio@example.com", clientEmails: false, websiteSendsNew: true, webhookUrl: "https://hooks.example.com/acuity", maxAttempts: 5, ...cfg },
+    cfg: { studioTo: ["studio@example.com"], copyTo: ["copy@example.com"], dailyTo: ["ops@example.com"], clientReplyTo: "studio@example.com", clientEmails: false, clientOnlyTo: [], websiteSendsNew: true, webhookUrl: "https://hooks.example.com/acuity", maxAttempts: 5, ...cfg },
     metric: (n) => metrics.push(n),
     log: { info: () => {}, error: () => {} },
   };
@@ -502,4 +507,56 @@ test("daily summary: yesterday's bookings, email problems and webhooks", async (
   // Once a day only.
   await daily(w.d);
   assert.equal(w.outbox.filter((x) => x.subject.startsWith("StretchFLEX daily")).length, 1);
+});
+
+test("while testing, client emails reach only the listed test address", async () => {
+  const w = world({ clientEmails: true, clientOnlyTo: ["info+basecasetest1@basecasetech.com.au"] });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 40 }); // a real client
+  w.book({ id: 41, firstName: "Basecasetest1", lastName: "Test", email: "Info+Basecasetest1@basecasetech.com.au" });
+  await hook(w, "scheduled", 40);
+  await hook(w, "scheduled", 41);
+  const toClients = w.outbox.filter((m) => m.subject.startsWith("Booked"));
+  assert.equal(toClients.length, 1);
+  assert.deepEqual(toClients[0].to, ["Info+Basecasetest1@basecasetech.com.au"]);
+  assert.equal(w.outbox.filter((m) => m.subject.startsWith("New booking")).length, 2); // the studio hears of both
+  // No reminder for the real client either.
+  w.appts.set(40, { ...w.appts.get(40)!, datetime: acuityTime(w.clock.now + 20 * HOUR) });
+  w.appts.set(41, { ...w.appts.get(41)!, datetime: acuityTime(w.clock.now + 21 * HOUR) });
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.deepEqual(w.outbox.filter((m) => m.subject.startsWith("Tomorrow")).map((m) => m.to[0]), ["Info+Basecasetest1@basecasetech.com.au"]);
+  assert.equal(w.outbox.filter((m) => m.to[0] === "jo@example.com").length, 0);
+});
+
+test("the daily summary says when the 10-minute check, not a webhook, found a change", async () => {
+  const w = world();
+  w.clock.now = Date.parse("2027-01-10T01:00:00Z");
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 42 });
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  w.clock.now = Date.parse("2027-01-10T23:00:00Z");
+  const r = await daily(w.d);
+  assert.match(r.events[0].line, /found by the 10-minute check, not a webhook/);
+});
+
+test("self-test: Amazon's test mailboxes are logged, and their bounce raises no alarm", async () => {
+  const w = world();
+  const { selftest, emailLog } = await import("./notify");
+  const r = await selftest(w.d);
+  assert.deepEqual(r.sent, { delivered: "sent", bounce: "sent", complaint: "sent" });
+  const ids = Object.fromEntries(w.outbox.map((m) => [m.to[0].split("@")[0], m.id]));
+  const ts = new Date(w.clock.now).toISOString();
+  await sesEvent(w.d, { eventType: "Delivery", mail: { messageId: ids.success, timestamp: ts }, delivery: { recipients: ["success@simulator.amazonses.com"] } });
+  await sesEvent(w.d, { eventType: "Bounce", mail: { messageId: ids.bounce, timestamp: ts }, bounce: { bounceType: "Permanent", bouncedRecipients: [{ emailAddress: "bounce@simulator.amazonses.com" }] } });
+  await sesEvent(w.d, { eventType: "Complaint", mail: { messageId: ids.complaint, timestamp: ts }, complaint: { complainedRecipients: [{ emailAddress: "complaint@simulator.amazonses.com" }] } });
+  // The "delivered" report for the complaint arrives late: the complaint stands.
+  await sesEvent(w.d, { eventType: "Delivery", mail: { messageId: ids.complaint, timestamp: ts }, delivery: { recipients: ["complaint@simulator.amazonses.com"] } });
+  const log = await emailLog(w.d, r.key);
+  assert.deepEqual(log.map((e) => e.status).sort(), ["bounced", "complaint", "delivered"]);
+  assert.deepEqual(log.find((e) => e.email.includes("complaint"))!.delivery, { "complaint@simulator.amazonses.com": "complaint" });
+  assert.ok(!w.metrics.includes("EmailBounced") && !w.metrics.includes("EmailComplaint"));
 });

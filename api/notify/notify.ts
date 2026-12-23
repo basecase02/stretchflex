@@ -49,6 +49,8 @@ export interface Store {
   since(iso: string): Promise<EmailItem[]>;
   addEvent(day: string, id: string, at: string, line: string): Promise<void>;
   events(day: string): Promise<{ at: string; line: string }[]>;
+  /** Every email logged under one key (a booking, an order, a self-test). */
+  emails(pk: string): Promise<EmailItem[]>;
 }
 
 export type Outgoing = { to: string[]; bcc: string[]; replyTo?: string; subject: string; text: string; html: string; kind: string };
@@ -63,6 +65,8 @@ export type Config = {
   /** Reply-To on the client's emails (the studio's inbox). */
   clientReplyTo?: string;
   clientEmails: boolean;
+  /** While testing: client emails go only to these addresses (empty: to every client). */
+  clientOnlyTo: string[];
   websiteSendsNew: boolean;
   /** Where Acuity's webhooks should point. */
   webhookUrl: string;
@@ -84,6 +88,8 @@ export type Deps = {
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 const iso = (ms: number) => new Date(ms).toISOString();
 const isEmail = (e: unknown) => EMAIL.test(String(e ?? "").trim());
+/** May this client be emailed? Any real address, unless testing limits it to a few. */
+const clientOk = (d: Deps, e: unknown) => isEmail(e) && (!d.cfg.clientOnlyTo.length || d.cfg.clientOnlyTo.includes(String(e).trim().toLowerCase()));
 export const WEBHOOK_EVENTS = ["appointment.scheduled", "appointment.rescheduled", "appointment.canceled", "order.completed"] as const;
 
 /* ─────────────── Making and sending emails ─────────────── */
@@ -97,7 +103,7 @@ function emailFor(c: Change, audience: "studio" | "client", a: Appt, d: Deps): O
     if (!d.cfg.studioTo.length) return null;
     return { kind: c.kind, audience, to: d.cfg.studioTo, bcc: d.cfg.copyTo, replyTo: isEmail(a.email) ? String(a.email).trim() : undefined, ...m };
   }
-  if (!isEmail(a.email)) return null;
+  if (!clientOk(d, a.email)) return null;
   return { kind: c.kind, audience, to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, ...m };
 }
 
@@ -150,7 +156,7 @@ export async function processAppointment(d: Deps, id: number | string, from: "we
       const how = out.snap.madeBy === "website" ? "on the website" : out.snap.madeBy === "studio" ? "by the studio" : "online by the client";
       const was = out.changes[0]?.was ? `, was ${perth(out.changes[0].was.datetime)}` : "";
       await d.store
-        .addEvent(perthDay(now), `${out.changes[0]?.kind ?? "new"}#${id}#${out.changes[0]?.version ?? "1"}`, iso(now), `${label}: ${fullName(a) || `booking ${id}`}, ${a.type ?? ""}, ${perth(a.datetime)}${was} (${how})`)
+        .addEvent(perthDay(now), `${out.changes[0]?.kind ?? "new"}#${id}#${out.changes[0]?.version ?? "1"}`, iso(now), `${label}: ${fullName(a) || `booking ${id}`}, ${a.type ?? ""}, ${perth(a.datetime)}${was} (${how})${from === "check" ? "; found by the 10-minute check, not a webhook" : ""}`)
         .catch((e) => d.log.error("event not recorded", id, String(e)));
     }
     if (from === "check" && made.length) d.metric("FoundByCheck", made.length);
@@ -251,7 +257,7 @@ async function reminders(d: Deps, list: Appt[]): Promise<number> {
   for (const a of list) {
     if (a.canceled) continue;
     const hours = (when(a.datetime) - now) / 3_600_000;
-    if (!(hours > 2 && hours <= 24) || !isEmail(a.email)) continue;
+    if (!(hours > 2 && hours <= 24) || !clientOk(d, a.email)) continue;
     const snap = await d.store.snap<Snapshot>(`appt#${a.id}`);
     if (!snap?.announced) continue;
     const pk = `appt#${a.id}`;
@@ -349,26 +355,54 @@ export async function sesEvent(d: Deps, message: any) {
   const now = iso(d.now());
   // A report can arrive before the send is recorded: if so, fail, and Lambda brings it back in a minute.
   const young = d.now() - Date.parse(String(message?.mail?.timestamp ?? "")) < 5 * 60_000;
+  /** Records the status for each recipient; true if it was about a real email (not a self-test). */
   const mark = async (list: { emailAddress?: string }[] | string[] | undefined, status: string) => {
+    let real = false;
     for (const r of list ?? []) {
       const addr = typeof r === "string" ? r : String(r.emailAddress ?? "");
       const e = await d.store.delivery(id, addr, status, now);
       if (!e && young) throw new Error(`SES message ${id} not recorded yet`);
-      if (status !== "delivered") d.log.error("email not delivered", status, e?.pk ?? "?", e?.sk ?? "?", e?.audience ?? "?", addr.replace(/^(.).*(@.*)$/, "$1…$2"));
+      if (e?.kind !== "selftest") real = true;
+      const line = ["email not delivered", status, e?.pk ?? "?", e?.sk ?? "?", e?.audience ?? "?", addr.replace(/^(.).*(@.*)$/, "$1…$2")];
+      if (status === "delayed" || e?.kind === "selftest") d.log.info(...line);
+      else if (status !== "delivered") d.log.error(...line);
     }
+    return real;
   };
   if (type === "Delivery") await mark(message.delivery?.recipients, "delivered");
   else if (type === "Bounce") {
     const hard = message.bounce?.bounceType === "Permanent";
-    d.metric("EmailBounced");
-    await mark(message.bounce?.bouncedRecipients, hard ? "bounced" : "soft-bounced");
+    if (await mark(message.bounce?.bouncedRecipients, hard ? "bounced" : "soft-bounced")) d.metric("EmailBounced");
   } else if (type === "Complaint") {
-    d.metric("EmailComplaint");
-    await mark(message.complaint?.complainedRecipients, "complaint");
+    if (await mark(message.complaint?.complainedRecipients, "complaint")) d.metric("EmailComplaint");
   } else if (type === "Reject" || type === "Rendering Failure" || type === "RenderingFailure") {
-    d.metric("EmailFailed");
-    await mark(message.mail?.destination, "rejected");
+    if (await mark(message.mail?.destination, "rejected")) d.metric("EmailFailed");
   } else if (type === "DeliveryDelay") await mark(message.deliveryDelay?.delayedRecipients, "delayed");
+}
+
+/* ─────────────── Checking it works ─────────────── */
+
+/** Sends three emails to Amazon's test mailboxes (delivered, bounced, spam complaint) through the
+ *  real log, sender and SES reports. Read the outcome a minute later with { action: "log", key }. */
+export async function selftest(d: Deps) {
+  const now = d.now();
+  const key = `selftest#${iso(now)}`;
+  const cases = [["delivered", "success"], ["bounce", "bounce"], ["complaint", "complaint"]] as const;
+  const result: Record<string, string> = {};
+  for (const [name, box] of cases) {
+    const sk = `email#selftest#${name}#ops`;
+    const text = `A self-test of the StretchFLEX email system (${name}). Expected outcome: ${name}.`;
+    await d.store.addEmail({ pk: key, sk, kind: "selftest", audience: "ops", to: [`${box}@simulator.amazonses.com`], bcc: [], subject: `Self-test: ${name}`, text, html: `<p>${text}</p>`, status: "due", attempts: 0, createdAt: iso(now) });
+    result[name] = await sendItem(d, key, sk);
+  }
+  return { key, sent: result };
+}
+
+/** The email log for one key, oldest first, for checking by hand. */
+export async function emailLog(d: Deps, key: string) {
+  return (await d.store.emails(key))
+    .sort((x, y) => x.createdAt.localeCompare(y.createdAt))
+    .map((e) => ({ email: e.sk, to: e.to, subject: e.subject, status: e.status, attempts: e.attempts, sentAt: e.sentAt, delivery: e.delivery, lastError: e.lastError }));
 }
 
 /* ─────────────── The daily summary ─────────────── */
