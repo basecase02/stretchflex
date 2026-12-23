@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { daily, processAppointment, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
+import { daily, followUp, FOLLOW_UP_SLACK_MS, processAppointment, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
 import type { Appt } from "./rules";
 import { clientBooked, testMark } from "./emails";
 import { bookingToken, tokenMatches } from "../booking-token";
@@ -822,6 +822,101 @@ test("a website booking whose therapist answer arrives seconds later: both email
   assert.deepEqual(w.outbox.map((m) => m.subject.split(":")[0]).sort(), ["New booking", "You're booked"]);
   assert.match(w.outbox.find((m) => m.subject.startsWith("New booking"))!.text, /Therapist: Biljana/);
   assert.match(w.outbox.find((m) => m.subject.startsWith("You're booked"))!.text, /with Biljana/);
+});
+
+/* The follow-up look: a booking waiting for its therapist is looked at again when the wait ends. */
+
+/** The world, with the follow-up looks it arranges recorded (not run: each test runs them). */
+function withLater(cfg: Partial<Config> = {}) {
+  const w = world(cfg);
+  const later: { id: string; at: number }[] = [];
+  w.d.later = async (id, at) => void later.push({ id, at });
+  /** Runs a follow-up look; its waits move the clock on. */
+  const run = (l: { id: string; at: number }) => followUp(w.d, l.id, l.at, async (ms) => void (w.clock.now += ms));
+  return { w, later, run };
+}
+
+test("a booking made on Acuity's own page: both emails go when the 2 minutes are up, not at the next 10-minute check", async () => {
+  const { w, later, run } = withLater({ clientEmails: true, websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const made = w.clock.now;
+  w.book({ id: 201, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" }); // Acuity chose whoever was free
+  await hook(w, "scheduled", 201);
+  await hook(w, "changed", 201); // Acuity often sends both at once
+  assert.equal(w.outbox.length, 0, "both wait for the therapist answer");
+  assert.deepEqual(later, [{ id: "201", at: made + 2 * 60_000 + FOLLOW_UP_SLACK_MS }], "one follow-up look, arranged once");
+  const r = await run(later[0]);
+  assert.equal(r.emails, 2);
+  assert.equal(w.clock.now, later[0].at, "sent the moment the wait was over");
+  assert.deepEqual(subjects(w).map((s) => s.split(":")[0]).sort(), ["New booking", "You're booked"]);
+  const booked = w.outbox.find((m) => m.subject.startsWith("You're booked"))!;
+  assert.match(booked.text, /We'll be in touch to confirm your therapist/);
+  assert.doesNotMatch(booked.text + booked.html, /gender/i, "the client never sees the word");
+  assert.match(w.outbox.find((m) => m.subject.startsWith("New booking"))!.text, /Acuity chose this calendar: please confirm the therapist with the client/);
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(w.outbox.length, 2, "the 10-minute check sends nothing again");
+});
+
+test("a website booking: its emails go when the answer arrives, and the follow-up look finds nothing to do", async () => {
+  const { w, later, run } = withLater({ clientEmails: true, websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 202, appointmentTypeID: REVIVE, calendarID: CAL.biljana, calendar: "Biljana" });
+  await hook(w, "scheduled", 202);
+  assert.equal(later.length, 1);
+  w.clock.now += 4_000;
+  w.appts.set(202, { ...a, forms: gender("Woman or female") });
+  await hook(w, "changed", 202);
+  assert.equal(w.outbox.length, 2);
+  const start = w.clock.now;
+  const r = await run(later[0]);
+  assert.deepEqual(r, { note: "nothing waiting", emails: 0 });
+  assert.equal(w.clock.now, start, "it stopped at once");
+  assert.equal(w.outbox.length, 2);
+});
+
+test("cancelled while waiting for the therapist: the follow-up look sends nothing more", async () => {
+  const { w, later, run } = withLater({ clientEmails: true, websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 203, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" });
+  await hook(w, "scheduled", 203);
+  w.clock.now += 30_000;
+  w.appts.set(203, { ...a, canceled: true });
+  await hook(w, "canceled", 203);
+  const sent = w.outbox.length;
+  await run(later[0]);
+  assert.equal(w.outbox.length, sent);
+});
+
+test("a follow-up look while the answer is still coming waits, then looks once", async () => {
+  const { w, later } = withLater({ clientEmails: true, websiteSendsNew: false });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 204, appointmentTypeID: REVIVE, calendarID: CAL.ray, calendar: "Ray" });
+  await hook(w, "scheduled", 204);
+  const waits: number[] = [];
+  let answered = false;
+  const r = await followUp(w.d, later[0].id, later[0].at, async (ms) => {
+    waits.push(ms);
+    w.clock.now += ms;
+    if (!answered && w.clock.now - Date.parse("2027-01-10T01:01:00Z") > 40_000) {
+      answered = true;
+      w.appts.set(204, { ...a, forms: gender("Man or male") }); // arrives late, at about 45 s
+      await hook(w, "changed", 204);
+    }
+  });
+  assert.deepEqual(r, { note: "nothing waiting", emails: 0 });
+  assert.ok(waits.every((ms) => ms <= 15_000), "checks every 15 seconds");
+  assert.match(w.outbox.find((m) => m.subject.startsWith("You're booked"))!.text, /with Ray/);
+});
+
+test("a follow-up look too far ahead is left to the 10-minute check", async () => {
+  const { w } = withLater();
+  const r = await followUp(w.d, "205", w.clock.now + 10 * 60_000, async () => assert.fail("must not wait"));
+  assert.match(r.note, /10-minute check/);
 });
 
 test("the studio's own bookings never wait for answers", async () => {

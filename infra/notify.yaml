@@ -141,6 +141,10 @@ Resources:
                 Resource: "*"
                 Condition: { StringEquals: { "kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com" } }
               - Effect: Allow
+                # Itself, for the follow-up look at a booking waiting for its therapist (by name: the function needs this role first)
+                Action: [lambda:InvokeFunction]
+                Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:raymancini-stretchflex-${Stage}-notify
+              - Effect: Allow
                 Action: [ses:SendEmail]
                 Resource:
                   - !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/stretchflex.au
@@ -157,7 +161,7 @@ Resources:
       Architectures: [arm64]
       Handler: index.handler
       MemorySize: 256
-      Timeout: 120
+      Timeout: 180   # a follow-up look waits up to 2.5 minutes
       Role: !GetAtt NotifyRole.Arn
       Code: ../.aws-sam/notify   # built and uploaded by infra/deploy-notify.sh
       LoggingConfig: { LogGroup: !Ref NotifyLogs }

@@ -1,13 +1,13 @@
 // The new system's core. Every booking change, however it was made, comes through
-// processAppointment: from Acuity's webhook at once, and from the check every 10 minutes
-// (reconcile), which compares Acuity with what we last knew and catches anything a webhook
-// missed. Each email is written to the email log before it is sent, so it is sent once,
+// processAppointment: from Acuity's webhook at once, from a follow-up look when a booking waits
+// for its therapist (followUp), and from the check every 10 minutes (reconcile), which compares
+// Acuity with what we last knew and catches anything a webhook missed. Each email is written to the email log before it is sent, so it is sent once,
 // retried if sending fails, and its delivery is recorded when SES reports back.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SITE_URL } from "../../src/content/site";
 import { bookingToken } from "../booking-token";
 import * as T from "./emails";
-import { decide, differs, fullName, money, perth, perthDay, therapistName, when, type Appt, type Change, type Snapshot } from "./rules";
+import { decide, differs, fullName, money, perth, perthDay, THERAPIST_WAIT_MS, therapistName, when, type Appt, type Change, type Snapshot } from "./rules";
 
 export type Audience = "studio" | "client" | "ops";
 export type Status = "due" | "sending" | "sent" | "delivered" | "failed" | "bounced" | "given-up";
@@ -91,6 +91,8 @@ export type Deps = {
   now: () => number;
   cfg: Config;
   metric: (name: string, value?: number) => void;
+  /** Arranges followUp(id, atMs): this function run again, on its own, at atMs. Left out in tests. */
+  later?: (id: string, atMs: number) => Promise<void>;
   log: { info: (...a: unknown[]) => void; error: (...a: unknown[]) => void };
 };
 
@@ -152,7 +154,7 @@ export async function sendItem(d: Deps, pk: string, sk: string): Promise<"sent" 
 
 /* ─────────────── Bookings ─────────────── */
 
-export async function processAppointment(d: Deps, id: number | string, from: "webhook" | "check"): Promise<{ note: string; emails: number }> {
+export async function processAppointment(d: Deps, id: number | string, from: "webhook" | "check" | "follow-up"): Promise<{ note: string; emails: number }> {
   const meta = await d.store.meta();
   if (!meta) throw new Error("not started: run the seed first");
   const key = `appt#${id}`;
@@ -175,6 +177,14 @@ export async function processAppointment(d: Deps, id: number | string, from: "we
       }
     }
     if (!(await d.store.saveSnap(key, out.snap, snap?.seenAt ?? null))) continue; // someone else just looked at it: look again
+    // Now waiting for the therapist: look again the moment the wait is over. A booking made on
+    // Acuity's own page never gets the gender answer, and its emails go then, not at the next
+    // 10-minute check. Arranged once, by whoever saw the wait begin.
+    if (d.later && waiting(out.snap) && !waiting(snap)) {
+      const madeAt = when(a.datetimeCreated);
+      const at = (Number.isFinite(madeAt) ? Math.min(madeAt, now) : now) + THERAPIST_WAIT_MS + FOLLOW_UP_SLACK_MS;
+      await d.later(String(id), at).catch((e) => d.log.error("follow-up look not arranged", id, String(e)));
+    }
     if (out.changes.length || /new booking|emails these itself/.test(out.note)) {
       const label = { rescheduled: "Rescheduled", cancelled: "Cancelled", answers: "Answers", new: "New booking" }[out.changes[0]?.kind ?? "new"];
       const how = out.snap.madeBy === "website" ? "on the website" : out.snap.madeBy === "studio" ? "by the studio" : "online by the client";
@@ -190,6 +200,31 @@ export async function processAppointment(d: Deps, id: number | string, from: "we
     return { note: out.note, emails: n };
   }
   throw new Error(`booking ${id}: kept changing while being checked`);
+}
+
+const waiting = (s: Snapshot | null) => Boolean(s?.clientPending || s?.studioPending);
+
+/** How long after the therapist wait ends the follow-up look happens: enough to be surely past it. */
+export const FOLLOW_UP_SLACK_MS = 5_000;
+/** The longest a follow-up look waits (the function may run for 3 minutes). */
+export const FOLLOW_UP_MAX_WAIT_MS = 150_000;
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/**
+ * The look processAppointment arranges for a booking waiting for its therapist. It waits until
+ * `at`, every 15 seconds checking whether the wait has ended already (a website booking's
+ * gender answer arrives within seconds, through a webhook, and its emails go then), and then
+ * looks at the booking once more, which sends its emails. Whatever it can't do, the 10-minute
+ * check does.
+ */
+export async function followUp(d: Deps, id: string, at: number, sleep = pause): Promise<{ note: string; emails: number }> {
+  if (at - d.now() > FOLLOW_UP_MAX_WAIT_MS) return { note: "too far ahead: left to the 10-minute check", emails: 0 };
+  for (;;) {
+    if (!waiting(await d.store.snap<Snapshot>(`appt#${id}`))) return { note: "nothing waiting", emails: 0 };
+    const left = at - d.now();
+    if (left <= 0) return processAppointment(d, id, "follow-up");
+    await sleep(Math.min(left, 15_000));
+  }
 }
 
 /* ─────────────── Orders (packages, memberships, gift certificates bought in Acuity) ─────────────── */

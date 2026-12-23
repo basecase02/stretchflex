@@ -5,13 +5,15 @@
 //   by the schedules         { action: "check" }        every 10 minutes: compare Acuity with what we know
 //                            { action: "daily" }        7 am Perth: yesterday's summary
 //                            { action: "webhooks" }     every hour: are Acuity's webhooks still on?
+//   by itself                { action: "follow-up", id, at }  a booking waiting for its therapist, looked at again when the wait ends
 //   by hand                  { action: "seed" }         first run: remember every booking, email nothing
 //                            { action: "booking", id }  look at one booking now
 //                            { action: "selftest" }     emails Amazon's test mailboxes: delivered, bounced, complaint
 //                            { action: "log", key }     the email log for a key (appt#<id>, order#<id>, selftest#...)
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
-import { daily, emailLog, processAppointment, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
+import { daily, emailLog, followUp, processAppointment, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
 import { testMark } from "./emails";
 import { LOGO_PNG } from "./logo";
 import { dynamoStore } from "./store";
@@ -20,6 +22,7 @@ const env = (name: string) => process.env[name] ?? "";
 const list = (v: string) => v.split(",").map((s) => s.trim()).filter(Boolean);
 const ssm = new SSMClient({});
 const ses = new SESv2Client({});
+const lambda = new LambdaClient({});
 const params = new Map<string, Promise<string>>();
 
 function param(name: string): Promise<string> {
@@ -71,6 +74,12 @@ const cfg = (): Config => ({
 
 export const deps = (): Deps => ({
   acuity,
+  // This function, run again on its own (not waited for): { action: "follow-up" } below.
+  later: env("AWS_LAMBDA_FUNCTION_NAME")
+    ? async (id, at) => {
+        await lambda.send(new InvokeCommand({ FunctionName: env("AWS_LAMBDA_FUNCTION_NAME"), InvocationType: "Event", Payload: Buffer.from(JSON.stringify({ action: "follow-up", id, at })) }));
+      }
+    : undefined,
   acuityKey: () => param(env("ACUITY_KEY_PARAM")),
   apiUser,
   store: dynamoStore(env("TABLE")),
@@ -103,7 +112,7 @@ export const deps = (): Deps => ({
 
 type HttpEvent = { requestContext?: { http?: { method?: string; path?: string } }; rawPath?: string; headers?: Record<string, string | undefined>; body?: string; isBase64Encoded?: boolean };
 type SnsEvent = { Records: { Sns?: { Message?: string } }[] };
-type Action = { action: string; id?: string | number; key?: string };
+type Action = { action: string; id?: string | number; key?: string; at?: number };
 
 export async function handler(event: HttpEvent | SnsEvent | Action) {
   const d = deps();
@@ -162,6 +171,9 @@ export async function handler(event: HttpEvent | SnsEvent | Action) {
     case "booking":
       if (!/^\d{1,12}$/.test(String(a.id ?? ""))) throw new Error("booking needs an id");
       return processAppointment(d, String(a.id), "check");
+    case "follow-up":
+      if (!/^\d{1,12}$/.test(String(a.id ?? "")) || !Number.isFinite(Number(a.at))) throw new Error("follow-up needs an id and a time");
+      return followUp(d, String(a.id), Number(a.at));
     default:
       throw new Error(`unknown action: ${String(a.action)}`);
   }
