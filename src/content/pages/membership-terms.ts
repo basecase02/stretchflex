@@ -1,6 +1,10 @@
 import type { PageContent } from "./types";
 
-/** /membership-terms: the terms from the client's content document, word for word. */
+/**
+ * /membership-terms: the terms from the client's content document, word for word, but for the member
+ * page (/membership/account), added to sections 5 and 7 on 24 December 2026 as a way to ask for a hold
+ * and to cancel.
+ */
 const html = `
 <h2>1. Memberships</h2>
 <div class="tbl" role="region" aria-label="Memberships" tabindex="0">
@@ -42,7 +46,7 @@ const html = `
 </ul>
 
 <h2>5. Holds</h2>
-<p>Each membership includes one hold of up to 30 days, requested in writing at least 7 days before it starts. Billing is paused during the hold, and the hold period does not count towards your minimum term. Additional holds are not available.</p>
+<p>Each membership includes one hold of up to 30 days, requested in writing at least 7 days before it starts. You can request it from your <a href="/membership/account">member page</a>. Billing is paused during the hold, and the hold period does not count towards your minimum term. Additional holds are not available.</p>
 
 <h2>6. Changing your membership</h2>
 <ul>
@@ -52,7 +56,7 @@ const html = `
 
 <h2>7. Cancelling your membership</h2>
 <ul>
-  <li>You may cancel at any time after your minimum term by giving written notice by email to <a href="mailto:info@stretchflex.au">info@stretchflex.au</a> or in person at the studio.</li>
+  <li>You may cancel at any time after your minimum term by giving written notice from your <a href="/membership/account">member page</a>, by email to <a href="mailto:info@stretchflex.au">info@stretchflex.au</a> or in person at the studio.</li>
   <li>Cancellation takes effect at the end of your current weekly billing cycle. Any sessions remaining in that week can still be used.</li>
   <li>If you have a serious illness, injury or permanent move that prevents you from using your membership, please speak to us. We will consider early cancellation on a case-by-case basis, and may ask for supporting documents.</li>
 </ul>
@@ -96,7 +100,7 @@ export const page: PageContent = {
       kicker: "Policies and terms",
       title: "Membership Terms and Conditions",
       intro: [
-        "Last updated: 14 November 2026",
+        "Last updated: 24 December 2026",
         'These terms apply to all StretchFLEX memberships. StretchFLEX is operated by Wellbeing Beyond Wellness Pty Ltd, ABN 42 687 612 611 ("we", "us"). By joining, you ("member") agree to these terms, our [Refund and Cancellation Policy](/refund-and-cancellation-policy) and our [Privacy Policy](/privacy-policy).',
       ],
     },
