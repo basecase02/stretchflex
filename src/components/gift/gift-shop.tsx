@@ -448,6 +448,11 @@ export function GiftShop() {
                       <input id="g-femail" type="email" maxLength={120} autoComplete="email" value={form.fromEmail} onChange={set("fromEmail")} />
                     </div>
                   </div>
+                  {/* The collection notice (Australian Privacy Principle 5): what the details are for, and where the rest is. */}
+                  <p className="gco__note">
+                    We use these details to send the gift and your receipt. Please make sure the recipient is happy for you to share their email. See our{" "}
+                    <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy<span className="sr-only"> (opens in a new tab)</span></a>.
+                  </p>
                 </div>
               ) : null}
 

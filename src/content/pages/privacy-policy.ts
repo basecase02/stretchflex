@@ -1,10 +1,15 @@
 import type { PageContent } from "./types";
 
-/** /privacy-policy: the policy from the client's content document, word for word. */
+/**
+ * /privacy-policy: the policy from the client's content document, word for word, but for three
+ * things the website collects that it did not name, added on 24 December 2026: gender (section 1),
+ * and details saved as they are typed on the booking page and a gift recipient's details (section 2).
+ */
 const html = `
 <h2>1. What we collect</h2>
 <ul>
   <li>Contact details: your name, email address, phone number and date of birth.</li>
+  <li>Your gender, when you book a stretch session, so we can match you with your therapist.</li>
   <li>Health information: your health history, injuries, medications and conditions relevant to your sessions, and notes your therapist makes about your sessions.</li>
   <li>Booking and payment details: your appointments, packs and memberships. Card and bank details are processed by our payment providers and are not stored by us.</li>
   <li>Website and marketing information: how you use our website, collected through cookies and tools such as Google Analytics and the Meta Pixel.</li>
@@ -13,6 +18,7 @@ const html = `
 
 <h2>2. How we collect it</h2>
 <p>We collect information directly from you when you book, complete a health questionnaire, buy a pack or membership, contact us or visit our website. We collect health information only with your consent.</p>
+<p>On our booking page, your name, phone number and email address are saved as you type them, so we can help if you do not finish booking. If someone buys you a gift certificate, they give us your name and email address so we can send it to you.</p>
 
 <h2>3. Why we use it</h2>
 <ul>
@@ -66,7 +72,7 @@ export const page: PageContent = {
       kicker: "Policies and terms",
       title: "Privacy Policy",
       intro: [
-        "Last updated: 14 November 2026",
+        "Last updated: 24 December 2026",
         'StretchFLEX is operated by Wellbeing Beyond Wellness Pty Ltd, ABN 42 687 612 611 ("we", "us"). We respect your privacy and handle your personal information in line with the Privacy Act 1988 (Cth) and the Australian Privacy Principles.',
       ],
     },

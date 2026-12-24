@@ -10,7 +10,8 @@ const SITE = () => process.env.SITE_ORIGIN ?? "https://stretchflex.au";
 export const viewUrl = (g: Gift) => `${SITE()}/gift-certificates/view?c=${encodeURIComponent(g.code)}&t=${encodeURIComponent(g.token)}`;
 export const pdfUrl = (g: Gift) => `${SITE()}/api/gift/pdf?c=${encodeURIComponent(g.code)}&t=${encodeURIComponent(g.token)}`;
 
-function shell(preheader: string, body: string) {
+/** `why`: a last line saying how the studio came to have the reader's details (already safe HTML). */
+function shell(preheader: string, body: string, why = "") {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark light"></head>
 <body style="margin:0;padding:0;background:#0b0b0b;">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
@@ -20,7 +21,7 @@ function shell(preheader: string, body: string) {
 ${body}
 <tr><td align="center" style="padding:28px 16px 0;font-size:12px;line-height:20px;color:#8f877a;">
 StretchFLEX · 111 Trinity Arcade, 72 St Georges Terrace, Perth WA 6000<br>
-<a href="tel:0432569077" style="color:#8f877a;">0432 569 077</a> · <a href="mailto:info@stretchflex.au" style="color:#8f877a;">info@stretchflex.au</a> · <a href="${SITE()}" style="color:#8f877a;">stretchflex.au</a>
+<a href="tel:0432569077" style="color:#8f877a;">0432 569 077</a> · <a href="mailto:info@stretchflex.au" style="color:#8f877a;">info@stretchflex.au</a> · <a href="${SITE()}" style="color:#8f877a;">stretchflex.au</a>${why ? `<br><br>${why}` : ""}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
@@ -80,6 +81,8 @@ ${g.message ? `<tr><td align="center" style="padding:0 24px 22px;font-family:Geo
 ${codeList(g)}${howTo(g)}
 ${prepHtml()}
 <tr><td align="center" style="padding:18px 0 0;font-size:13px;color:#a99f8e;">The printable certificate is attached as a PDF.</td></tr>`,
+    // The recipient never gave us their details themselves, so the email says who did (Australian Privacy Principle 5).
+    `${esc(g.fromName)} gave us your name and email address so we could send you this gift. See our <a href="${SITE()}/privacy-policy" style="color:#8f877a;">Privacy Policy</a>.`,
   );
   const text = `${first}, ${g.fromName} has gifted you ${named(g)} at StretchFLEX, Perth.
 ${g.message ? `\n"${g.message}"\n` : ""}
@@ -89,7 +92,9 @@ Valid until: ${g.validUntil}
 Book online at ${SITE()}/book-your-session and enter your code, or call 0432 569 077.
 Show your certificate when you arrive: ${viewUrl(g)}
 ${prepText()}
-StretchFLEX, 111 Trinity Arcade, 72 St Georges Terrace, Perth WA 6000`;
+StretchFLEX, 111 Trinity Arcade, 72 St Georges Terrace, Perth WA 6000
+
+${g.fromName} gave us your name and email address so we could send you this gift. Our Privacy Policy: ${SITE()}/privacy-policy`;
   return { subject: `${g.fromName} has sent you a StretchFLEX gift`, html, text };
 }
 
