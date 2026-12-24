@@ -165,13 +165,13 @@ export function membersPage(all: StudioMember[], tab: MemberTab, o: { email: str
 <nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a href="${here(tab, d)}"${d === o.days ? ' aria-current="true"' : ""}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav></div>
 ${o.sessions ? "" : `<div class="asks"><p class="note bad">${icon("alert")}<span>Acuity couldn’t be reached just now, so members’ sessions and bookings aren’t shown. Everything else is up to date. Try again in a minute.</span></p></div>`}${asks(all)}
 ${journey(r)}
-<section class="panel"><div class="row"><h2>Memberships</h2>${list.length ? `<a class="btn" href="${sheet}">${icon("download")}Download spreadsheet</a>` : ""}</div>
-<nav class="tabs" aria-label="Members">${(Object.keys(MEMBER_TABS) as MemberTab[]).map((t) => `<a href="${here(t, o.days)}"${t === tab ? ' aria-current="true"' : ""}>${MEMBER_TABS[t]}<span>${count(t)}</span></a>`).join("")}</nav>
+${chart(r, ENDS.join)}<div class="two">${figures("By membership", "Membership", r.plans, ENDS.join)}${figures("By device", "Device", r.devices, ENDS.join)}</div>
+<section class="panel" id="memberships" style="scroll-margin-top:80px"><div class="row"><h2>Memberships</h2>${list.length ? `<a class="btn" href="${sheet}">${icon("download")}Download spreadsheet</a>` : ""}</div>
+<nav class="tabs" aria-label="Members">${(Object.keys(MEMBER_TABS) as MemberTab[]).map((t) => `<a href="${here(t, o.days)}#memberships"${t === tab ? ' aria-current="true"' : ""}>${MEMBER_TABS[t]}<span>${count(t)}</span></a>`).join("")}</nav>
 ${list.length ? `<form class="tools" role="search"><div class="find">${icon("search")}<label class="sr" for="mq">Search</label><input id="mq" type="search" placeholder="Search name, email, phone, membership or code" autocomplete="off"></div></form>
 <p class="showing soft small"><span id="mcount" aria-live="polite">${list.length} member${list.length === 1 ? "" : "s"}</span></p>` : ""}
 <table class="roster"${list.length ? "" : " hidden"}><thead><tr><th>Member</th><th>Membership</th><th>Minimum term</th><th>Sessions</th><th>Status</th><th>Code</th></tr></thead><tbody>${list.map((m) => row(m, o.sessions)).join("")}</tbody></table>
-<div class="none" id="mnone"${list.length ? " hidden" : ""}><h2>${list.length ? "Nobody matches" : empty[tab][0]}</h2><p>${list.length ? "Try another name, email or code." : empty[tab][1]}</p></div></section>
-${chart(r, ENDS.join)}<div class="two">${figures("By membership", "Membership", r.plans, ENDS.join)}${figures("By device", "Device", r.devices, ENDS.join)}</div></main>
+<div class="none" id="mnone"${list.length ? " hidden" : ""}><h2>${list.length ? "Nobody matches" : empty[tab][0]}</h2><p>${list.length ? "Try another name, email or code." : empty[tab][1]}</p></div></section></main>
 <span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
 }
 
