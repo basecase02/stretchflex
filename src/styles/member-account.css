@@ -7,7 +7,7 @@
   color: var(--navy);
 }
 
-/* Sign-in: one short form. */
+/* Sign-in: the member log in (01), then the two other ways on (02, 03). */
 .macc--sign {
   display: grid;
   gap: 14px;
@@ -19,6 +19,47 @@
 .macc--sign .sq__save,
 .macc--sign .sq__small {
   margin: 0;
+}
+
+/* The small numbers beside each choice: 01, 02, 03. */
+.mdoor__no {
+  margin: 0;
+  color: var(--blue);
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: 0.95rem;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+
+.macc--sign .mdoor__no {
+  margin-bottom: -6px;
+}
+
+.macc__ways {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1.5px solid var(--rule);
+}
+
+.macc__ways li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1.5px solid var(--rule);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.macc__ways li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.macc__ways strong {
+  display: block;
 }
 
 .macc__title {
@@ -249,8 +290,7 @@
 
 .macc__copy:focus-visible,
 .macc__link:focus-visible,
-.macc__danger:focus-visible,
-.macc__more summary:focus-visible {
+.macc__danger:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -340,47 +380,52 @@
   line-height: 1.35;
 }
 
-/* Change or cancel: shown on tap. */
-.macc__more {
-  margin-top: 18px;
-  border-top: 1.5px solid var(--rule);
-}
-
-.macc__more summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 48px;
-  font-weight: 700;
-  cursor: pointer;
-  list-style: none;
-}
-
-.macc__more summary::-webkit-details-marker {
-  display: none;
-}
-
-.macc__more summary::after {
-  content: "+";
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-.macc__more[open] summary::after {
-  content: "−";
-}
-
-.macc__more-body {
+/* Payments, pause and cancel: always in view. A label and what it means, row by row. */
+.macc__about {
   display: grid;
   gap: 10px;
-  padding-bottom: 6px;
+  margin-top: 24px;
+}
+
+.macc__about .mjoin__h {
+  margin: 0;
+}
+
+.macc__rows {
+  margin: 0;
+  border-bottom: 1.5px solid var(--rule);
+}
+
+.macc__rows > div {
+  display: grid;
+  grid-template-columns: 7em minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 12px 0;
+  border-top: 1.5px solid var(--rule);
   font-size: 0.95rem;
   line-height: 1.5;
 }
 
-.macc__more-body p {
+.macc__rows dt {
+  font-weight: 700;
+}
+
+.macc__rows dd {
   margin: 0;
+  color: var(--ink-soft);
+}
+
+.macc__rows dd strong {
+  color: var(--navy);
+}
+
+.macc__rows dd > .macc__actions {
+  margin-top: 10px;
+}
+
+.macc__confirm p {
+  margin: 0;
+  color: var(--navy);
 }
 
 .macc__confirm {
@@ -489,6 +534,10 @@
     padding: 18px 16px;
   }
 
+  .macc__rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .macc__head {
     grid-template-columns: 120px minmax(0, 1fr);
   }
@@ -539,5 +588,64 @@
   .macc__bookings .macc__tag {
     grid-row: 1 / span 2;
     grid-column: 2;
+  }
+}
+
+/* ───────────────────────── "Are you a member?" (/my-bookings) ─────────────────────────
+   Under the bookings tracker, in the same pale panel: the two sections meet with no strip of
+   page between them, so the way in to the member page reads as part of that page. */
+
+.blk.booking:has(+ .mdoor) {
+  padding-bottom: clamp(16px, 2.6vh, 24px);
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.blk.mdoor {
+  margin-top: 0;
+  padding-block: 0 clamp(36px, 6vh, 64px);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: var(--rose);
+}
+
+.mdoor__frame {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  color: var(--navy);
+}
+
+.mdoor__side {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  padding: clamp(22px, 4vw, 44px);
+}
+
+.mdoor__side + .mdoor__side {
+  border-left: 1.5px solid var(--rule);
+}
+
+.mdoor__side .bf__lead {
+  margin: 0;
+}
+
+.mdoor__go {
+  margin-top: 8px;
+}
+
+@media (max-width: 719.98px) {
+  .mdoor__frame {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mdoor__side {
+    padding: 20px 16px 22px;
+  }
+
+  .mdoor__side + .mdoor__side {
+    border-top: 1.5px solid var(--rule);
+    border-left: 0;
   }
 }

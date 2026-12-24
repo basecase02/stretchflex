@@ -4,7 +4,8 @@ import "@/styles/booking.css";
 import "@/styles/membership-join.css";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { PLANS, joinHref, planBySlug, type Plan } from "@/content/memberships";
+import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Plan } from "@/content/memberships";
+import { MemberFacts } from "./member-facts";
 import { BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
 import { finishJoin, JOIN_STEP, saveJoin } from "@/lib/join-visit";
 import { ASKING_TYPES } from "@/lib/session-questions";
@@ -19,9 +20,6 @@ const ACUITY_SHOP = (product: number) => `https://app.acuityscheduling.com/catal
 
 /** A booking whose questions aren't answered yet, as the booking page keeps it (PENDING_KEY in booking-embed.tsx). */
 const PENDING_KEY = "stretchflex-questions";
-
-/** The member's own page. */
-export const MEMBER_PAGE = "/membership/account";
 
 const STEPS = ["Your membership", "Details and payment", "Book your sessions"];
 
@@ -317,6 +315,12 @@ export function MembershipJoin() {
                   <p className="mjoin__card">
                     <Image src={`/images/membership/${plan.slug}-card-front.webp`} alt={`${plan.name} member card`} width={1040} height={656} sizes="(min-width: 720px) 168px, 112px" priority />
                   </p>
+                  {/* What Acuity's own details don't say in so many words: the card is charged by itself each
+                      week, members book their own sessions, and how the hold and cancelling work. */}
+                  <div className="mjoin__how">
+                    <p className="booking__label">How it works</p>
+                    <MemberFacts facts={factsOf(plan, true)} />
+                  </div>
                   <div className="sq__agree mjoin__agree">
                     <label className={`sq__check${missing && !agreed ? " sq__q--missing" : ""}`}>
                       <input ref={agree} type="checkbox" checked={agreed} onChange={(e) => onAgree(e.target.checked)} />
@@ -347,6 +351,10 @@ export function MembershipJoin() {
               )}
 
               <div className={`mjoin__pay${agreed || joined ? "" : " is-locked"}`} ref={pay}>
+                <p className="mjoin__secure">
+                  <span>Membership sign up</span>
+                  <span>Secure checkout</span>
+                </p>
                 <div className="mjoin__window">
                   <iframe
                     key={frameKey}

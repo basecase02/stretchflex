@@ -102,7 +102,8 @@
 }
 
 .mjoin__card {
-  grid-row: span 2;
+  grid-row: span 3;
+  align-self: start;
   margin: 0;
 }
 
@@ -118,6 +119,16 @@
   margin: 0;
 }
 
+/* How it works, in four lines, beside the card and above the box to agree. */
+.mjoin__how {
+  display: grid;
+  gap: 8px;
+}
+
+.mjoin__how .booking__label {
+  margin: 0;
+}
+
 /* Acuity's part: its "Add to cart" screen, then its cart and payment. */
 .mjoin__pay {
   border-top: 1.5px solid var(--rule);
@@ -125,6 +136,27 @@
 
 .mjoin--done + .mjoin__pay {
   border-top: 0;
+}
+
+/* The bar over Acuity's window, as on a browser: what this is, and that it's the secure part. */
+.mjoin__secure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px clamp(22px, 4vw, 44px);
+  border-bottom: 1.5px solid var(--rule);
+  background: var(--rose);
+  color: var(--navy);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mjoin__secure span:last-child {
+  color: var(--blue);
 }
 
 .mjoin__window {

@@ -5,7 +5,7 @@ import "@/styles/membership-join.css";
 import "@/styles/member-account.css";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { EMAIL, PHONE } from "@/content/site";
+import { EMAIL, PHONE, TRACK_LABEL, TRACK_URL } from "@/content/site";
 
 /** As api/gift/membership.ts (memberView) sends it. */
 type Membership = {
@@ -153,7 +153,7 @@ export function MemberAccount() {
         <header className="booking__head">
           <div>
             <p className="booking__label">StretchFLEX</p>
-            <h1 className="booking__title">{phase !== "in" ? "Sign in" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
+            <h1 className="booking__title">{phase !== "in" ? "Members" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
           </div>
           <p className="booking__note">Your bookings, and your membership if you have one, any time.</p>
         </header>
@@ -175,7 +175,10 @@ export function MemberAccount() {
             >
               {phase === "email" ? (
                 <>
-                  <h2 className="macc__title">Sign in with your email</h2>
+                  <p className="mdoor__no" aria-hidden="true">
+                    01
+                  </p>
+                  <h2 className="macc__title">Member log in</h2>
                   <p className="macc__lead">Use the email you booked or joined with. We’ll email you a 6-digit code. No password needed.</p>
                   <label className="bf__field">
                     <span>Email</span>
@@ -240,9 +243,26 @@ export function MemberAccount() {
                   </button>
                 </p>
               ) : (
-                <p className="sq__small">
-                  No booking yet? <a href="/book-your-session">Book a session</a>
-                </p>
+                <ul className="macc__ways">
+                  <li>
+                    <span className="mdoor__no" aria-hidden="true">
+                      02
+                    </span>
+                    <span>
+                      <strong>New here?</strong>
+                      <a href="/membership">See memberships and join</a>
+                    </span>
+                  </li>
+                  <li>
+                    <span className="mdoor__no" aria-hidden="true">
+                      03
+                    </span>
+                    <span>
+                      <strong>One booking, no membership?</strong>
+                      <a href={TRACK_URL}>{TRACK_LABEL}</a>
+                    </span>
+                  </li>
+                </ul>
               )}
             </form>
           )}
@@ -381,7 +401,7 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
               {copied ? "Copied" : "Copy"}
             </button>
           </span>
-          <span className="macc__muted">Enter it at the payment step when you book.</span>
+          <span className="macc__muted">Enter it at the payment step when you book. It’s yours only: please don’t share it with anyone.</span>
         </div>
       ) : null}
 
@@ -436,72 +456,104 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
         </div>
       </dl>
 
-      <details className="macc__more">
-        <summary>{m.status === "active" ? "Change or cancel your membership" : "About this membership"}</summary>
-        <div className="macc__more-body">
-          {m.status === "active" && m.termDone ? (
-            asking ? (
-              <div className="macc__confirm">
-                <p>
-                  <strong>Cancel {m.name}?</strong> It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions
-                  left this week.
-                </p>
-                {error ? (
-                  <p className="sq__alert" role="alert">
-                    {error}
-                  </p>
-                ) : null}
-                <p className="macc__actions">
-                  <button type="button" className="btn btn--caps btn--red" onClick={cancel} disabled={busy}>
-                    {busy ? "Sending…" : "Yes, cancel"}
-                  </button>
-                  <button type="button" className="macc__link" onClick={() => (setAsking(false), setError(""))} disabled={busy}>
-                    Keep my membership
-                  </button>
-                </p>
-              </div>
-            ) : (
-              <p className="macc__actions">
-                <button type="button" className="macc__danger" onClick={() => setAsking(true)}>
-                  Cancel membership
-                </button>
-              </p>
-            )
-          ) : null}
-
-          {m.status === "active" && !m.termDone ? (
-            <p>
-              You can cancel from <strong>{m.cancelFrom}</strong>, once your minimum term is complete. Serious illness, injury or a permanent move? <a href={PHONE.href}>Talk to us</a>.
-            </p>
-          ) : null}
-
-          {m.status === "cancel-requested" ? (
-            <p>
-              You asked to cancel on {m.cancelRequested}. {m.weekEnds ? `It ends ${m.weekEnds}.` : "It ends at the end of your current week."} Changed your mind?{" "}
-              <a href={PHONE.href}>Call us</a>.
-            </p>
-          ) : null}
-
-          {m.status === "stopped" ? (
-            <p>
-              This membership has stopped in our booking system, usually because a weekly payment didn’t go through. <a href={PHONE.href}>Call us</a> and we’ll sort it out.
-            </p>
-          ) : null}
-
-          {m.status === "cancelled" ? (
-            <p>
-              This membership has ended. Thanks for being a member. Want to come back? <a href={`/membership#${m.plan}`}>See {m.name}</a>.
-            </p>
-          ) : null}
-
+      {/* Payments, the hold and cancelling: always in view, never behind a tap. */}
+      <div className="macc__about">
+        <h3 className="mjoin__h">{live ? "Payments, pause and cancel" : "About this membership"}</h3>
+        <dl className="macc__rows">
           {live ? (
-            <p className="macc__muted">
-              To pause for up to 30 days (once per membership) or to upgrade, <a href={EMAIL.href}>email us</a> or call {PHONE.label}. See the{" "}
-              <a href="/membership-terms">Membership Terms and Conditions</a>.
-            </p>
+            <div>
+              <dt>Payments</dt>
+              <dd>
+                {m.status === "cancel-requested" ? (
+                  <>No more payments are taken{m.weekEnds ? ` after your last week ends, ${m.weekEnds}` : ""}.</>
+                ) : (
+                  <>
+                    {m.price ? `${m.price} is charged to your card automatically every week.` : "Your card is charged automatically every week."}
+                    {m.weekEnds ? ` Next payment: ${m.weekEnds}.` : ""}
+                  </>
+                )}
+              </dd>
+            </div>
           ) : null}
-        </div>
-      </details>
+
+          {m.status === "active" ? (
+            <div>
+              <dt>Pause</dt>
+              <dd>
+                One hold of up to 30 days. Ask in writing at least 7 days before: <a href={EMAIL.href}>email us</a> or call {PHONE.label}.
+              </dd>
+            </div>
+          ) : null}
+
+          <div>
+            <dt>{live ? "Cancel" : "Status"}</dt>
+            <dd>
+              {m.status === "active" && m.termDone ? (
+                asking ? (
+                  <div className="macc__confirm">
+                    <p>
+                      <strong>Cancel {m.name}?</strong> It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions
+                      left this week.
+                    </p>
+                    {error ? (
+                      <p className="sq__alert" role="alert">
+                        {error}
+                      </p>
+                    ) : null}
+                    <p className="macc__actions">
+                      <button type="button" className="btn btn--caps btn--red" onClick={cancel} disabled={busy}>
+                        {busy ? "Sending…" : "Yes, cancel"}
+                      </button>
+                      <button type="button" className="macc__link" onClick={() => (setAsking(false), setError(""))} disabled={busy}>
+                        Keep my membership
+                      </button>
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    Your minimum term is complete, so you can cancel any time. It ends at the end of the week you cancel in.
+                    <span className="macc__actions">
+                      <button type="button" className="macc__danger" onClick={() => setAsking(true)}>
+                        Cancel membership
+                      </button>
+                    </span>
+                  </>
+                )
+              ) : null}
+
+              {m.status === "active" && !m.termDone ? (
+                <>
+                  You can cancel from <strong>{m.cancelFrom}</strong>, once your minimum term is complete. Serious illness, injury or a permanent move? <a href={PHONE.href}>Talk to us</a>.
+                </>
+              ) : null}
+
+              {m.status === "cancel-requested" ? (
+                <>
+                  You asked to cancel on {m.cancelRequested}. {m.weekEnds ? `It ends ${m.weekEnds}.` : "It ends at the end of your current week."} Changed your mind?{" "}
+                  <a href={PHONE.href}>Call us</a>.
+                </>
+              ) : null}
+
+              {m.status === "stopped" ? (
+                <>
+                  This membership has stopped in our booking system, usually because a weekly payment didn’t go through. <a href={PHONE.href}>Call us</a> and we’ll sort it out.
+                </>
+              ) : null}
+
+              {m.status === "cancelled" ? (
+                <>
+                  This membership has ended. Thanks for being a member. Want to come back? <a href={`/membership#${m.plan}`}>See {m.name}</a>.
+                </>
+              ) : null}
+            </dd>
+          </div>
+        </dl>
+        {live ? (
+          <p className="macc__muted">
+            To upgrade, <a href={EMAIL.href}>email us</a> or call {PHONE.label}. See the <a href="/membership-terms">Membership Terms and Conditions</a>.
+          </p>
+        ) : null}
+      </div>
     </article>
   );
 }

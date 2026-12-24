@@ -116,8 +116,12 @@ const ses = new SESv2Client({});
 const b64 = (b: Buffer) => b.toString("base64").replace(/.{76}/g, "$&\r\n");
 const header = (t: string) => (/^[\x20-\x7e]*$/.test(t) ? t : `=?UTF-8?B?${Buffer.from(t).toString("base64")}?=`);
 
-/** Sends HTML + text with attachments (inline ones by Content-ID = file name). */
-export async function sendMail(m: { to: string; subject: string; html: string; text: string; replyTo?: string; files?: Attachment[] }) {
+/**
+ * Sends HTML + text with attachments (inline ones by Content-ID = file name). `to` may be several
+ * inboxes; `bcc` is a hidden copy, named to Amazon only and never written in the email itself.
+ */
+export async function sendMail(m: { to: string | string[]; bcc?: string[]; subject: string; html: string; text: string; replyTo?: string; files?: Attachment[] }) {
+  const to = Array.isArray(m.to) ? m.to : [m.to];
   const mixed = "mix_" + randomBytes(8).toString("hex");
   const related = "rel_" + randomBytes(8).toString("hex");
   const alt = "alt_" + randomBytes(8).toString("hex");
@@ -134,7 +138,7 @@ export async function sendMail(m: { to: string; subject: string; html: string; t
     ].join("\r\n");
   const raw = [
     `From: ${env("MAIL_FROM")}`,
-    `To: ${m.to}`,
+    `To: ${to.join(", ")}`,
     ...(m.replyTo ? [`Reply-To: ${m.replyTo}`] : []),
     `Subject: ${header(m.subject)}`,
     "MIME-Version: 1.0",
@@ -163,7 +167,7 @@ export async function sendMail(m: { to: string; subject: string; html: string; t
     `--${mixed}--`,
     "",
   ].join("\r\n");
-  await ses.send(new SendEmailCommand({ Content: { Raw: { Data: Buffer.from(raw) } } }));
+  await ses.send(new SendEmailCommand({ Content: { Raw: { Data: Buffer.from(raw) } }, ...(m.bcc?.length ? { Destination: { ToAddresses: to, BccAddresses: m.bcc } } : {}) }));
 }
 
 /* ─────────────────────────────── Gift table ─────────────────────────────── */

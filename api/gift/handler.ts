@@ -11,6 +11,7 @@
 //   GET  /api/gift/book-days, book-times, book-check, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
 //   POST /api/gift/acuity-hook, POST /api/gift/membership-visit, GET /api/gift/membership-paid,
 //   /api/gift/member/*: memberships (./membership.ts)
+//   GET  /api/gift/email/logo.png   the logo in the membership emails (the booking emails' own picture)
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
 // minutes: completes paid gifts whose buyer closed the tab before returning,
@@ -42,6 +43,7 @@ import { myBookings } from "./my-bookings";
 import { sweepUnanswered } from "./unanswered";
 import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
+import { LOGO_PNG } from "../notify/logo";
 import { acuityHook, checkMembers, memberRoute, paidFor, saveJoinVisit } from "./membership";
 import { bookCheck, bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
@@ -149,6 +151,9 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     }
     if (route === "GET /api/gift/view") return await view(c, t);
     if (route === "GET /api/gift/pdf") return await pdf(c, t);
+    if (route === "GET /api/gift/email/logo.png") {
+      return { statusCode: 200, isBase64Encoded: true, headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" }, body: LOGO_PNG };
+    }
     if (route === "POST /api/gift/acuity-hook") {
       const r = await acuityHook(raw, event.headers?.["x-acuity-signature"] ?? "");
       return json(r.status, r.body);

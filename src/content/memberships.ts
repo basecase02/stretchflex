@@ -177,7 +177,28 @@ export const PLANS: Plan[] = [
 export const minimumOf = (plan: Plan) =>
   `Minimum term: ${plan.term}. You make ${plan.weeks} weekly payments of ${plan.price}, $${(plan.weeks * plan.weekly).toLocaleString("en-AU")} in total, before you can cancel.`;
 
+/**
+ * How a membership works, in four short lines: the weekly auto-debit, that members book their own
+ * sessions, the hold and cancelling. Taken from /membership-terms (sections 2 to 5 and 7), and said
+ * the same way wherever a member meets them: before they pay (the Join page), under the bookings
+ * tracker (/my-bookings), on their member page and in their welcome email.
+ * `joining`: on the Join page the first payment is today's.
+ */
+export type Fact = { key: "debit" | "book" | "pause" | "cancel"; label: string; text: string };
+export const factsOf = (plan?: Plan | null, joining = false): Fact[] => {
+  const each = plan?.sessions.reduce((sum, s) => sum + s.each, 0) ?? 0;
+  return [
+    { key: "debit", label: "Auto-debit", text: plan ? `Your card is charged ${plan.price} automatically every week${joining ? ", starting today" : ""}.` : "Your card is charged automatically every week." },
+    { key: "book", label: "Booking", text: `You book your own sessions online with your membership code${each ? `: ${each} a week` : ""}. They don’t carry over.` },
+    { key: "pause", label: "Pause", text: "One hold of up to 30 days. Ask in writing at least 7 days before." },
+    { key: "cancel", label: "Cancel", text: `Any time after your minimum term${plan ? ` (${plan.weeks} weekly payments)` : ""}, from your member page or by email.` },
+  ];
+};
+
 export const planBySlug = (slug: string | null) => PLANS.find((plan) => plan.slug === slug) ?? null;
+
+/** The member page: a member's own sign-in, then their membership, code, sessions left and bookings. */
+export const MEMBER_PAGE = "/membership/account";
 
 /** Where a membership is joined: on the site, paying in Acuity's checkout. */
 export const joinHref = (slug: string) => `/membership/join?plan=${slug}`;

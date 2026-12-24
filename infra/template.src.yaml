@@ -57,6 +57,14 @@ Parameters:
     Type: String
     Default: StretchFLEX <gifts@stretchflex.au>
     Description: Sender of the gift certificate emails.
+  StudioTo:
+    Type: String
+    Default: ""
+    Description: The studio's inboxes for the membership notices (comma-separated), as the booking emails' StudioTo. Empty = ContactEmail only.
+  CopyTo:
+    Type: String
+    Default: ""
+    Description: A hidden copy of the membership emails (comma-separated), as the booking emails' CopyTo. Sign-in codes are never copied.
   KeysEnv:
     Type: String
     Default: ""
@@ -600,6 +608,8 @@ __EDGE_CODE__
           SITE_ORIGIN: !Ref SiteOrigin
           MAIL_FROM: !Ref MailFrom
           STUDIO_EMAIL: !Ref ContactEmail
+          STUDIO_TO: !Ref StudioTo
+          COPY_TO: !Ref CopyTo
           SQUARE_TOKEN_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/square-token", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
           ACUITY_USER_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-user", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
           ACUITY_KEY_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-key", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]

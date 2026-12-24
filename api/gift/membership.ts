@@ -20,8 +20,9 @@
 // cancellation: a code whose expiry stops moving on is how it shows), and a member's own page.
 // Acuity has no API to cancel a subscription: a member asks here, and the studio cancels it there.
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { PLANS, type Plan } from "../../src/content/memberships";
+import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
 import { BOOKABLE } from "../../src/content/site";
+import { letter, type Letter } from "./member-emails";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
 import { acuity, param, sendMail, underLimit } from "./services";
@@ -45,7 +46,6 @@ const bad = (status: number, error: string): Result => ({ status, body: { error 
 const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const lower = (v: unknown) => text(v, 120).toLowerCase();
-const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const seconds = () => Math.floor(Date.now() / 1000);
 const nameOf = (m: { firstName?: string; lastName?: string }) => `${m.firstName ?? ""} ${m.lastName ?? ""}`.trim();
@@ -117,31 +117,18 @@ const money = (n: number) => `$${n.toLocaleString("en-AU", { minimumFractionDigi
 
 /* ───────────────────────────── emails ───────────────────────────── */
 
-/**
- * The site's look for an email: navy on white, the blue page around it. `rows` is a table of
- * facts; `after` a paragraph under it (may hold the studio's phone number, linked).
- */
-function letter(o: { title: string; intro: string; rows?: [string, string][]; after?: string[]; button?: { href: string; label: string } }) {
-  const linked = (t: string) =>
-    esc(t)
-      .replace("0432 569 077", '<a href="tel:0432569077" style="color:#0f75bc;font-weight:bold;white-space:nowrap;">0432 569 077</a>')
-      .replace(/info@stretchflex\.au/, '<a href="mailto:info@stretchflex.au" style="color:#0f75bc;">info@stretchflex.au</a>');
-  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="margin:0;padding:0;background:#e6eff8;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#e6eff8;"><tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:18px;font-family:'Helvetica Neue',Arial,sans-serif;color:#06314e;">
-<tr><td style="padding:30px 28px 6px;font-size:22px;line-height:30px;font-weight:bold;">${esc(o.title)}</td></tr>
-<tr><td style="padding:0 28px 16px;font-size:16px;line-height:25px;">${linked(o.intro)}</td></tr>
-${o.rows?.length ? `<tr><td style="padding:0 28px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #d5e0ea;">
-${o.rows.map(([k, v]) => `<tr><td valign="top" style="padding:11px 12px 11px 0;width:150px;font-size:14px;line-height:22px;color:#56707f;border-bottom:1px solid #d5e0ea;">${esc(k)}</td><td style="padding:11px 0;font-size:15px;line-height:22px;font-weight:bold;border-bottom:1px solid #d5e0ea;">${linked(v)}</td></tr>`).join("\n")}
-</table></td></tr>` : ""}
-${(o.after ?? []).map((p) => `<tr><td style="padding:16px 28px 0;font-size:15px;line-height:24px;">${linked(p)}</td></tr>`).join("\n")}
-${o.button ? `<tr><td style="padding:22px 28px 0;"><a href="${esc(o.button.href)}" style="display:inline-block;padding:13px 22px;border-radius:24px;background:#ef4036;color:#ffffff;font-size:14px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;text-decoration:none;">${esc(o.button.label)}</a></td></tr>` : ""}
-<tr><td style="padding:24px 28px 28px;font-size:13px;line-height:21px;color:#56707f;">StretchFLEX · 111 Trinity Arcade, 72 St Georges Terrace, Perth · 0432 569 077 · info@stretchflex.au</td></tr>
-</table></td></tr></table></body></html>`;
-  const plain = [o.intro, "", ...(o.rows ?? []).map(([k, v]) => `${k}: ${v}`), ...(o.after?.length ? ["", ...o.after] : []), ...(o.button ? ["", `${o.button.label}: ${o.button.href}`] : []), "", "StretchFLEX, 0432 569 077, info@stretchflex.au"].join("\n");
-  return { html, text: plain };
-}
+// The look is ./member-emails.ts: the booking emails' own. Who gets what follows the booking emails
+// too (api/notify): the studio's notices go to every studio inbox with the member as Reply-To, a
+// member's email has the studio as Reply-To, and both carry the hidden copy when one is set.
+
+const inboxes = (v?: string) => (v ?? "").split(",").map((x) => x.trim()).filter((x) => EMAIL.test(x));
+/** The studio's inboxes: STUDIO_TO (comma-separated) when set, else the one studio address. */
+const studioTo = () => {
+  const list = inboxes(process.env.STUDIO_TO);
+  return list.length > 1 ? list : list[0] ?? STUDIO;
+};
+/** The hidden copy of the emails (COPY_TO, comma-separated), as the booking emails have. */
+const copyTo = () => inboxes(process.env.COPY_TO);
 
 const memberRows = (m: Member): [string, string][] => {
   const plan = planOf(m);
@@ -157,9 +144,47 @@ const memberRows = (m: Member): [string, string][] => {
   ];
 };
 
-async function tellStudio(subject: string, body: Parameters<typeof letter>[0], replyTo?: string) {
-  const { html, text: plain } = letter(body);
-  await sendMail({ to: STUDIO, subject, html, text: plain, replyTo: replyTo && EMAIL.test(replyTo) ? replyTo : undefined });
+async function tellStudio(subject: string, body: Omit<Letter, "for">, replyTo?: string) {
+  const { html, text: plain } = letter({ ...body, for: "studio" });
+  await sendMail({ to: studioTo(), bcc: copyTo(), subject, html, text: plain, replyTo: replyTo && EMAIL.test(replyTo) ? replyTo : undefined });
+}
+
+/** An email to a member. `copy: false` for a sign-in code, which goes to nobody but them. */
+async function tellMember(to: string, subject: string, body: Omit<Letter, "for">, copy = true) {
+  const { html, text: plain } = letter({ ...body, for: "member" });
+  await sendMail({ to, bcc: copy ? copyTo() : [], subject, html, text: plain, replyTo: STUDIO });
+}
+
+/**
+ * The member's welcome, the moment they've joined: their code (this email is how they get it),
+ * what they pay and when, and how the membership works, in the site's own words.
+ */
+async function welcome(m: Member, plan: Plan, paid: string) {
+  const until = acuityTime(m.expiration);
+  const each = plan.sessions.map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`).join(", ");
+  const book = BOOKABLE.find((b) => b.id === plan.sessions[0]?.id)?.bookHref ?? "/book-your-session";
+  await tellMember(m.email, `Welcome to StretchFLEX ${plan.name}: your membership code`, {
+    title: m.firstName ? `Welcome to ${plan.name}, ${m.firstName}.` : `Welcome to ${plan.name}.`,
+    big: { label: "Your membership code", value: m.code },
+    line: "This code is yours only. Please don’t share it with anyone.",
+    intro: `Your ${plan.name} membership has started. Enter your code at the payment step each time you book, and your session is covered by your membership.`,
+    rows: [
+      ["Membership", `${plan.name}, ${plan.price} a week`],
+      ["Each week", each],
+      ["Paid today", paid],
+      ["Next payment", Number.isFinite(until) ? longDay(until) : ""],
+      ["Minimum term", `${plan.term}: ${m.weeks} weekly payments`],
+    ],
+    buttons: [
+      [`${SITE()}${book}`, "Book a session"],
+      [`${SITE()}${MEMBER_PAGE}`, "Member log in"],
+    ],
+    facts: factsOf(plan),
+    after: [
+      "Your membership is for you only and can’t be shared, so please keep your code to yourself.",
+      "The full details are in the Membership Terms and Conditions: stretchflex.au/membership-terms. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+    ],
+  });
 }
 
 /* ───────────────────────────── Acuity's webhooks ───────────────────────────── */
@@ -213,8 +238,8 @@ const plansIn = (o: Pick<AcuityOrder, "products">) => [...new Set((o.products ??
 const membershipIn = (o: Pick<AcuityOrder, "products">) => plansIn(o)[0];
 
 /**
- * A paid order: if it bought a membership, the member is saved with their code, and the studio is
- * told. Once per order. `from`: the webhook, the Join page asking, or the morning check, which
+ * A paid order: if it bought a membership, the member is saved with their code, the member is
+ * emailed their welcome (with the code) and the studio is told. Each once per order. `from`: the webhook, the Join page asking, or the morning check, which
  * only saves orders more than two days old (from before this began) without emailing.
  */
 export async function handleOrder(id: number, from: "webhook" | "page" | "check", quietly = false): Promise<{ note: string; plan?: string; plans?: string[] }> {
@@ -264,9 +289,18 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
       status: "active",
       updatedAt: new Date(now).toISOString(),
     };
-    const made = await Store.putNew({ ...m, told: quiet });
+    const made = await Store.putNew({ ...m, told: quiet, welcomed: quiet });
     await Store.putRow({ id: `c#${m.code}`, kind: "code", member: m.id });
-    const kept = made ? { ...m, told: quiet } : await Store.getRow<Member & { told?: boolean }>(m.id);
+    const kept = made ? { ...m, told: quiet, welcomed: quiet } : await Store.getRow<Member & { told?: boolean; welcomed?: boolean }>(m.id);
+    // The welcome carries their code, so it goes first; if it fails, the webhook is tried again.
+    const hasEmail = EMAIL.test(m.email);
+    // What the order came to, when it bought this membership alone ($0 with a full coupon).
+    const total = Number(o.total);
+    const paid = codes.length === 1 && o.total != null && o.total !== "" && Number.isFinite(total) ? money(total) : "";
+    if (kept && !kept.welcomed) {
+      if (hasEmail) await welcome(m, plan, paid);
+      await Store.updateRow(m.id, { welcomed: true });
+    }
     if (kept && !kept.told) {
       const again = others.filter((x) => x.id !== m.id);
       if (buyer && !others.some((x) => x.id === m.id)) others.push(m);
@@ -274,12 +308,14 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
         `New member: ${plan.name}, ${nameOf(m) || m.email}`,
         {
           title: `New ${plan.name} member`,
-          intro: again.length
-            ? `${nameOf(m) || "Someone"} has joined ${plan.name}. They are already a member (${again.map((x) => planOf(x)?.name ?? x.plan).join(", ")}), so check they meant to join twice.`
-            : `${nameOf(m) || "Someone"} has joined ${plan.name} online. Acuity took the first weekly payment and emailed them their code.`,
+          intro: `${
+            again.length
+              ? `${nameOf(m) || "Someone"} has joined ${plan.name}. They are already a member (${again.map((x) => planOf(x)?.name ?? x.plan).join(", ")}), so check they meant to join twice.`
+              : `${nameOf(m) || "Someone"} has joined ${plan.name} online${paid ? ` and paid ${paid} today` : ""}.`
+          } ${hasEmail ? "We’ve emailed them their code and how the membership works." : "There’s no email on the order, so please give them their code yourself."}`,
           rows: memberRows(m),
           after: ["Acuity bills them every week until the membership is cancelled. Their sessions reset each week."],
-          button: { href: `${SITE()}/api/gift/unfinished/members`, label: "See your members" },
+          buttons: [[`${SITE()}/api/gift/unfinished/members`, "See your members"]],
         },
         m.email,
       );
@@ -450,8 +486,8 @@ async function studioStopped(m: Member, ended: number) {
       ],
       after: [
         left
-          ? "This is before the end of their minimum term. Please contact them: if a payment failed, they can update their card from the link in Acuity’s email, or you can reactivate it in Acuity (Clients, then the client, then Subscriptions)."
-          : "Their minimum term was complete. If they didn’t mean to stop, they can update their card from the link in Acuity’s email, or you can reactivate it in Acuity.",
+          ? "This is before the end of their minimum term. Please contact them. If a payment failed, send them their subscription page from Acuity so they can update their card (Subscribers, then the member, then Client’s Page), or reactivate it there yourself."
+          : "Their minimum term was complete. If they didn’t mean to stop, send them their subscription page from Acuity so they can update their card (Subscribers, then the member, then Client’s Page), or reactivate it there yourself.",
       ],
     },
     m.email,
@@ -478,13 +514,12 @@ async function studioStillToCancel(m: Member, paidUntil: number) {
 async function memberEnded(m: Member) {
   if (!EMAIL.test(m.email)) return;
   const plan = planOf(m);
-  const { html, text: plain } = letter({
+  await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} membership has ended`.replace(/\s+/g, " "), {
     title: "Your membership has ended",
     intro: `Hi ${m.firstName || "there"}, as you asked, your ${plan?.name ?? "StretchFLEX"} membership has now ended and you won’t be charged again. Thank you for being a member.`,
     after: ["You’re welcome back any time: book a session, or join again from our membership page. Questions? Call us on 0432 569 077 or email info@stretchflex.au."],
-    button: { href: `${SITE()}/membership`, label: "See memberships" },
+    buttons: [[`${SITE()}/membership`, "See memberships"]],
   });
-  await sendMail({ to: m.email, subject: `Your StretchFLEX ${plan?.name ?? ""} membership has ended`.replace(/\s+/g, " "), html, text: plain, replyTo: STUDIO });
 }
 
 /* ───────────────────────────── the Join page ───────────────────────────── */
@@ -549,13 +584,18 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (theirs) {
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${code}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
-      const { html, text: plain } = letter({
-        title: "Your sign-in code",
-        intro: `Here is your code to sign in and see your StretchFLEX bookings. It works for ${CODE_MINUTES} minutes.`,
-        rows: [["Code", code]],
-        after: ["Didn’t ask for it? You can ignore this email: nobody can sign in without the code."],
-      });
-      await sendMail({ to: email, subject: `${code} is your StretchFLEX sign-in code`, html, text: plain, replyTo: STUDIO });
+      await tellMember(
+        email,
+        `${code} is your StretchFLEX sign-in code`,
+        {
+          title: "Your sign-in code",
+          big: { label: "Enter this code", value: code },
+          intro: `Here is your code to sign in and see your StretchFLEX bookings. It works for ${CODE_MINUTES} minutes.`,
+          after: ["Please don’t share this code with anyone. Didn’t ask for it? You can ignore this email: nobody can sign in without the code."],
+          why: "You're receiving this because someone asked to sign in at stretchflex.au with this email address.",
+        },
+        false,
+      );
     }
     return ok({ sent: true });
   }
@@ -626,7 +666,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     );
     // Saved only once the studio has been told: if that email fails, nothing is recorded and the member's next try sends it.
     await Store.updateRow(m.id, { status: "cancel-requested", cancelRequestedAt: at, updatedAt: at });
-    const { html, text: plain } = letter({
+    await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} cancellation`.replace(/\s+/g, " "), {
       title: "We’ve got your cancellation",
       intro: `Hi ${m.firstName || "there"}, we’ve received your request to cancel your ${plan?.name ?? "StretchFLEX"} membership.`,
       rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Ends", endsText]],
@@ -634,8 +674,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
         "Your membership ends at the end of your current week, and you won’t be charged after that. You can still use any sessions left this week.",
         "Changed your mind, or have a question? Call us on 0432 569 077 or email info@stretchflex.au.",
       ],
-    });
-    await sendMail({ to: m.email, subject: `Your StretchFLEX ${plan?.name ?? ""} cancellation`.replace(/\s+/g, " "), html, text: plain, replyTo: STUDIO }).catch((e) => console.error("cancel email", e));
+    }).catch((e) => console.error("cancel email", e));
     return ok(await memberView(email));
   }
 
