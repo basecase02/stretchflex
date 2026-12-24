@@ -91,19 +91,30 @@
   margin: -4px 0 12px;
 }
 
-/* Above Acuity's screen: the member card and the box to agree (Acuity has room for neither). */
+/* The page's own drawings (Draw in membership-join.tsx): one stroke, one size. */
+.mjoin__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* Above Acuity's screen: the member card, how it works and the box to agree (Acuity has room for none). */
 .mjoin__start {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr);
-  align-items: center;
-  gap: 8px clamp(16px, 2.6vw, 26px);
+  align-items: start;
+  gap: 0 clamp(16px, 2.6vw, 26px);
   padding: clamp(18px, 3vw, 28px) clamp(22px, 4vw, 44px);
   color: var(--navy);
 }
 
+/* On a wide screen the card and the heading are the grid's own items: the card stands on the left. */
+.mjoin__intro {
+  display: contents;
+}
+
 .mjoin__card {
-  grid-row: span 3;
-  align-self: start;
+  grid-row: span 4;
   margin: 0;
 }
 
@@ -115,18 +126,69 @@
   box-shadow: 0 12px 28px -18px rgb(6 49 78 / 0.55);
 }
 
-.mjoin__start .sq__alert {
-  margin: 0;
+.mjoin__lead {
+  display: grid;
+  gap: 4px;
 }
 
-/* How it works, in four lines, beside the card and above the box to agree. */
+.mjoin__title {
+  margin: 0;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: clamp(1.3rem, 2vw, 1.5rem);
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+
+.mjoin__sub {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+/* How it works, in four rows: what each is called, then what it means. */
 .mjoin__how {
   display: grid;
-  gap: 8px;
+  margin: 14px 0 0;
 }
 
-.mjoin__how .booking__label {
+.mjoin__how > div {
+  display: grid;
+  grid-template-columns: 8.4em minmax(0, 1fr);
+  gap: 0 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.mjoin__how dt {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.mjoin__how dt .mjoin__icon {
+  color: var(--blue);
+}
+
+.mjoin__how dd {
   margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.mjoin__agree {
+  margin-top: 6px;
+}
+
+.mjoin__start .sq__alert {
+  margin: 10px 0 0;
 }
 
 /* Acuity's part: its "Add to cart" screen, then its cart and payment. */
@@ -138,12 +200,13 @@
   border-top: 0;
 }
 
-/* The bar over Acuity's window, as on a browser: what this is, and that it's the secure part. */
+/* The bar over Acuity's window, as on a browser: that this is the secure part, and what it is for. */
 .mjoin__secure {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
   margin: 0;
   padding: 10px clamp(22px, 4vw, 44px);
   border-bottom: 1.5px solid var(--rule);
@@ -155,7 +218,47 @@
   text-transform: uppercase;
 }
 
-.mjoin__secure span:last-child {
+.mjoin__secure-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mjoin__secure-name .mjoin__icon {
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+}
+
+.mjoin__secure > span:last-child {
+  color: var(--ink-soft);
+}
+
+/* Under the bar, before paying: where the card details go, and who the studio is. */
+.mjoin__trust {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px clamp(18px, 3vw, 32px);
+  margin: 0;
+  padding: 12px clamp(22px, 4vw, 44px) 14px;
+  border-bottom: 1px solid var(--rule);
+  list-style: none;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.mjoin__trust li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.mjoin__trust .mjoin__icon {
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
   color: var(--blue);
 }
 
@@ -178,9 +281,10 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: clamp(36px, 8vw, 72px) 16px 16px;
+  padding: 28px 16px 16px;
   border: 0;
-  background: rgb(255 255 255 / 0.72);
+  /* Solid behind the note, so it never sits on Acuity's own heading; below it Acuity's screen shows through. */
+  background: linear-gradient(rgb(255 255 255 / 0.97) 0 96px, rgb(255 255 255 / 0.72) 190px);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
   font: inherit;
@@ -199,6 +303,11 @@
   font-size: 0.9rem;
   font-weight: 700;
   box-shadow: 0 12px 28px -16px rgb(6 49 78 / 0.7);
+}
+
+.mjoin__lock-note .mjoin__icon {
+  width: 18px;
+  height: 18px;
 }
 
 .mjoin__lock:focus-visible .mjoin__lock-note {
@@ -296,24 +405,64 @@
     margin-inline: 12px;
   }
 
-  /* The card above the box to agree, so the sentence has the whole width. */
+  /* One column: the card beside the heading, then each fact with its meaning under it, so every
+     line has the whole width. */
   .mjoin__start {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-    padding: 16px;
+    padding: 18px 16px 16px;
+  }
+
+  .mjoin__intro {
+    display: grid;
+    grid-template-columns: clamp(96px, 30vw, 120px) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
   }
 
   .mjoin__card {
     grid-row: auto;
-    width: 132px;
+  }
+
+  .mjoin__how {
+    margin-top: 14px;
+  }
+
+  .mjoin__how > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 9px 0;
+  }
+
+  .mjoin__how dt {
+    font-size: 0.95rem;
+  }
+
+  /* Under its name, past the drawing. */
+  .mjoin__how dd {
+    padding-left: 28px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+  .mjoin__agree {
+    margin-top: 4px;
   }
 
   .mjoin__start .sq__agree {
-    padding: 12px;
+    padding: 14px 12px;
   }
 
   .mjoin__start .sq__check {
-    font-size: 0.86rem;
+    font-size: 0.88rem;
+  }
+
+  .mjoin__secure {
+    padding-inline: 16px;
+  }
+
+  .mjoin__trust {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 16px 14px;
   }
 
   .mjoin__book .btn {
@@ -330,5 +479,11 @@
 
   .mjoin__plan .btn {
     padding: 0 16px;
+  }
+}
+
+@media (max-width: 419.98px) {
+  .mjoin__secure > span:last-child {
+    display: none;
   }
 }

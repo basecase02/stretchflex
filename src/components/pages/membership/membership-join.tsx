@@ -3,10 +3,9 @@
 import "@/styles/booking.css";
 import "@/styles/membership-join.css";
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
-import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Plan } from "@/content/memberships";
-import { MemberFacts } from "./member-facts";
-import { BOOKABLE, INTRO_SESSION, PHONE } from "@/content/site";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Fact, type Plan } from "@/content/memberships";
+import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE } from "@/content/site";
 import { finishJoin, JOIN_STEP, saveJoin } from "@/lib/join-visit";
 import { ASKING_TYPES } from "@/lib/session-questions";
 import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/lib/track";
@@ -22,6 +21,65 @@ const ACUITY_SHOP = (product: number) => `https://app.acuityscheduling.com/catal
 const PENDING_KEY = "stretchflex-questions";
 
 const STEPS = ["Your membership", "Details and payment", "Book your sessions"];
+
+/** The page's own small drawings: one stroke, one size, so the facts and the checkout read as one set. */
+type Drawing = Fact["key"] | "lock" | "shield" | "pin" | "up";
+const DRAWINGS: Record<Drawing, ReactNode> = {
+  // The same charge, again and again.
+  debit: (
+    <>
+      <path d="M17 3.5l3.5 3.5L17 10.5" />
+      <path d="M3.5 11.5V10a3 3 0 0 1 3-3h14" />
+      <path d="M7 20.5L3.5 17 7 13.5" />
+      <path d="M20.5 12.5V14a3 3 0 0 1-3 3h-14" />
+    </>
+  ),
+  book: (
+    <>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+      <path d="M8 3v4M16 3v4M3.5 10.5h17" />
+    </>
+  ),
+  pause: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M10 9v6M14 9v6" />
+    </>
+  ),
+  cancel: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="5" y="10.5" width="14" height="10" rx="2.5" />
+      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7 2.8V11c0 4.3-2.8 7.9-7 9.5C7.8 18.9 5 15.3 5 11V5.8L12 3z" />
+      <path d="M9 11.8l2.2 2.2L15.2 10" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M12 21s-6.5-5.4-6.5-10.4a6.5 6.5 0 0 1 13 0C18.5 15.6 12 21 12 21z" />
+      <circle cx="12" cy="10.5" r="2.3" />
+    </>
+  ),
+  up: <path d="M12 19V5.5M6.5 11L12 5.5l5.5 5.5" />,
+};
+
+function Draw({ name }: { name: Drawing }) {
+  return (
+    <svg className="mjoin__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {DRAWINGS[name]}
+    </svg>
+  );
+}
 
 const saleOf = (plan: Plan): Sale => ({ id: `membership-${plan.slug}`, name: `Membership: ${plan.name}`, value: plan.weekly });
 
@@ -312,15 +370,29 @@ export function MembershipJoin() {
                    (name, price, sessions, minimum term, terms link). Acuity has no place for a picture
                    or a box to agree, so those two sit here, just above it. */
                 <div className="mjoin__start">
-                  <p className="mjoin__card">
-                    <Image src={`/images/membership/${plan.slug}-card-front.webp`} alt={`${plan.name} member card`} width={1040} height={656} sizes="(min-width: 720px) 168px, 112px" priority />
-                  </p>
+                  {/* The member card beside the heading on a phone; on a wider screen the card stands alone on the left. */}
+                  <div className="mjoin__intro">
+                    <p className="mjoin__card">
+                      <Image src={`/images/membership/${plan.slug}-card-front.webp`} alt={`${plan.name} member card`} width={1040} height={656} sizes="(min-width: 720px) 168px, 120px" priority />
+                    </p>
+                    <div className="mjoin__lead">
+                      <h2 className="mjoin__title">How it works</h2>
+                      <p className="mjoin__sub">Four things to know before you join.</p>
+                    </div>
+                  </div>
                   {/* What Acuity's own details don't say in so many words: the card is charged by itself each
                       week, members book their own sessions, and how the hold and cancelling work. */}
-                  <div className="mjoin__how">
-                    <p className="booking__label">How it works</p>
-                    <MemberFacts facts={factsOf(plan, true)} />
-                  </div>
+                  <dl className="mjoin__how">
+                    {factsOf(plan, true).map((fact) => (
+                      <div key={fact.key}>
+                        <dt>
+                          <Draw name={fact.key} />
+                          {fact.label}
+                        </dt>
+                        <dd>{fact.text}</dd>
+                      </div>
+                    ))}
+                  </dl>
                   <div className="sq__agree mjoin__agree">
                     <label className={`sq__check${missing && !agreed ? " sq__q--missing" : ""}`}>
                       <input ref={agree} type="checkbox" checked={agreed} onChange={(e) => onAgree(e.target.checked)} />
@@ -352,9 +424,27 @@ export function MembershipJoin() {
 
               <div className={`mjoin__pay${agreed || joined ? "" : " is-locked"}`} ref={pay}>
                 <p className="mjoin__secure">
+                  <span className="mjoin__secure-name">
+                    <Draw name="lock" />
+                    Secure checkout
+                  </span>
                   <span>Membership sign up</span>
-                  <span>Secure checkout</span>
                 </p>
+                {/* Before paying: where the card details go, and who the studio is (privacy policy, section 1; the terms' first line). */}
+                {joined ? null : (
+                  <ul className="mjoin__trust">
+                    <li>
+                      <Draw name="shield" />
+                      <span>Card details go straight to our payment provider. We never see or store them.</span>
+                    </li>
+                    <li>
+                      <Draw name="pin" />
+                      <span>
+                        StretchFLEX is operated by {COMPANY.name}, ABN {COMPANY.abn}. {ADDRESS}.
+                      </span>
+                    </li>
+                  </ul>
+                )}
                 <div className="mjoin__window">
                   <iframe
                     key={frameKey}
@@ -372,7 +462,8 @@ export function MembershipJoin() {
                   {!agreed && !joined ? (
                     <button type="button" className="mjoin__lock" onClick={askToAgree}>
                       <span className="mjoin__lock-note">
-                        <span aria-hidden="true">↑</span> Tick the box above to continue
+                        <Draw name="up" />
+                        Tick the box above to continue
                       </span>
                     </button>
                   ) : null}
