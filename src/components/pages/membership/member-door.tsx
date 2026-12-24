@@ -14,9 +14,6 @@ export function MemberDoor() {
       <div className="wrap booking__wrap">
         <div className="booking__frame mdoor__frame">
           <div className="mdoor__side">
-            <p className="mdoor__no" aria-hidden="true">
-              01
-            </p>
             <h2 id="mdoor-title" className="pick__title">
               Are you a member?
             </h2>
@@ -26,9 +23,6 @@ export function MemberDoor() {
             </a>
           </div>
           <div className="mdoor__side">
-            <p className="mdoor__no" aria-hidden="true">
-              02
-            </p>
             <h2 className="pick__title">Not a member yet?</h2>
             <MemberFacts facts={factsOf()} />
             <a className="btn btn--caps mdoor__go" href="/membership">

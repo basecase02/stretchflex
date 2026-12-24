@@ -21,20 +21,6 @@
   margin: 0;
 }
 
-/* The small numbers beside each choice: 01, 02, 03. */
-.mdoor__no {
-  margin: 0;
-  color: var(--blue);
-  font-family: var(--font-display), "Arial Black", sans-serif;
-  font-size: 0.95rem;
-  line-height: 1;
-  letter-spacing: 0.08em;
-}
-
-.macc--sign .mdoor__no {
-  margin-bottom: -6px;
-}
-
 .macc__ways {
   margin: 4px 0 0;
   padding: 0;
@@ -43,10 +29,6 @@
 }
 
 .macc__ways li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 12px;
   padding: 12px 0;
   border-bottom: 1.5px solid var(--rule);
   font-size: 0.95rem;

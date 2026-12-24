@@ -182,9 +182,6 @@ export function MemberAccount() {
             >
               {phase === "email" ? (
                 <>
-                  <p className="mdoor__no" aria-hidden="true">
-                    01
-                  </p>
                   <h2 className="macc__title">Member log in</h2>
                   <p className="macc__lead">Use the email you booked or joined with. We’ll email you a 6-digit code. No password needed.</p>
                   <label className="bf__field">
@@ -252,18 +249,12 @@ export function MemberAccount() {
               ) : (
                 <ul className="macc__ways">
                   <li>
-                    <span className="mdoor__no" aria-hidden="true">
-                      02
-                    </span>
                     <span>
                       <strong>New here?</strong>
                       <a href="/membership">See memberships and join</a>
                     </span>
                   </li>
                   <li>
-                    <span className="mdoor__no" aria-hidden="true">
-                      03
-                    </span>
                     <span>
                       <strong>One booking, no membership?</strong>
                       <a href={TRACK_URL}>{TRACK_LABEL}</a>
