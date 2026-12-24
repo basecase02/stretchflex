@@ -310,8 +310,11 @@ export async function saveUnfinished(id: string, fields: Record<string, unknown>
 
 export type Unfinished = {
   id: string; firstName?: string; lastName?: string; phone?: string; email?: string; time?: string; device?: string;
-  /** The session's id in BOOKABLE, and how far the visit got (VISIT_STEP, src/lib/booking-visit.ts). */
-  session?: string; step?: number;
+  /**
+   * The session's id in BOOKABLE, and how far the visit got (VISIT_STEP, src/lib/booking-visit.ts).
+   * `v` 2: numbered from the session list (from 24 December 2026); without it, from "time" (stepNumber).
+   */
+  session?: string; step?: number; v?: number;
   booked?: string; contacted?: string; updatedAt: string; expires: number;
 };
 
@@ -324,6 +327,30 @@ export async function allUnfinished(): Promise<Unfinished[]> {
       new ScanCommand({ TableName: env("UNFINISHED_TABLE"), FilterExpression: "attribute_exists(#n)", ExpressionAttributeNames: { "#n": "n" }, ExclusiveStartKey: start }),
     );
     out.push(...((r.Items as Unfinished[]) ?? []));
+    start = r.LastEvaluatedKey;
+  } while (start);
+  return out;
+}
+
+/**
+ * Who made each Acuity booking the studio's page has looked up ("client", "studio" or "website"),
+ * by appointment id. Acuity's list of bookings leaves it out, so each is looked up once and kept
+ * in rows made#<id> (./unfinished-page.ts).
+ */
+export async function madeKnown(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  let start: Record<string, any> | undefined;
+  do {
+    const r = await db.send(
+      new ScanCommand({
+        TableName: env("UNFINISHED_TABLE"),
+        FilterExpression: "begins_with(#id, :made)",
+        ExpressionAttributeNames: { "#id": "id" },
+        ExpressionAttributeValues: { ":made": "made#" },
+        ExclusiveStartKey: start,
+      }),
+    );
+    for (const i of r.Items ?? []) out.set(String(i.id).slice(5), String(i.by ?? ""));
     start = r.LastEvaluatedKey;
   } while (start);
   return out;

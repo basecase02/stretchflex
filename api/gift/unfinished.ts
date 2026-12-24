@@ -4,7 +4,7 @@
 // if the client never pays. Acuity itself keeps
 // nothing until a booking is paid.
 //
-//   { id, n, session, time, step, device, firstName, lastName, phone, email } → saved, the latest `n` wins
+//   { id, n, v, session, time, step, device, firstName, lastName, phone, email } → saved, the latest `n` wins
 //   { id, booked: "<Acuity appointment id>" }                   → this one was finished
 //
 // `id` is a random number the page makes up for each visitor's booking. Nothing
@@ -41,8 +41,11 @@ export async function saveDetails(raw: string): Promise<Result> {
   }
 
   const n = Number(input.n);
-  const step = Number(input.step);
-  if (!Number.isSafeInteger(n) || n < 1 || ![1, 2, 3, 4].includes(step)) return bad;
+  // From 24 December 2026 the page sends `v: 2`, numbering from the session list (VISIT_STEP).
+  // A page opened before then (still open in a tab) numbers from "time": moved up two to match.
+  const v2 = Number(input.v) === 2;
+  const step = Number(input.step) + (v2 ? 0 : 2);
+  if (!Number.isSafeInteger(n) || n < 1 || !(v2 ? [1, 2, 3, 4, 5, 6] : [3, 4, 5, 6]).includes(step)) return bad;
   const fields = {
     firstName: clean(input.firstName, 60),
     lastName: clean(input.lastName, 60),
@@ -50,6 +53,7 @@ export async function saveDetails(raw: string): Promise<Result> {
     email: clean(input.email, 120),
     session: BOOKABLE.some((s) => s.id === input.session) ? String(input.session) : "",
     step,
+    v: 2,
     device: input.device === "phone" ? "phone" : "computer",
     time: clean(input.time, 30),
     updatedAt: now.toISOString(),

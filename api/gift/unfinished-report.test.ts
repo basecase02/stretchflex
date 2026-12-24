@@ -2,7 +2,7 @@
 // Run: npm run test:unfinished
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { STEPS, studioReport, type Appointment } from "./unfinished-report";
+import { bookingList, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
 import type { Unfinished } from "./services";
 
 const NOW = Date.parse("2027-01-10T03:00:00Z");
@@ -88,12 +88,74 @@ test("contacted after their visit: under Contacted; a newer visit after that is 
   assert.deepEqual(names(again, "contact"), ["Jo Client"]);
 });
 
-test("the funnel: how many reached each step, and where they left", () => {
-  const r = report([visit(60, { step: 1, email: "a@x.com", phone: "" }), visit(60, { step: 2, email: "b@x.com", phone: "" }), visit(60, { step: 4, email: "c@x.com", phone: "" }), visit(60, { step: 4, email: "d@x.com", phone: "", booked: "1832050001" })]);
-  assert.deepEqual(STEPS.map((s) => s.step), [1, 2, 3, 4]);
-  assert.deepEqual(r.reached, [4, 3, 2, 2]);
-  assert.deepEqual(r.left, [1, 1, 0, 1]);
+test("the funnel: how many reached each step, and where they left (the session list, male or female, time, details, payment)", () => {
+  const none = { firstName: "", lastName: "", email: "", phone: "", v: 2 };
+  const r = report([
+    visit(60, { ...none, step: 1, session: "", time: "" }),
+    visit(60, { ...none, step: 2, time: "" }),
+    visit(60, { ...none, step: 3, time: "" }),
+    visit(60, { v: 2, step: 4, email: "a@x.com", phone: "" }),
+    visit(60, { v: 2, step: 5, email: "b@x.com", phone: "" }),
+    visit(60, { v: 2, step: 6, email: "c@x.com", phone: "" }),
+    visit(60, { v: 2, step: 6, email: "d@x.com", phone: "", booked: "1832050001" }),
+  ]);
+  if (TRACKS_START) {
+    assert.deepEqual(STEPS.map((s) => s.name), ["Choosing a session", "Male or female", "Choosing a time", "Typing their details", "Payment"]);
+    assert.deepEqual(r.reached, [7, 6, 5, 4, 3]);
+    assert.deepEqual(r.left, [1, 1, 1, 1, 2]);
+  } else {
+    // The live page doesn't save the first two yet: they aren't shown, and the steps start at Choosing a time.
+    assert.deepEqual(STEPS.map((s) => s.name), ["Choosing a time", "Typing their details", "Payment"]);
+    assert.deepEqual(r.reached, [5, 4, 3]);
+    assert.deepEqual(r.left, [1, 1, 2]);
+  }
   assert.equal(r.booked, 1);
+  // Acuity's "Your information" (5) and its card form (6) are the one step, Payment.
+  assert.deepEqual(r.people.map((p) => stepOf(p).name).sort(), ["Payment", "Payment", "Typing their details"]);
+});
+
+test("visits saved before 24 December 2026 (numbered from Choosing a time) are moved up to match", () => {
+  const r = report([visit(60, { step: 1, email: "a@x.com", phone: "" }), visit(60, { step: 2, email: "b@x.com", phone: "" }), visit(60, { step: 4, email: "c@x.com", phone: "" }), visit(60, { step: 4, email: "d@x.com", phone: "", booked: "1832050001" })]);
+  assert.deepEqual(r.reached, TRACKS_START ? [4, 4, 4, 3, 2] : [4, 3, 2]);
+  assert.deepEqual(r.left, TRACKS_START ? [0, 0, 1, 1, 1] : [1, 1, 1]);
+  assert.deepEqual(r.people.map((p) => stepOf(p).name), ["Choosing a time", "Typing their details", "Payment"]);
+});
+
+test("Basecase's own tests are left out of the list and the numbers", () => {
+  const r = report([visit(60, { firstName: "Basecasetest1", lastName: "Test" }), visit(60, { firstName: "Probe", lastName: "Basecasetest1" }), visit(60, { email: "info@basecasetech.com.au", phone: "" }), visit(60, { firstName: "asdas", lastName: "test", email: "a@x.com" })]);
+  assert.equal(r.people.length, 0);
+  assert.equal(r.visits, 0);
+});
+
+test("the page's booked message lost (a phone closing the tab): Acuity's booking made just then counts it as booked", () => {
+  const made = new Date(NOW - 57 * MIN).toISOString();
+  const r = report([visit(60, { v: 2, step: 6 })], [{ id: 1, email: "jo@example.com", datetimeCreated: made }]);
+  assert.equal(r.people.length, 0);
+  assert.equal(r.booked, 1);
+  // …but not one the studio made for them (they rang after giving up): that's Booked since.
+  const rang = studioReport([visit(60, { v: 2, step: 6 })], NOW, 30, [{ id: 2, email: "jo@example.com", datetimeCreated: made }], new Map([["2", "studio"]]));
+  assert.equal(rang.booked, 0);
+  assert.deepEqual(rang.people.map((p) => p.tab), ["later"]);
+  // A cancelled booking still says they booked on this visit; it doesn't count as Booked since.
+  const gone = report([visit(60, { v: 2, step: 6 })], [{ id: 3, email: "jo@example.com", datetimeCreated: made, canceled: true }]);
+  assert.equal(gone.booked, 1);
+});
+
+test("bookings: how each was made, newest first, tests and older ones left out", () => {
+  const at = (ago: number) => new Date(NOW - ago * MIN).toISOString();
+  const list: Appointment[] = [
+    { id: 11, firstName: "Ana", email: "ana@x.com", datetimeCreated: at(300) },
+    { id: 12, firstName: "Ben", email: "ben@x.com", datetimeCreated: at(200) },
+    { id: 13, firstName: "Cal", email: "cal@x.com", datetimeCreated: at(100) },
+    { id: 14, firstName: "Dee", email: "dee@x.com", datetimeCreated: at(50) },
+    { id: 15, firstName: "Eve", email: "eve@x.com", datetimeCreated: at(40) },
+    { id: 16, firstName: "Basecasetest1", email: "info@basecasetech.com.au", datetimeCreated: at(30) },
+    { id: 17, firstName: "Old", email: "old@x.com", datetimeCreated: at(40 * 24 * 60) },
+  ];
+  const made = new Map([["11", "client"], ["12", "client"], ["13", "studio"], ["15", "client"]]);
+  const visits = [visit(300, { booked: "11", email: "ana@x.com" }), visit(42, { v: 2, step: 6, email: "eve@x.com", phone: "" })];
+  const b = bookingList(list, made, visits, NOW, 30);
+  assert.deepEqual(b.map((x) => `${x.firstName} ${x.how || "?"} ${x.who}`), ["Eve Website online", "Dee ? online", "Cal Studio studio", "Ben Acuity page online", "Ana Website online"]);
 });
 
 test("older than the range chosen, or past its year: not listed", () => {
