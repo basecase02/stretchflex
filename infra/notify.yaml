@@ -67,6 +67,11 @@ Parameters:
     Default: "yes"
     AllowedValues: ["yes", "no"]
     Description: yes = the studio gets one email a day from 5 pm Perth with every session booked for tomorrow (its day-before reminder).
+  FollowUps:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: yes = a client gets a follow-up 2 hours after a session (9 am to 7 pm Perth, at most once every 28 days) with their next booking or a Book button, a Google review link, and an unsubscribe link.
   Running:
     Type: String
     Default: "no"
@@ -183,6 +188,7 @@ Resources:
           WEBSITE_SENDS_NEW: !Ref WebsiteSendsNew
           WEBSITE_HOLDS: !Ref WebsiteHolds
           STUDIO_TOMORROW: !Ref StudioTomorrow
+          FOLLOW_UPS: !Ref FollowUps
           WEBHOOK_URL: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/acuity
           ASSET_BASE: !Sub https://${NotifyApi}.execute-api.${AWS::Region}.amazonaws.com/email
           METRIC_NAMESPACE: !Sub StretchFLEX/${Stage}-notify
@@ -217,6 +223,21 @@ Resources:
     Properties:
       ApiId: !Ref NotifyApi
       RouteKey: GET /email/logo.png
+      Target: !Sub integrations/${NotifyIntegration}
+
+  # The follow-up's unsubscribe link: GET shows a button, POST (it, or a mail app's one-click) opts out.
+  NotifyUnsubscribeRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref NotifyApi
+      RouteKey: GET /email/unsubscribe
+      Target: !Sub integrations/${NotifyIntegration}
+
+  NotifyUnsubscribePostRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref NotifyApi
+      RouteKey: POST /email/unsubscribe
       Target: !Sub integrations/${NotifyIntegration}
 
   NotifyStage:

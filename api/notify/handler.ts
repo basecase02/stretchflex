@@ -5,6 +5,7 @@
 //   by the schedules         { action: "check" }        every 10 minutes: compare Acuity with what we know
 //                            { action: "daily" }        7 am Perth: yesterday's summary
 //                            { action: "webhooks" }     every hour: are Acuity's webhooks still on?
+//   by a client              HTTP GET/POST /email/unsubscribe  the follow-up's unsubscribe link (GET shows a button, POST opts out)
 //   by itself                { action: "follow-up", id, at }  a booking waiting for its therapist, looked at again when the wait ends
 //   by hand                  { action: "seed" }         first run: remember every booking, email nothing
 //                            { action: "booking", id }  look at one booking now
@@ -13,8 +14,8 @@
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { daily, emailLog, followUp, processAppointment, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
-import { testMark } from "./emails";
+import { daily, emailLog, followUp, processAppointment, unsubscribe, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { testMark, unsubscribePage } from "./emails";
 import { LOGO_PNG } from "./logo";
 import { dynamoStore } from "./store";
 
@@ -67,6 +68,8 @@ const cfg = (): Config => ({
   websiteSendsNew: env("WEBSITE_SENDS_NEW") !== "no",
   websiteHolds: env("WEBSITE_HOLDS") !== "no",
   studioTomorrow: env("STUDIO_TOMORROW") !== "no",
+  followUps: env("FOLLOW_UPS") === "yes",
+  unsubscribeBase: env("ASSET_BASE") || undefined,
   webhookUrl: env("WEBHOOK_URL"),
   siteOrigin: env("SITE_ORIGIN") || undefined,
   maxAttempts: Number(env("MAX_ATTEMPTS") || 5),
@@ -92,6 +95,7 @@ export const deps = (): Deps => ({
         Destination: { ToAddresses: m.to, BccAddresses: m.bcc.length ? m.bcc : undefined },
         ReplyToAddresses: m.replyTo ? [m.replyTo] : undefined,
         Content: { Simple: { Subject: { Data: [env("SUBJECT_PREFIX").trim(), m.subject].filter(Boolean).join(" "), Charset: "UTF-8" }, Body: { Text: { Data: m.text, Charset: "UTF-8" }, Html: { Data: m.html, Charset: "UTF-8" } },
+            Headers: m.headers?.length ? m.headers.map((h) => ({ Name: h.name, Value: h.value })) : undefined,
             Attachments: m.attachments?.length
               ? m.attachments.map((x) => ({ FileName: x.name, ContentType: x.type, RawContent: Buffer.from(x.content, "utf8"), ContentDisposition: "ATTACHMENT" as const }))
               : undefined,
@@ -110,7 +114,7 @@ export const deps = (): Deps => ({
   log: { info: (...a) => console.log(...a), error: (...a) => console.error(...a) },
 });
 
-type HttpEvent = { requestContext?: { http?: { method?: string; path?: string } }; rawPath?: string; headers?: Record<string, string | undefined>; body?: string; isBase64Encoded?: boolean };
+type HttpEvent = { requestContext?: { http?: { method?: string; path?: string } }; rawPath?: string; rawQueryString?: string; headers?: Record<string, string | undefined>; body?: string; isBase64Encoded?: boolean };
 type SnsEvent = { Records: { Sns?: { Message?: string } }[] };
 type Action = { action: string; id?: string | number; key?: string; at?: number };
 
@@ -136,6 +140,13 @@ export async function handler(event: HttpEvent | SnsEvent | Action) {
     const reply = (status: number, body: Record<string, unknown>) => ({ statusCode: status, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (method === "GET" && /\/email\/logo\.png$/.test(path))
       return { statusCode: 200, headers: { "content-type": "image/png", "cache-control": "public, max-age=31536000, immutable" }, body: LOGO_PNG, isBase64Encoded: true };
+    if (/\/email\/unsubscribe$/.test(path) && (method === "GET" || method === "POST")) {
+      // GET shows a button; POST (the button, or a mail app's one-click unsubscribe) opts out.
+      const q = new URLSearchParams(event.rawQueryString ?? "");
+      const state = await unsubscribe(d, q.get("h") ?? "", q.get("t") ?? "", method === "POST");
+      const query = new URLSearchParams({ h: q.get("h") ?? "", t: q.get("t") ?? "" }).toString();
+      return { statusCode: state === "bad" ? 400 : 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" }, body: unsubscribePage(state, query) };
+    }
     if (method !== "POST" || !/\/acuity$/.test(path)) return reply(404, { error: "not found" });
     const body = event.isBase64Encoded ? Buffer.from(event.body ?? "", "base64").toString("utf8") : event.body ?? "";
     const signature = Object.entries(event.headers ?? {}).find(([k]) => k.toLowerCase() === "x-acuity-signature")?.[1] ?? "";

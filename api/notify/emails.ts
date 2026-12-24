@@ -113,8 +113,12 @@ function googleCalendar(a: Appt, therapist: string) {
   return `https://calendar.google.com/calendar/render?${q}`;
 }
 
-/** An .ics for Apple Calendar and Outlook. The same UID with a higher SEQUENCE updates it after a change. */
-export function icsFile(a: Appt, therapist: string, sequence = 0): Attachment {
+/**
+ * An .ics for Apple Calendar and Outlook. The same UID with a higher SEQUENCE updates it after a change.
+ * `cancelled`: the same event, cancelled (METHOD:CANCEL, which RFC 5546 gives for taking back a
+ * published event), so opening it takes the session out of the calendar it was added to.
+ */
+export function icsFile(a: Appt, therapist: string, sequence = 0, cancelled = false): Attachment {
   const start = when(a.datetime);
   const f = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const txt = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
@@ -124,9 +128,10 @@ export function icsFile(a: Appt, therapist: string, sequence = 0): Attachment {
     "VERSION:2.0",
     "PRODID:-//StretchFLEX//Bookings//EN",
     "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
+    cancelled ? "METHOD:CANCEL" : "METHOD:PUBLISH",
     "BEGIN:VEVENT",
     `UID:acuity-${a.id}@stretchflex.au`,
+    ...(cancelled ? ["ORGANIZER;CN=StretchFLEX:mailto:info@stretchflex.au"] : []),
     `SEQUENCE:${sequence}`,
     `DTSTAMP:${f(Date.now())}`,
     `DTSTART:${f(start)}`,
@@ -135,16 +140,13 @@ export function icsFile(a: Appt, therapist: string, sequence = 0): Attachment {
     `LOCATION:${txt(ADDRESS)}`,
     `DESCRIPTION:${txt([therapist ? `With ${therapist}.` : "", "Bring a clean pair of socks.", manage(a) ? `Reschedule or cancel: ${manage(a)}` : `Changes: ${PHONE.label}`].filter(Boolean).join("\n"))}`,
     ...(manage(a) ? [`URL:${manage(a)}`] : []),
-    "STATUS:CONFIRMED",
-    "BEGIN:VALARM",
-    "TRIGGER:-PT2H",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${txt(`${sessionName(a)} at StretchFLEX`)}`,
-    "END:VALARM",
+    cancelled ? "STATUS:CANCELLED" : "STATUS:CONFIRMED",
+    ...(cancelled ? [] : ["BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", `DESCRIPTION:${txt(`${sessionName(a)} at StretchFLEX`)}`, "END:VALARM"]),
     "END:VEVENT",
     "END:VCALENDAR",
   ];
-  return { name: "stretchflex-booking.ics", type: "text/calendar; charset=utf-8; method=PUBLISH", content: lines.map(fold).join("\r\n") + "\r\n" };
+  const method = cancelled ? "CANCEL" : "PUBLISH";
+  return { name: cancelled ? "stretchflex-cancelled.ics" : "stretchflex-booking.ics", type: `text/calendar; charset=utf-8; method=${method}`, content: lines.map(fold).join("\r\n") + "\r\n" };
 }
 
 /* ─────────────── Building blocks (HTML) ─────────────── */
@@ -155,7 +157,7 @@ function logo() {
   return `<span style="font-family:'Arial Black',Arial,sans-serif;font-size:24px;font-weight:900;font-style:italic;color:${BLUE};">Stretch</span><span style="font-family:'Arial Black',Arial,sans-serif;font-size:24px;font-weight:900;font-style:italic;color:${RED};">FLEX</span>`;
 }
 
-function page(o: { title: string; preheader: string; hero?: string; body: string; why: string }) {
+function page(o: { title: string; preheader: string; hero?: string; body: string; why: string; unsubscribe?: string }) {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>${esc(o.title)}</title>
@@ -188,7 +190,7 @@ ${o.body}
 <tr><td style="padding:20px 8px 0;font-family:${SANS};font-size:12px;line-height:19px;color:${SOFT};">
 StretchFLEX, ${esc(ADDRESS)}<br>
 <a href="${PHONE.href}" style="color:${SOFT};">${PHONE.label}</a> &nbsp;|&nbsp; <a href="mailto:info@stretchflex.au" style="color:${SOFT};">info@stretchflex.au</a> &nbsp;|&nbsp; <a href="${SITE_URL}" style="color:${SOFT};">stretchflex.au</a><br>
-${esc(o.why)}
+${esc(o.why)}${o.unsubscribe ? `<br><a href="${esc(o.unsubscribe)}" style="color:${SOFT};">Unsubscribe from these emails</a>` : ""}
 </td></tr>
 </table>
 </td></tr></table>
@@ -386,6 +388,7 @@ export function clientCancelled(a: Appt, c: Ctx): Mail {
       p(`Refunds follow our cancellation policy. ${esc(POLICY_TEXT.replace(/^Our cancellation policy: /, "In short: "))} <a href="${POLICY}" style="color:${BLUE};">Read the full policy</a>.`),
       rows([refRow(a, c)]),
       buttons([[BOOK, "Book another time"]]),
+      small("Added it to your calendar? Open the calendar file attached to cancel it there too."),
       p(`We hope to see you soon,<br>The StretchFLEX team`, "margin:10px 0 0;"),
     ].join("\n"),
     why: WHY_CLIENT,
@@ -400,11 +403,12 @@ export function clientCancelled(a: Appt, c: Ctx): Mail {
     `Refunds follow our cancellation policy: ${POLICY}`,
     "",
     `Book another time: ${BOOK}`,
+    "Added it to your calendar? Open the calendar file attached to cancel it there too.",
     "",
     "We hope to see you soon,",
     "The StretchFLEX team",
   ];
-  return { subject: `Cancelled: ${name}, ${t.short} at ${t.time}`, text: tidy(text), html };
+  return { subject: `Cancelled: ${name}, ${t.short} at ${t.time}`, text: tidy(text), html, attachments: [icsFile(a, c.therapist, (c.sequence ?? 0) + 1, true)] };
 }
 
 export function clientReminder(a: Appt, c: Ctx): Mail {
@@ -451,6 +455,65 @@ export function clientReminder(a: Appt, c: Ctx): Mail {
   ];
   const when2 = rel === "today" || rel === "tomorrow" ? rel[0].toUpperCase() + rel.slice(1) : t.short;
   return { subject: `${when2} at ${t.time}: ${name}`, text: tidy(text), html };
+}
+
+/** Google's "write a review" page for the studio (its place, as the site's reviews link has it). */
+export const REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJeVqjE9GlMioRGoEGr-Y4_WI";
+
+/**
+ * After a session: thanks, their next session or a way to book one, and a Google review. It promotes
+ * the studio, so it carries an unsubscribe link (Spam Act 2003). Who gets it, and when: followUps in ./notify.ts.
+ */
+export function clientFollowUp(a: Appt, c: Ctx, o: { next?: Appt; unsubscribe: string }): Mail {
+  const first = clean(a.firstName, 40);
+  const t = parts(a.datetime);
+  const name = sessionName(a);
+  const n = o.next ? parts(o.next.datetime) : null;
+  const nextLine = o.next && n ? `${sessionName(o.next)}, ${n.day} at ${n.time}` : "";
+  const html = page({
+    title: "Thanks for coming in",
+    preheader: n ? `See you ${n.day} at ${n.time}.` : "Booking your next session takes about a minute.",
+    hero: hero({ heading: first ? `Thanks for coming in, ${first}.` : "Thanks for coming in.", line: `${name} on ${t.day}${c.therapist ? `, with ${c.therapist}` : ""}.` }),
+    body: [
+      p("We hope you enjoyed your session."),
+      nextLine ? rows([["Your next session", nextLine]]) : p("When you're ready for the next one, booking online takes about a minute."),
+      nextLine ? "" : buttons([[BOOK, "Book your next session"]]),
+      p("Got a minute? A Google review helps other people in Perth find us."),
+      buttons([[REVIEW_URL, "Leave a Google review"]]),
+      p(`Thanks again,<br>The StretchFLEX team`, "margin:10px 0 0;"),
+    ].join("\n"),
+    why: "You're receiving this because you had a session at StretchFLEX.",
+    unsubscribe: o.unsubscribe,
+  });
+  const text = [
+    first ? `Thanks for coming in, ${first}.` : "Thanks for coming in.",
+    "",
+    `${name} on ${t.day}${c.therapist ? `, with ${c.therapist}` : ""}.`,
+    "We hope you enjoyed your session.",
+    "",
+    nextLine ? `Your next session: ${nextLine}.` : `Book your next session: ${BOOK}`,
+    "",
+    `Got a minute? A Google review helps other people in Perth find us: ${REVIEW_URL}`,
+    "",
+    "Thanks again,",
+    "The StretchFLEX team",
+    "",
+    `Unsubscribe from these emails: ${o.unsubscribe}`,
+  ];
+  return { subject: first ? `Thanks for coming in, ${first}` : "Thanks for coming in", text: tidy(text), html };
+}
+
+/** The page the unsubscribe link opens: a button to confirm (so a mail scanner opening the link changes nothing), then done. */
+export function unsubscribePage(state: "ok" | "done" | "bad", query: string): string {
+  const body =
+    state === "bad"
+      ? p(`This link doesn't work. To stop our emails, reply to any of them or call us on <a href="${PHONE.href}" style="color:${BLUE};">${PHONE.label}</a>.`)
+      : state === "done"
+        ? p("Done. You won't get follow-up emails from us again.") + small("Emails about sessions you book (confirmations, changes and reminders) still come, as they're about your bookings.")
+        : p("Stop follow-up emails from StretchFLEX?") +
+          small("Emails about sessions you book (confirmations, changes and reminders) still come.") +
+          `<form method="post" action="?${esc(query)}" style="margin:18px 0 0;"><button type="submit" style="font-family:${SANS};font-size:15px;font-weight:700;color:#ffffff;background:${BLUE};border:0;border-radius:999px;padding:12px 24px;cursor:pointer;">Unsubscribe</button></form>`;
+  return page({ title: "Unsubscribe", preheader: "", body, why: "" });
 }
 
 /* ─────────────── To the studio ─────────────── */

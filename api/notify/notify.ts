@@ -3,7 +3,7 @@
 // for its therapist (followUp), and from the check every 10 minutes (reconcile), which compares
 // Acuity with what we last knew and catches anything a webhook missed. Each email is written to the email log before it is sent, so it is sent once,
 // retried if sending fails, and its delivery is recorded when SES reports back.
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { SITE_URL } from "../../src/content/site";
 import { bookingToken } from "../booking-token";
 import * as T from "./emails";
@@ -24,6 +24,8 @@ export type EmailItem = {
   text: string;
   html: string;
   attachments?: T.Attachment[];
+  /** Extra mail headers (List-Unsubscribe on the follow-up). */
+  headers?: { name: string; value: string }[];
   status: Status;
   attempts: number;
   createdAt: string;
@@ -54,9 +56,12 @@ export interface Store {
   events(day: string): Promise<{ at: string; line: string }[]>;
   /** Every email logged under one key (a booking, an order, a self-test). */
   emails(pk: string): Promise<EmailItem[]>;
+  /** A mark kept per client, by a hash of their email: "optout" (no follow-ups), "followup" (when the last one went). */
+  clientMark(hash: string, mark: string): Promise<{ at: string } | null>;
+  setClientMark(hash: string, mark: string, at: string): Promise<void>;
 }
 
-export type Outgoing = { to: string[]; bcc: string[]; replyTo?: string; subject: string; text: string; html: string; kind: string; attachments?: T.Attachment[] };
+export type Outgoing = { to: string[]; bcc: string[]; replyTo?: string; subject: string; text: string; html: string; kind: string; attachments?: T.Attachment[]; headers?: { name: string; value: string }[] };
 
 export type Config = {
   /** The studio's inbox(es) for its notices. */
@@ -79,6 +84,10 @@ export type Config = {
   siteOrigin?: string;
   /** The studio's day-before reminder: one email with tomorrow's sessions, after TOMORROW_HOUR (Perth). */
   studioTomorrow?: boolean;
+  /** The client's follow-up after a session: thanks, their next booking or a way to book, a Google review. */
+  followUps?: boolean;
+  /** Where the unsubscribe page is served (https://…/email, which has GET and POST /unsubscribe). */
+  unsubscribeBase?: string;
   maxAttempts: number;
 };
 
@@ -138,7 +147,7 @@ export async function sendItem(d: Deps, pk: string, sk: string): Promise<"sent" 
   const item = await d.store.claim(pk, sk, iso(now), iso(now - 10 * 60_000), d.cfg.maxAttempts);
   if (!item) return "skipped";
   try {
-    const id = await d.send({ to: item.to, bcc: item.bcc, replyTo: item.replyTo, subject: item.subject, text: item.text, html: item.html, kind: item.kind, attachments: item.attachments });
+    const id = await d.send({ to: item.to, bcc: item.bcc, replyTo: item.replyTo, subject: item.subject, text: item.text, html: item.html, kind: item.kind, attachments: item.attachments, headers: item.headers });
     await d.store.sent(pk, sk, id, iso(d.now()));
     d.metric("EmailSent");
     return "sent";
@@ -267,7 +276,7 @@ async function upcoming(d: Deps): Promise<Appt[]> {
 export async function reconcile(d: Deps) {
   const meta = await d.store.meta();
   if (!meta) throw new Error("not started: run the seed first");
-  const found = { checked: 0, looked: 0, emails: 0, retried: 0, reminders: 0, tomorrow: 0, orders: 0, errors: 0 };
+  const found = { checked: 0, looked: 0, emails: 0, retried: 0, reminders: 0, tomorrow: 0, followUps: 0, orders: 0, errors: 0 };
 
   const list = await upcoming(d);
   for (const a of list) {
@@ -284,6 +293,7 @@ export async function reconcile(d: Deps) {
   }
 
   if (d.cfg.clientEmails) found.reminders = await reminders(d, list).catch((e) => (d.log.error("check reminders", String(e)), 0));
+  if (d.cfg.clientEmails && d.cfg.followUps) found.followUps = await followUps(d, list).catch((e) => (found.errors++, d.log.error("check follow-ups", String(e)), 0));
   if (d.cfg.studioTomorrow) found.tomorrow = await studioTomorrowEmail(d, list).catch((e) => (found.errors++, d.log.error("check tomorrow", String(e)), 0));
 
   try {
@@ -315,21 +325,30 @@ export async function reconcile(d: Deps) {
  * until 24 hours before) are still possible. Not for sessions booked or moved within those 26 hours:
  * the "booked" or "new time" email has just told them.
  */
+/**
+ * A session booked (or last moved) at least 26 hours ahead gets its reminder the day before, from 26
+ * hours before. One booked less than a day ahead, but at least this many hours, gets it on the day,
+ * from 2 hours before. Booked closer than that: none (their "booked" email has only just gone).
+ */
+export const SAME_DAY_MIN_LEAD_H = 6;
+
 async function reminders(d: Deps, list: Appt[]): Promise<number> {
   const now = d.now();
   let n = 0;
   for (const a of list) {
     if (a.canceled) continue;
     const hours = (when(a.datetime) - now) / 3_600_000;
-    if (!(hours > 2 && hours <= 26) || !clientOk(d, a.email)) continue;
+    if (!(hours > 1 && hours <= 26) || !clientOk(d, a.email)) continue;
     const snap = await d.store.snap<Snapshot>(`appt#${a.id}`);
     if (!snap?.announced || snap.clientPending || snap.cancelNoticed) continue;
     const settled = snap.movedAt ? Date.parse(snap.movedAt) : when(a.datetimeCreated);
-    if (when(a.datetime) - settled < 26 * 3_600_000) continue;
+    const lead = Number.isFinite(settled) ? (when(a.datetime) - settled) / 3_600_000 : Infinity;
+    const kind = lead >= 26 ? (hours > 2 ? "reminder" : "") : lead >= SAME_DAY_MIN_LEAD_H && hours <= 2 ? "reminder-today" : "";
+    if (!kind) continue;
     const pk = `appt#${a.id}`;
-    const sk = `email#reminder#${a.datetime}#client`;
+    const sk = `email#${kind}#${a.datetime}#client`;
     const m = T.clientReminder(a, { therapist: snap.therapist || therapistName(a, snap.madeBy), nowMs: now, by: snap.madeBy, ...(await clientLinks(d, a.id)) });
-    if (await d.store.addEmail({ pk, sk, kind: "reminder", audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
+    if (await d.store.addEmail({ pk, sk, kind, audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
       if ((await sendItem(d, pk, sk)) === "sent") n++;
     }
   }
@@ -337,6 +356,74 @@ async function reminders(d: Deps, list: Appt[]): Promise<number> {
 }
 
 /** From this hour (Perth time), the studio gets the list of tomorrow's sessions. */
+/** The follow-up goes from this many hours after a session ends... */
+export const FOLLOW_UP_AFTER_H = 2;
+/** ...between these hours, Perth time (a session ending in the evening is followed up the next morning)... */
+export const FOLLOW_UP_HOURS = [9, 19] as const;
+/** ...and at most once in this many days per client, so regulars aren't asked after every session. */
+export const FOLLOW_UP_EVERY_DAYS = 28;
+
+const emailHash = (email: unknown) => createHash("sha256").update(String(email ?? "").trim().toLowerCase()).digest("hex");
+const optOutToken = (key: string, hash: string) => createHmac("sha256", key).update(`stretchflex-unsubscribe:${hash}`).digest("base64url").slice(0, 24);
+
+/** The unsubscribe link for an email address: a hash of it, and a token under the Acuity API key (as bookingToken). */
+export async function unsubscribeLink(d: Deps, email: string): Promise<string> {
+  const h = emailHash(email);
+  return `${d.cfg.unsubscribeBase}/unsubscribe?h=${h}&t=${optOutToken(await d.acuityKey(), h)}`;
+}
+
+/** The unsubscribe link, checked; with `confirm` (the page's button, or a mail app's one-click POST) the client is opted out. */
+export async function unsubscribe(d: Deps, h: string, t: string, confirm: boolean): Promise<"ok" | "done" | "bad"> {
+  if (!/^[0-9a-f]{64}$/.test(h) || !t) return "bad";
+  const want = Buffer.from(optOutToken(await d.acuityKey(), h));
+  const got = Buffer.from(t);
+  if (got.length !== want.length || !timingSafeEqual(got, want)) return "bad";
+  if (!confirm) return "ok";
+  await d.store.setClientMark(h, "optout", iso(d.now()));
+  d.log.info("unsubscribed from follow-ups", h.slice(0, 8));
+  return "done";
+}
+
+/**
+ * The client's follow-up: from FOLLOW_UP_AFTER_H after a session ended (not cancelled, so not a
+ * no-show either), within FOLLOW_UP_HOURS, once per booking and at most once every
+ * FOLLOW_UP_EVERY_DAYS per client, never to someone who unsubscribed.
+ */
+async function followUps(d: Deps, list: Appt[]): Promise<number> {
+  if (!d.cfg.unsubscribeBase) return 0;
+  const now = d.now();
+  const hour = new Date(now + 8 * 3_600_000).getUTCHours(); // Perth is UTC+8 all year
+  if (hour < FOLLOW_UP_HOURS[0] || hour >= FOLLOW_UP_HOURS[1]) return 0;
+  let n = 0;
+  for (const a of list) {
+    if (a.canceled || !clientOk(d, a.email)) continue;
+    const since = (now - when(a.datetime) - (Number(a.duration) || 30) * 60_000) / 3_600_000;
+    if (!(since >= FOLLOW_UP_AFTER_H && since < 36)) continue;
+    const pk = `appt#${a.id}`;
+    const sk = "email#followup#1#client";
+    const snap = await d.store.snap<Snapshot>(pk);
+    if (!snap) continue;
+    const h = emailHash(a.email);
+    if (await d.store.clientMark(h, "optout")) continue;
+    const last = await d.store.clientMark(h, "followup");
+    if (last && now - Date.parse(last.at) < FOLLOW_UP_EVERY_DAYS * 86_400_000) continue;
+    const next = list
+      .filter((b) => !b.canceled && b.id !== a.id && emailHash(b.email) === h && when(b.datetime) > now)
+      .sort((x, y) => when(x.datetime) - when(y.datetime))[0];
+    const link = await unsubscribeLink(d, String(a.email));
+    const m = T.clientFollowUp(a, { therapist: snap.therapist ?? "", nowMs: now, by: snap.madeBy }, { next, unsubscribe: link });
+    const headers = [
+      { name: "List-Unsubscribe", value: `<${link}>` },
+      { name: "List-Unsubscribe-Post", value: "List-Unsubscribe=One-Click" },
+    ];
+    if (await d.store.addEmail({ pk, sk, kind: "followup", audience: "client", to: [String(a.email).trim()], bcc: d.cfg.copyTo, replyTo: d.cfg.clientReplyTo || undefined, headers, ...m, status: "due", attempts: 0, createdAt: iso(now) })) {
+      await d.store.setClientMark(h, "followup", iso(now));
+      if ((await sendItem(d, pk, sk)) === "sent") n++;
+    }
+  }
+  return n;
+}
+
 export const TOMORROW_HOUR = 17;
 
 /**

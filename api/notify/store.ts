@@ -198,6 +198,13 @@ export function dynamoStore(table: string, client = DynamoDBDocumentClient.from(
       return items as EmailItem[];
     },
 
+    async clientMark(hash, mark) {
+      const item = await get(`client#${hash}`, mark);
+      return item ? { at: String(item.at ?? "") } : null;
+    },
+    async setClientMark(hash, mark, at) {
+      await client.send(new PutCommand({ TableName: table, Item: { pk: `client#${hash}`, sk: mark, at } }));
+    },
     async events(day) {
       const items = await queryAll({ KeyConditionExpression: "#pk = :pk", ExpressionAttributeNames: { "#pk": "pk" }, ExpressionAttributeValues: { ":pk": `day#${day}` } });
       return items.map((i) => ({ at: String(i.at), line: String(i.line) }));
