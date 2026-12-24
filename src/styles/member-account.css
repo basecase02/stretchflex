@@ -428,6 +428,37 @@
   color: var(--navy);
 }
 
+/* Booking a hold: the day it starts and how long, side by side. */
+.macc__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.macc__fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.macc__fields select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--rule);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--navy);
+  font: inherit;
+  font-weight: 600;
+}
+
+.macc__fields select:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
 .macc__confirm {
   display: grid;
   gap: 12px;
@@ -535,6 +566,10 @@
   }
 
   .macc__rows > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .macc__fields {
     grid-template-columns: minmax(0, 1fr);
   }
 

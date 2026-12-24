@@ -188,10 +188,20 @@ export type Fact = { key: "debit" | "book" | "pause" | "cancel"; label: string; 
 export const factsOf = (plan?: Plan | null, joining = false): Fact[] => {
   const each = plan?.sessions.reduce((sum, s) => sum + s.each, 0) ?? 0;
   return [
-    { key: "debit", label: "Auto-debit", text: plan ? `Your card is charged ${plan.price} automatically every week${joining ? ", starting today" : ""}.` : "Your card is charged automatically every week." },
+    {
+      key: "debit",
+      label: "Auto-debit",
+      text: plan
+        ? `A subscription: your card is charged ${plan.price} automatically every week${joining ? ", starting today," : ""} until you cancel.`
+        : "A subscription: your card is charged automatically every week until you cancel.",
+    },
     { key: "book", label: "Booking", text: `You book your own sessions online with your membership code${each ? `: ${each} a week` : ""}. They don’t carry over.` },
-    { key: "pause", label: "Pause", text: "One hold of up to 30 days. Ask in writing at least 7 days before." },
-    { key: "cancel", label: "Cancel", text: `Any time after your minimum term${plan ? ` (${plan.weeks} weekly payments)` : ""}, from your member page or by email.` },
+    { key: "pause", label: "Pause", text: "One hold of up to 30 days. Book it from your member page at least 7 days before." },
+    {
+      key: "cancel",
+      label: "Cancel",
+      text: `Online from your member page, or by email. It ends at the end of your minimum term${plan ? ` (${plan.weeks} weekly payments)` : ""}; after that, at the end of the week you cancel in.`,
+    },
   ];
 };
 

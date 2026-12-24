@@ -1,7 +1,7 @@
 // The studio's page of members (memberships bought online, ./membership.ts), beside the
 // unfinished bookings and in the same look (./unfinished-view.ts). Behind the same sign-in.
 //
-//   GET /api/gift/unfinished/members            ?tab=active|attention|ended|all&days=7|30|90|365
+//   GET /api/gift/unfinished/members            ?tab=active|hold|attention|ended|all&days=7|30|90|365
 //   GET /api/gift/unfinished/members/download   the members in that tab, as a spreadsheet (CSV)
 //
 // Each running membership also shows its sessions, live from Acuity (memberSessions in
@@ -15,7 +15,7 @@ import { acuityTime, JOIN_STEPS, longDay } from "./membership";
 import { DAYS } from "./unfinished-report";
 import { chart, ENDS, esc, figures, icon, LOGO, PATH, views } from "./unfinished-view";
 
-export const MEMBER_TABS = { active: "Active", attention: "Needs you", ended: "Ended", all: "All" } as const;
+export const MEMBER_TABS = { active: "Active", hold: "On hold", attention: "Needs you", ended: "Ended", all: "All" } as const;
 export type MemberTab = keyof typeof MEMBER_TABS;
 export const readTab = (q: URLSearchParams): MemberTab => {
   const t = q.get("tab") ?? "";
@@ -27,9 +27,25 @@ const here = (tab: MemberTab, days: number) => `${PATH}/members?tab=${tab}&days=
 const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
 
 const STATUS: Record<StudioMember["status"], string> = { active: "Active", "cancel-requested": "Asked to cancel", stopped: "Stopped", cancelled: "Cancelled" };
-const needsYou = (m: StudioMember) => m.status === "cancel-requested" || m.status === "stopped";
+/** A hold to come or running now (a finished one is history). */
+const holdOf = (m: StudioMember) => (m.status === "active" && m.hold && m.hold.state !== "done" ? m.hold : null);
+/** The studio has a payment date to move in Acuity for a hold (it can once the payment before has been taken), or a payment taken during one to refund. */
+const holdAsks = (m: StudioMember) => {
+  const h = holdOf(m);
+  return h ? (h.charged ? "refund" : h.state === "booked" && h.toMove && h.canMove ? "move" : "") : "";
+};
+/** Notice given before the minimum term was finished, with its payments still to come: nothing to do in Acuity yet. */
+const waitingToEnd = (m: StudioMember) => m.status === "cancel-requested" && Boolean(m.cancelAt) && m.weeksPaid < m.weeks;
+const needsYou = (m: StudioMember) => (m.status === "cancel-requested" && !waitingToEnd(m)) || m.status === "stopped" || Boolean(holdAsks(m));
 export const inTab = (m: StudioMember, t: MemberTab) =>
-  t === "all" || (t === "active" ? m.status === "active" || m.status === "cancel-requested" : t === "attention" ? needsYou(m) : m.status === "stopped" || m.status === "cancelled");
+  t === "all" ||
+  (t === "active"
+    ? m.status === "active" || m.status === "cancel-requested"
+    : t === "hold"
+      ? Boolean(holdOf(m))
+      : t === "attention"
+        ? needsYou(m)
+        : m.status === "stopped" || m.status === "cancelled");
 
 const nameOf = (m: StudioMember) => `${m.firstName} ${m.lastName}`.trim();
 const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
@@ -42,18 +58,33 @@ const weekEnds = (m: StudioMember) => {
 const money = (n: number) => `$${n.toLocaleString("en-AU")}`;
 const copy = (what: string, value: string) => `<button type="button" class="icon" data-copy="${esc(value)}" hidden aria-label="Copy ${what}" title="Copy ${what}">${icon("copy")}</button>`;
 
+/** A hold in words: when, when payments start again, and what the studio still has to do in Acuity. */
+function holdText(m: StudioMember) {
+  const h = holdOf(m);
+  if (!h) return "";
+  const todo = holdAsks(m);
+  return `${h.state === "on" ? "On hold" : "Hold booked"} ${esc(dayOf(h.from))} to ${esc(dayOf(h.to))}. Payments start again ${esc(dayOf(h.resume))}.${
+    todo === "refund" ? " Charged during the hold: refund it in Acuity." : todo === "move" ? ` Move the next payment date to ${esc(dayOf(h.resume))} in Acuity.` : h.state === "booked" && h.toMove ? " We’ll email you when the date can be moved." : ""
+  }`;
+}
+
 function statusOf(m: StudioMember) {
+  const hold = holdOf(m);
   const more =
     m.status === "cancel-requested"
-      ? `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Cancel it in Acuity before ${esc(weekEnds(m) || "the week ends")}.`
+      ? waitingToEnd(m)
+        ? `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Ends ${esc(dayOf(m.cancelAt!))}, with the minimum term: cancel it in Acuity after the payment on ${esc(dayOf(m.cancelFrom))}.`
+        : `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Cancel it in Acuity before ${esc(weekEnds(m) || "the week ends")}.`
       : m.status === "stopped"
         ? `${esc(day(m.stoppedAt ?? ""))}.${m.owed.left ? ` ${m.owed.left} payment${m.owed.left === 1 ? "" : "s"} (${money(m.owed.amount)}) still owed.` : ""}`
         : m.status === "cancelled"
           ? esc(day(m.stoppedAt ?? ""))
-          : weekEnds(m)
-            ? `Paid until ${esc(weekEnds(m))}`
-            : "";
-  return `<span class="badge ${m.status}">${STATUS[m.status]}</span>${more ? `<br><span class="soft small">${more}</span>` : ""}`;
+          : hold
+            ? holdText(m)
+            : weekEnds(m)
+              ? `Paid until ${esc(weekEnds(m))}`
+              : "";
+  return `<span class="badge ${m.status}">${hold?.state === "on" ? "On hold" : STATUS[m.status]}</span>${more ? `<br><span class="soft small">${more}</span>` : ""}`;
 }
 
 /** null: Acuity couldn't be reached. A member with no entry isn't running (stopped or cancelled). */
@@ -96,10 +127,16 @@ function journey(r: JoinReport) {
 <p class="soft small" style="margin-top:14px">Every visit to the Join page, counted 30 minutes after it stops. People type their name and email only in Acuity, which shares nothing until they pay, so those who leave can’t be named. Everyone who joins is listed under Memberships.</p></section>`;
 }
 
-/** What needs the studio, above the list: cancellations to make in Acuity, and memberships that stopped early. */
+/** What needs the studio, above the list: holds and cancellations to make in Acuity, and memberships that stopped early. */
 function asks(list: StudioMember[]) {
   const items = list.flatMap((m) => {
     const name = esc(nameOf(m) || m.email);
+    const todo = holdAsks(m);
+    if (todo === "refund")
+      return [`<p class="note bad">${icon("alert")}<span><b>${name}</b> was charged on ${esc(dayOf(m.hold!.from))}, during their ${esc(m.planName)} hold (${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.to))}). Refund that payment in Acuity and change the next payment date to ${esc(dayOf(m.hold!.resume))} (Subscribers, then ${name}).</span></p>`];
+    if (todo === "move")
+      return [`<p class="note">${icon("alert")}<span><b>${name}</b>’s ${esc(m.planName)} membership goes on hold ${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.to))}. Change the next payment date in Acuity from ${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.resume))} (Subscribers, then ${name}, then Next payment date).</span></p>`];
+    if (waitingToEnd(m)) return [];
     if (m.status === "cancel-requested")
       return [`<p class="note">${icon("alert")}<span><b>${name}</b> asked to cancel ${esc(m.planName)} on ${esc(day(m.cancelRequestedAt ?? ""))}. Cancel the subscription in Acuity (Clients, then ${name}, then Subscriptions) before ${esc(weekEnds(m) || "their week ends")}.</span></p>`];
     if (m.status === "stopped" && m.owed.left)
@@ -118,7 +155,8 @@ export function membersPage(all: StudioMember[], tab: MemberTab, o: { email: str
   const sheet = `${PATH}/members/download?tab=${tab}`;
   const empty: Record<MemberTab, [string, string]> = {
     active: ["No members yet", "When someone joins a membership on the website, they show here straight away, and you get an email."],
-    attention: ["Nothing needs you", "Cancellations to make in Acuity, and memberships that stopped early, show here."],
+    hold: ["Nobody is on hold", "Members who book a hold from their member page show here, with the dates and what to change in Acuity."],
+    attention: ["Nothing needs you", "Holds and cancellations to make in Acuity, and memberships that stopped early, show here."],
     ended: ["No memberships have ended", "Memberships that stop or are cancelled show here."],
     all: ["No members yet", "When someone joins a membership on the website, they show here straight away, and you get an email."],
   };
@@ -147,9 +185,9 @@ export function membersSheet(all: StudioMember[], tab: MemberTab, sessions: Sess
     const safe = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
     return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const head = ["Name", "Email", "Phone", "Membership", "Weekly price", "Joined", "Weekly payments made", "Minimum term (payments)", "Can cancel from", "Status", "Asked to cancel", "Stopped", "Still owed", "Code", "Sessions this week", "Next session", "Last session"];
+  const head = ["Name", "Email", "Phone", "Membership", "Weekly price", "Joined", "Weekly payments made", "Minimum term (payments)", "Can cancel from", "Status", "Asked to cancel", "Membership ends", "Hold from", "Hold to", "Payments start again", "Stopped", "Still owed", "Code", "Sessions this week", "Next session", "Last session"];
   const rows = all
     .filter((m) => inTab(m, tab))
-    .map((m) => [nameOf(m), m.email, m.phone, m.planName, m.price, day(m.joinedAt), m.weeksPaid, m.weeks, m.termDone ? "Now" : dayOf(m.cancelFrom), STATUS[m.status], day(m.cancelRequestedAt ?? ""), day(m.stoppedAt ?? ""), m.owed.left ? money(m.owed.amount) : "", m.code, ...sheetSessions(sessions?.get(m.id))]);
+    .map((m) => [nameOf(m), m.email, m.phone, m.planName, m.price, day(m.joinedAt), m.weeksPaid, m.weeks, m.termDone ? "Now" : dayOf(m.cancelFrom), holdOf(m)?.state === "on" ? "On hold" : STATUS[m.status], day(m.cancelRequestedAt ?? ""), m.status === "cancel-requested" ? (m.cancelAt ? dayOf(m.cancelAt) : weekEnds(m)) : "", m.hold ? dayOf(m.hold.from) : "", m.hold ? dayOf(m.hold.to) : "", m.hold ? dayOf(m.hold.resume) : "", day(m.stoppedAt ?? ""), m.owed.left ? money(m.owed.amount) : "", m.code, ...sheetSessions(sessions?.get(m.id))]);
   return "\ufeff" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }

@@ -90,6 +90,34 @@ export function orderTime(s: unknown): number {
 }
 /** A Perth yyyy-mm-dd as the start of that day. */
 const dayStart = (day: string) => Date.parse(`${day}T00:00:00+08:00`);
+/** A Perth day, n days on (Perth keeps one clock all year). */
+const addDays = (day: string, n: number) => perthDay(dayStart(day) + n * DAY);
+/** "Wednesday 30 December 2026" for a Perth yyyy-mm-dd. */
+const dayText = (day?: string) => (day ? longDay(dayStart(day)) : "");
+
+/* A hold (the terms, section 5): one per membership, up to 30 days, asked for at least 7 days before. */
+const HOLD_NOTICE_DAYS = 7;
+const HOLD_LENGTHS = [7, 14, 21, 28, 30];
+/** How far ahead a hold can start. */
+const HOLD_AHEAD_DAYS = 90;
+/** The day a member's next payment is taken: the end of the week paid for. */
+const payDay = (m: Pick<Member, "expiration">) => {
+  const t = acuityTime(m.expiration);
+  return Number.isFinite(t) ? perthDay(t) : "";
+};
+const holdDays = (m: Member) => (m.holdFrom && m.holdTo ? Math.round((dayStart(m.holdTo) - dayStart(m.holdFrom)) / DAY) + 1 : 0);
+/** A hold whose payment Acuity still shows on its old date (the studio moves it by hand). */
+const holdToMove = (m: Member) => Boolean(m.holdFrom && m.holdResume) && m.holdStudio !== "moved" && m.holdStudio !== "charged";
+/** The payment dates a hold can start on: the member's own, from 7 days ahead. */
+function holdStarts(paidUntil: number, now: number) {
+  if (!Number.isFinite(paidUntil)) return [];
+  const first = addDays(perthDay(now), HOLD_NOTICE_DAYS), last = addDays(perthDay(now), HOLD_AHEAD_DAYS);
+  const out: string[] = [];
+  let d = perthDay(paidUntil);
+  while (d < first) d = addDays(d, 7);
+  for (; d <= last && out.length < 8; d = addDays(d, 7)) out.push(d);
+  return out;
+}
 
 /** The plan a membership row or order product belongs to. */
 const planFor = (product: unknown): Plan | undefined => PLANS.find((p) => p.product === Number(product));
@@ -99,11 +127,15 @@ const planOf = (m: Member) => PLANS.find((p) => p.slug === m.plan) ?? planFor(m.
  * The day the last payment the minimum term asks for is taken: from then on a member may ask to
  * cancel. Counted from the payments made and the week paid for (each payment is taken as the
  * week before it ends), so a membership that stopped and began again isn't let out early by the
- * calendar. For one that never stopped this is joined + (weeks - 1) weeks.
+ * calendar. For one that never stopped or went on hold this is joined + (weeks - 1) weeks.
  */
 const cancelFrom = (m: Member) => {
   const paidUntil = acuityTime(m.expiration);
-  if (m.weeksPaid < m.weeks && Number.isFinite(paidUntil)) return perthDay(paidUntil + (m.weeks - m.weeksPaid - 1) * WEEK);
+  if (m.weeksPaid < m.weeks && Number.isFinite(paidUntil)) {
+    const last = perthDay(paidUntil + (m.weeks - m.weeksPaid - 1) * WEEK);
+    // A hold puts off every payment from its first day on by its length: time on hold doesn't count towards the term.
+    return holdToMove(m) && perthDay(paidUntil) <= m.holdFrom! && last >= m.holdFrom! ? addDays(last, holdDays(m)) : last;
+  }
   return perthDay(Date.parse(m.joinedAt) + (m.weeks - 1) * WEEK);
 };
 /** Whether the minimum term has been paid: every weekly payment it asks for taken (or due today). */
@@ -396,7 +428,10 @@ export async function checkMembers(now = Date.now()) {
 
   if (first && !found.errors) await Store.putNew({ id: "meta#start", kind: "meta", at: new Date(now).toISOString() });
 
-  const members = (await Store.allMembers()).filter((m) => m.status !== "cancelled");
+  const everyone = await Store.allMembers();
+  const members = everyone.filter((m) => m.status !== "cancelled");
+  // A code that is another membership's own is never this one's (one person can hold two of the same plan).
+  const taken = new Set(everyone.map((m) => m.certId));
   const codes = new Map<number, AcuityCode[]>();
   for (const product of new Set(members.map((m) => m.product))) {
     try {
@@ -416,21 +451,49 @@ export async function checkMembers(now = Date.now()) {
       // The member's code, or (if Acuity gives a new code each week) their newest one for this membership.
       const own = list.find((c) => Number(c.id) === m.certId);
       const newer = list
-        .filter((c) => lower(c.email) === m.email && Number(c.productID) === m.product && acuityTime(c.expiration) > acuityTime(m.expiration))
+        .filter((c) => !taken.has(Number(c.id)) && lower(c.email) === m.email && Number(c.productID) === m.product && acuityTime(c.expiration) > acuityTime(m.expiration))
         .sort((a, b) => acuityTime(b.expiration) - acuityTime(a.expiration))[0];
       const c = own && !(newer && acuityTime(newer.expiration) > acuityTime(own.expiration)) ? own : newer ?? own;
       const fields: Record<string, unknown> = { checkedAt: new Date(now).toISOString() };
       const was = acuityTime(m.expiration), is = c ? acuityTime(c.expiration) : NaN;
+      const today = perthDay(now);
+      // The payment a hold is to put off is the one now due.
+      const duePaused = holdToMove(m) && perthDay(was) === m.holdFrom;
       if (c && Number.isFinite(is) && (!Number.isFinite(was) || is > was + DAY)) {
-        // One week a payment; a membership that had stopped and began again paid one, however long the gap.
-        const weeks = !Number.isFinite(was) ? 0 : m.status === "stopped" ? 1 : Math.max(1, Math.round((is - was) / WEEK));
-        fields.weeksPaid = m.weeksPaid + weeks;
-        fields.expiration = text(c.expiration, 30);
-        if (weeks) found.renewed++;
-        // They asked to cancel, and Acuity has charged another week: it wasn't cancelled there.
-        if (weeks && m.status === "cancel-requested") {
-          found.reminded++;
-          await studioStillToCancel({ ...m, weeksPaid: m.weeksPaid + weeks }, is);
+        if (duePaused && (today < m.holdFrom! || (perthDay(is) === m.holdResume && holdDays(m) !== 7))) {
+          // The studio moved the payment date for the hold, and the code's expiry moved with it. Not a payment.
+          fields.expiration = text(c.expiration, 30);
+          fields.holdStudio = "moved";
+        } else {
+          // Payments have started again after a hold whose date Acuity never showed as moved: one payment, however long the gap.
+          const resumed = duePaused && today >= m.holdResume!;
+          // One week a payment; a membership that had stopped and began again paid one, however long the gap.
+          const weeks = !Number.isFinite(was) ? 0 : m.status === "stopped" || resumed ? 1 : Math.max(1, Math.round((is - was) / WEEK));
+          fields.weeksPaid = m.weeksPaid + weeks;
+          fields.expiration = text(c.expiration, 30);
+          if (weeks) found.renewed++;
+          const paid = { ...m, weeksPaid: m.weeksPaid + weeks, expiration: text(c.expiration, 30) } as Member;
+          if (resumed) fields.holdStudio = "moved";
+          else if (weeks && duePaused) {
+            // The payment the hold was to put off was taken all the same: the date wasn't changed in Acuity.
+            fields.holdStudio = "charged";
+            found.reminded++;
+            await studioChargedOnHold({ ...paid, holdStudio: "charged" });
+          }
+          if (weeks && m.status === "cancel-requested") {
+            if (m.cancelAt && paid.weeksPaid <= m.weeks) {
+              // Notice given before the minimum term was finished: its payments are still due. After the last, it's time to cancel in Acuity.
+              if (paid.weeksPaid === m.weeks && !m.cancelReminded) {
+                fields.cancelReminded = true;
+                found.reminded++;
+                await studioCancelNow(paid, is);
+              }
+            } else {
+              // They asked to cancel, and Acuity has charged another week: it wasn't cancelled there.
+              found.reminded++;
+              await studioStillToCancel(paid, is);
+            }
+          }
         }
       }
       // The email on the member's code in Acuity is the one that counts (the studio may correct it there).
@@ -442,23 +505,49 @@ export async function checkMembers(now = Date.now()) {
         await Store.putRow({ id: `c#${fields.code}`, kind: "code", member: m.id });
       }
       const live = Boolean(c) && Number.isFinite(is) && is + DAY > now;
-      const counted = { ...m, weeksPaid: Number(fields.weeksPaid ?? m.weeksPaid) } as Member;
+      const counted = { ...m, weeksPaid: Number(fields.weeksPaid ?? m.weeksPaid), expiration: String(fields.expiration ?? m.expiration), holdStudio: (fields.holdStudio ?? m.holdStudio) as Member["holdStudio"] } as Member;
+      // On hold, no payment is due until the hold is over: the paid week running out is not a stop.
+      const paused = Boolean(c) && m.status === "active" && Boolean(m.holdFrom && m.holdResume) && today >= m.holdFrom! && now < dayStart(m.holdResume!) + 2 * DAY;
+      // Notice given early, and the minimum term's payments not all made: if it stops now, that is a stop, not the end they asked for.
+      const owing = m.status === "cancel-requested" && Boolean(m.cancelAt) && counted.weeksPaid < m.weeks;
 
       if (live && m.status === "stopped") {
         // Started again in Acuity (the studio reactivated it, or the member updated their card).
         fields.status = "active";
         fields.stoppedAt = "";
         found.back++;
-      } else if (!live && m.status === "cancel-requested") {
+      } else if (!live && m.status === "cancel-requested" && !owing) {
         fields.status = "cancelled";
         fields.stoppedAt = new Date(now).toISOString();
         found.ended++;
         await memberEnded(counted);
-      } else if (!live && m.status === "active") {
+      } else if (!live && !paused && (m.status === "active" || owing)) {
         fields.status = "stopped";
         fields.stoppedAt = new Date(now).toISOString();
         found.stopped++;
         await studioStopped(counted, c ? acuityTime(c.expiration) : NaN);
+      }
+
+      const status = String(fields.status ?? m.status);
+      if (status === "active" && m.holdFrom && m.holdTo && m.holdResume) {
+        // The payment before the hold has been taken, so the one now due is the one to put off: the studio can move it.
+        if (m.holdStudio === "asked" && !fields.holdStudio && today < m.holdResume && (payDay(counted) === m.holdFrom || today >= addDays(m.holdFrom, -6))) {
+          fields.holdStudio = "told";
+          found.reminded++;
+          await studioHoldNow(counted);
+        }
+        // Two days before it ends, the member is told when payments start again.
+        if (!m.holdEndTold && today >= addDays(m.holdTo, -2) && today <= m.holdTo && EMAIL.test(m.email)) {
+          fields.holdEndTold = true;
+          await memberHoldEnding(counted);
+        }
+      }
+      // The day before a cancelled membership's last week ends: one reminder to cancel it in Acuity, so it isn't charged again.
+      const asked = perthDay(Date.parse(m.cancelRequestedAt ?? ""));
+      if (status === "cancel-requested" && live && !m.cancelAt && !m.cancelReminded && !fields.cancelReminded && payDay(counted) && today >= addDays(payDay(counted), -1) && asked < today) {
+        fields.cancelReminded = true;
+        found.reminded++;
+        await studioCancelNow(counted, acuityTime(counted.expiration));
       }
       fields.updatedAt = new Date(now).toISOString();
       await Store.updateRow(m.id, fields);
@@ -509,6 +598,82 @@ async function studioStillToCancel(m: Member, paidUntil: number) {
     },
     m.email,
   );
+}
+
+/** Time to cancel in Acuity: the last payment the member owes has been taken, or their last week is about to end. */
+async function studioCancelNow(m: Member, paidUntil: number) {
+  const plan = planOf(m);
+  const ends = Number.isFinite(paidUntil) ? longDay(paidUntil) : "their week ends";
+  await tellStudio(
+    `Cancel now: ${plan?.name ?? "membership"}, ${nameOf(m) || m.email}`,
+    {
+      title: "Time to cancel a membership in Acuity",
+      intro: `${nameOf(m) || "A member"} asked to cancel their ${plan?.name ?? ""} membership${m.cancelRequestedAt ? ` on ${longDay(Date.parse(m.cancelRequestedAt))}` : ""}. ${m.cancelAt ? "The last payment of their minimum term has now been taken." : "Their last week is about to end."} Please cancel the subscription in Acuity before ${ends}, so they aren’t charged again.`,
+      rows: [...memberRows(m), ["Weekly payments made", `${m.weeksPaid} of ${m.weeks} in the minimum term`], ["Ends", ends]],
+      after: ["In Acuity: Clients, then the client, then Subscriptions, then Cancel.", "If you’ve already cancelled it there, there’s nothing to do."],
+    },
+    m.email,
+  );
+}
+
+/** A member row with its hold taken off. */
+const NO_HOLD = { holdFrom: "", holdTo: "", holdResume: "", holdAskedAt: "", holdStudio: "" as const, holdEndTold: false };
+const holdRange = (m: Member) => `${dayText(m.holdFrom)} to ${dayText(m.holdTo)}`;
+/** Where the studio changes a subscription's next payment date. */
+const IN_ACUITY = "In Acuity: Subscribers, then the member, then Next payment date.";
+
+/** The payment before a hold has been taken: the next one can be moved now. */
+async function studioHoldNow(m: Member) {
+  const plan = planOf(m);
+  await tellStudio(
+    `Hold starts ${dayText(m.holdFrom)}: move ${nameOf(m) || m.email}’s payment date now`,
+    {
+      title: "Time to move a payment date for a hold",
+      intro: `${nameOf(m) || "A member"}’s ${plan?.name ?? ""} membership goes on hold from ${holdRange(m)}. Their last payment before the hold has been taken, so please change their next payment date in Acuity now.`,
+      rows: [
+        ["Member", nameOf(m) || "No name given"],
+        ["Email", m.email || "Not given"],
+        ["Membership", plan ? `${plan.name}, ${plan.price} a week` : `Product ${m.product}`],
+        ["On hold", holdRange(m)],
+        ["Next payment now", dayText(m.holdFrom)],
+        ["Change it to", dayText(m.holdResume)],
+      ],
+      after: [`${IN_ACUITY} If it isn’t changed before ${dayText(m.holdFrom)}, Acuity will charge them during their hold.`, "If you’ve already changed it, there’s nothing to do."],
+    },
+    m.email,
+  );
+}
+
+async function studioChargedOnHold(m: Member) {
+  const plan = planOf(m);
+  await tellStudio(
+    `Charged during a hold: ${plan?.name ?? "membership"}, ${nameOf(m) || m.email}`,
+    {
+      title: "A member on hold was charged",
+      intro: `${nameOf(m) || "A member"}’s ${plan?.name ?? ""} membership is on hold from ${holdRange(m)}, but Acuity shows the payment due on ${dayText(m.holdFrom)} was taken: the next payment date wasn’t changed in time.`,
+      rows: [...memberRows(m), ["On hold", holdRange(m)], ["Payments start again", dayText(m.holdResume)]],
+      after: [
+        `Please refund that payment in Acuity, then change the next payment date to ${dayText(m.holdResume)}, so they aren’t charged again during their hold. ${IN_ACUITY}`,
+        "If you moved the date yourself and no payment was taken that day, there’s nothing to do.",
+      ],
+    },
+    m.email,
+  );
+}
+
+async function memberHoldEnding(m: Member) {
+  const plan = planOf(m);
+  await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} hold ends soon`.replace(/\s+/g, " "), {
+    title: "Your hold is ending",
+    intro: `Hi ${m.firstName || "there"}, your ${plan?.name ?? "StretchFLEX"} membership comes off hold after ${dayText(m.holdTo)}. It starts again on ${dayText(m.holdResume)}, and your weekly payments start again that day.`,
+    rows: [
+      ["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"],
+      ["Hold ends", dayText(m.holdTo)],
+      ["Next payment", dayText(m.holdResume)],
+    ],
+    buttons: [[`${SITE()}${MEMBER_PAGE}`, "Member log in"]],
+    after: ["Questions? Call us on 0432 569 077 or email info@stretchflex.au."],
+  });
 }
 
 async function memberEnded(m: Member) {
@@ -644,37 +809,158 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
     if (m.status === "cancel-requested") return ok(await memberView(email));
     if (m.status !== "active") return bad(400, "This membership has already ended.");
-    if (!termDone(m)) {
-      return bad(400, `Your minimum term isn’t finished yet. You can ask to cancel from ${longDay(dayStart(cancelFrom(m)))}.`);
-    }
-    const at = new Date().toISOString();
+    const now = Date.now(), today = perthDay(now);
+    const at = new Date(now).toISOString();
     const plan = planOf(m);
-    const ends = acuityTime(m.expiration);
-    const endsText = Number.isFinite(ends) ? longDay(ends) : "the end of their current week";
+    // Notice can be given at any time. Before the minimum term is finished, the membership ends with the term.
+    const early = !termDone(m, now);
+    const lastPay = early ? cancelFrom(m) : "";
+    const left = Math.max(0, m.weeks - m.weeksPaid);
+    // On hold already: the week paid for is over, so it ends today.
+    const held = !early && Boolean(m.holdFrom && m.holdResume) && today >= m.holdFrom! && today < m.holdResume!;
+    const endDay = early ? addDays(lastPay, 7) : held ? today : payDay(m);
+    const endsText = endDay ? dayText(endDay) : "the end of their current week";
+    // A hold still to come is dropped: the membership ends before it would begin.
+    const dropHold = !early && Boolean(m.holdFrom) && today < m.holdFrom!;
+    const cancelBy = held ? dayText(m.holdResume) : endsText;
     await tellStudio(
       `Cancel membership: ${plan?.name ?? "membership"}, ${nameOf(m) || m.email}`,
+      early
+        ? {
+            title: "A member asked to cancel at the end of their minimum term",
+            intro: `${nameOf(m) || "A member"} asked to cancel their ${plan?.name ?? ""} membership from their member page. This is their written notice. Their minimum term isn’t finished: ${left} weekly payment${left === 1 ? "" : "s"} remain${left === 1 ? "s" : ""}, and the membership ends on ${endsText}.`,
+            rows: [...memberRows(m), ["Weekly payments made", `${m.weeksPaid} of ${m.weeks}`], ["Asked", longDay(Date.parse(at))], ["Last payment", dayText(lastPay)], ["Ends", endsText]],
+            after: [
+              `Nothing to do yet: Acuity keeps taking their weekly payments until ${dayText(lastPay)}. After that payment, cancel the subscription in Acuity before ${endsText}, so they aren’t charged again: Clients, then the client, then Subscriptions, then Cancel. We’ll email you that morning.`,
+              "We’ll email them when Acuity shows the membership has ended.",
+            ],
+          }
+        : {
+            title: "A member asked to cancel",
+            intro: `${nameOf(m) || "A member"} asked to cancel their ${plan?.name ?? ""} membership from their member page. This is their written notice. Their minimum term is complete.${held ? ` They are on hold until ${dayText(m.holdTo)}, so it ends today.` : ""}`,
+            rows: [...memberRows(m), ["Weekly payments made", String(m.weeksPaid)], ["Asked", longDay(Date.parse(at))], ["Ends", endsText]],
+            after: [
+              `Please cancel the subscription in Acuity before ${cancelBy}, so they aren’t charged again: Clients, then the client, then Subscriptions, then Cancel.${held ? "" : " They can use their sessions until then."}`,
+              ...(dropHold ? [`Their hold from ${holdRange(m)} no longer applies.`] : []),
+              "We’ll email them when Acuity shows the membership has ended.",
+            ],
+          },
+      m.email,
+    );
+    // Saved only once the studio has been told: if that email fails, nothing is recorded and the member's next try sends it.
+    await Store.updateRow(m.id, { status: "cancel-requested", cancelRequestedAt: at, cancelAt: early ? endDay : "", cancelReminded: false, updatedAt: at, ...(dropHold ? NO_HOLD : {}) });
+    await tellMember(
+      m.email,
+      `Your StretchFLEX ${plan?.name ?? ""} cancellation`.replace(/\s+/g, " "),
+      early
+        ? {
+            title: "We’ve got your cancellation",
+            intro: `Hi ${m.firstName || "there"}, we’ve received your request to cancel your ${plan?.name ?? "StretchFLEX"} membership. It will end on ${endsText}, at the end of your minimum term.`,
+            rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Weekly payments left", `${left}, the last on ${dayText(lastPay)}`], ["Ends", endsText]],
+            after: [
+              "Until then your membership carries on as usual, and you can book your sessions each week. You won’t be charged after your last payment.",
+              "Changed your mind, or have a question? Call us on 0432 569 077 or email info@stretchflex.au.",
+            ],
+          }
+        : {
+            title: "We’ve got your cancellation",
+            intro: `Hi ${m.firstName || "there"}, we’ve received your request to cancel your ${plan?.name ?? "StretchFLEX"} membership.`,
+            rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Ends", endsText]],
+            after: [
+              held
+                ? "Your membership was on hold, so it ends today, and you won’t be charged again."
+                : "Your membership ends at the end of your current week, and you won’t be charged after that. You can still use any sessions left this week.",
+              "Changed your mind, or have a question? Call us on 0432 569 077 or email info@stretchflex.au.",
+            ],
+          },
+    ).catch((e) => console.error("cancel email", e));
+    return ok(await memberView(email));
+  }
+
+  // A hold: the member picks one of their own payment dates (7 days ahead or more) and how long. Acuity has
+  // no pause, so the studio moves the next payment date there; this records it and tells both.
+  if (method === "POST" && path === "/hold") {
+    const email = await signedIn(o.cookies);
+    if (!email) return bad(401, "Please sign in.");
+    if (!(await underLimit(o.ip, 20, "member-hold"))) return bad(429, "Too many tries. Please call us on 0432 569 077.");
+    const b = readJson(o.raw);
+    const id = String(b.id ?? "");
+    const m = /^m#\d{1,12}$/.test(id) ? await Store.getRow<Member>(id) : null;
+    if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
+    if (m.status !== "active") return bad(400, m.status === "cancel-requested" ? "This membership is being cancelled, so it can’t go on hold." : "This membership isn’t running, so it can’t go on hold.");
+    if (m.holdFrom) return bad(400, "Each membership includes one hold, and this one already has it.");
+    const now = Date.now(), today = perthDay(now);
+    const from = String(b.from ?? ""), days = Number(b.days);
+    if (!HOLD_LENGTHS.includes(days)) return bad(400, "Choose how long your hold is: 1 to 4 weeks, or 30 days.");
+    if (!holdStarts(acuityTime(m.expiration), now).includes(from)) return bad(400, `Choose one of your payment dates for your hold to start on. It needs 7 days’ notice, so the earliest is ${dayText(holdStarts(acuityTime(m.expiration), now)[0]) || "not known yet: please call us on 0432 569 077"}.`);
+    const hold = { holdFrom: from, holdTo: addDays(from, days - 1), holdResume: addDays(from, days), holdAskedAt: new Date(now).toISOString(), holdStudio: (payDay(m) === from ? "told" : "asked") as Member["holdStudio"], holdEndTold: false };
+    const held = { ...m, ...hold } as Member;
+    const plan = planOf(m);
+    const notice = Math.round((dayStart(from) - dayStart(today)) / DAY);
+    await tellStudio(
+      `Hold asked for: ${plan?.name ?? "membership"}, ${nameOf(m) || m.email}`,
       {
-        title: "A member asked to cancel",
-        intro: `${nameOf(m) || "A member"} asked to cancel their ${plan?.name ?? ""} membership from their member page. This is their written notice. Their minimum term is complete.`,
-        rows: [...memberRows(m), ["Weekly payments made", String(m.weeksPaid)], ["Asked", longDay(Date.parse(at))], ["Ends", endsText]],
+        title: "A member asked for a hold",
+        intro: `${nameOf(m) || "A member"} asked to put their ${plan?.name ?? ""} membership on hold from ${holdRange(held)} (${days} days), from their member page. This is their written notice, ${notice} days ahead. Each membership includes one hold of up to 30 days.`,
+        rows: [...memberRows(held), ["On hold", holdRange(held)], ["Payment to move", dayText(from)], ["Move it to", dayText(hold.holdResume)]],
         after: [
-          `Please cancel the subscription in Acuity before ${endsText}, so they aren’t charged again: Clients, then the client, then Subscriptions, then Cancel. They can use their sessions until then.`,
-          "We’ll email them when Acuity shows the membership has ended.",
+          hold.holdStudio === "told"
+            ? `Please do this now: change their next payment date from ${dayText(from)} to ${dayText(hold.holdResume)}, so no payment is taken during the hold. ${IN_ACUITY}`
+            : `Nothing to do yet: their payment on ${dayText(addDays(from, -7))} is taken as usual. After it, change their next payment date from ${dayText(from)} to ${dayText(hold.holdResume)}. ${IN_ACUITY} We’ll email you that morning.`,
+          "Time on hold doesn’t count towards their minimum term: “Can cancel from” above already allows for it.",
         ],
       },
       m.email,
     );
-    // Saved only once the studio has been told: if that email fails, nothing is recorded and the member's next try sends it.
-    await Store.updateRow(m.id, { status: "cancel-requested", cancelRequestedAt: at, updatedAt: at });
-    await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} cancellation`.replace(/\s+/g, " "), {
-      title: "We’ve got your cancellation",
-      intro: `Hi ${m.firstName || "there"}, we’ve received your request to cancel your ${plan?.name ?? "StretchFLEX"} membership.`,
-      rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Ends", endsText]],
-      after: [
-        "Your membership ends at the end of your current week, and you won’t be charged after that. You can still use any sessions left this week.",
-        "Changed your mind, or have a question? Call us on 0432 569 077 or email info@stretchflex.au.",
+    // Saved only once the studio has been told, as a cancellation is.
+    await Store.updateRow(m.id, { ...hold, updatedAt: hold.holdAskedAt });
+    await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} hold is booked`.replace(/\s+/g, " "), {
+      title: "Your hold is booked",
+      intro: `Hi ${m.firstName || "there"}, your ${plan?.name ?? "StretchFLEX"} membership will be on hold from ${holdRange(held)}. No payments are taken in that time.`,
+      rows: [
+        ["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"],
+        ["On hold", holdRange(held)],
+        ["Next payment after", dayText(hold.holdResume)],
+        ["Minimum term", termDone(held, now) ? "" : `Now ends ${dayText(addDays(cancelFrom(held), 7))}`],
       ],
-    }).catch((e) => console.error("cancel email", e));
+      buttons: [[`${SITE()}${MEMBER_PAGE}`, "Member log in"]],
+      after: [
+        "This is the one hold included with your membership. Time on hold doesn’t count towards your minimum term.",
+        "Plans changed? You can cancel the hold from your member page until the day before it starts. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+      ],
+    }).catch((e) => console.error("hold email", e));
+    return ok(await memberView(email));
+  }
+
+  // A hold that hasn't started can be taken back: the membership carries on, and the hold isn't used up.
+  if (method === "POST" && path === "/hold-cancel") {
+    const email = await signedIn(o.cookies);
+    if (!email) return bad(401, "Please sign in.");
+    if (!(await underLimit(o.ip, 20, "member-hold"))) return bad(429, "Too many tries. Please call us on 0432 569 077.");
+    const id = String(readJson(o.raw).id ?? "");
+    const m = /^m#\d{1,12}$/.test(id) ? await Store.getRow<Member>(id) : null;
+    if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
+    if (!m.holdFrom) return ok(await memberView(email));
+    const now = Date.now();
+    if (perthDay(now) >= m.holdFrom) return bad(400, "Your hold has already started. To change it, please call us on 0432 569 077.");
+    const plan = planOf(m);
+    await tellStudio(
+      `Hold cancelled: ${plan?.name ?? "membership"}, ${nameOf(m) || m.email}`,
+      {
+        title: "A member cancelled their hold",
+        intro: `${nameOf(m) || "A member"} cancelled the hold on their ${plan?.name ?? ""} membership (${holdRange(m)}) from their member page. Their weekly payments carry on as usual.`,
+        rows: [["Member", nameOf(m) || "No name given"], ["Email", m.email || "Not given"], ["Membership", plan ? `${plan.name}, ${plan.price} a week` : `Product ${m.product}`], ["Hold cancelled", holdRange(m)]],
+        after: [`If you’ve already changed their next payment date in Acuity, please change it back to ${dayText(m.holdFrom)}. ${IN_ACUITY} If you haven’t, there’s nothing to do.`],
+      },
+      m.email,
+    );
+    await Store.updateRow(m.id, { ...NO_HOLD, updatedAt: new Date(now).toISOString() });
+    await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} hold is cancelled`.replace(/\s+/g, " "), {
+      title: "Your hold is cancelled",
+      intro: `Hi ${m.firstName || "there"}, the hold on your ${plan?.name ?? "StretchFLEX"} membership (${holdRange(m)}) is cancelled. Your membership and weekly payments carry on as usual.`,
+      rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Next payment", dayText(payDay(m))]],
+      after: ["Your one hold is still yours to use another time. Questions? Call us on 0432 569 077 or email info@stretchflex.au."],
+    }).catch((e) => console.error("hold email", e));
     return ok(await memberView(email));
   }
 
@@ -737,6 +1023,18 @@ export async function memberView(email: string, now = Date.now()) {
         /** The end of the week paid for: sessions reset and the next payment is taken then. */
         weekEnds: Number.isFinite(until) ? longDay(until) : "",
         cancelRequested: m.cancelRequestedAt ? longDay(Date.parse(m.cancelRequestedAt)) : "",
+        /** Notice given before the term was finished: the day it ends, and the payments still to make. */
+        cancelAt: m.status === "cancel-requested" && m.cancelAt ? dayText(m.cancelAt) : "",
+        paymentsLeft: Math.max(0, m.weeks - m.weeksPaid),
+        /** The next payment: after a hold, the day payments start again. */
+        nextPayment: !Number.isFinite(until) ? "" : holdToMove(m) && perthDay(until) === m.holdFrom ? dayText(m.holdResume) : longDay(until),
+        /** Their one hold, if asked for: booked (to come), on (now) or done. */
+        hold:
+          m.holdFrom && m.holdTo && m.holdResume
+            ? { from: dayText(m.holdFrom), to: dayText(m.holdTo), resume: dayText(m.holdResume), state: perthDay(now) < m.holdFrom ? "booked" : perthDay(now) < m.holdResume ? "on" : "done", canCancel: m.status === "active" && perthDay(now) < m.holdFrom }
+            : null,
+        /** The payment dates a hold can start on (none: one is booked or used, or the membership isn't running). */
+        holdStarts: m.status === "active" && !m.holdFrom ? holdStarts(acuityTime(m.expiration), now).map((d) => ({ day: d, label: dayText(d), ends: HOLD_LENGTHS.map((n) => ({ days: n, to: dayText(addDays(d, n - 1)), resume: dayText(addDays(d, n)) })) })) : [],
         sessions: (plan?.sessions ?? []).map((s) => {
           const session = BOOKABLE.find((b) => b.id === s.id);
           const left = session?.acuityId && live?.remainingCounts ? live.remainingCounts[String(session.acuityId)] : undefined;
@@ -773,7 +1071,18 @@ export async function studioMembers(now = Date.now()) {
     .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
     .map((m) => {
       const plan = planOf(m);
-      return { ...m, planName: plan?.name ?? m.plan, price: plan?.price ?? "", weekly: plan?.weekly ?? 0, cancelFrom: cancelFrom(m), termDone: termDone(m, now), owed: owed(m) };
+      const today = perthDay(now);
+      return {
+        ...m,
+        planName: plan?.name ?? m.plan,
+        price: plan?.price ?? "",
+        weekly: plan?.weekly ?? 0,
+        cancelFrom: cancelFrom(m),
+        termDone: termDone(m, now),
+        owed: owed(m),
+        /** Their hold: booked (to come), on (now) or done; and whether the studio still has the payment date to move. */
+        hold: m.holdFrom && m.holdTo && m.holdResume ? { from: m.holdFrom, to: m.holdTo, resume: m.holdResume, state: (today < m.holdFrom ? "booked" : today < m.holdResume ? "on" : "done") as "booked" | "on" | "done", toMove: holdToMove(m), canMove: m.holdStudio !== "asked", charged: m.holdStudio === "charged" } : null,
+      };
     });
 }
 export type StudioMember = Awaited<ReturnType<typeof studioMembers>>[number];

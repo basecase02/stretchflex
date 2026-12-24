@@ -25,6 +25,13 @@ type Membership = {
   minimumEnd: string;
   weekEnds: string;
   cancelRequested: string;
+  /** Notice given before the minimum term was finished: the day it ends. */
+  cancelAt: string;
+  paymentsLeft: number;
+  nextPayment: string;
+  hold: { from: string; to: string; resume: string; state: "booked" | "on" | "done"; canCancel: boolean } | null;
+  /** The payment dates a hold can start on, and where each length would take it. */
+  holdStarts: { day: string; label: string; ends: { days: number; to: string; resume: string }[] }[];
   sessions: { id: string; name: string; each: number; left: number | null; href: string }[];
 };
 type Booking = { id: number; when: string; session: string; with: string; withCode: boolean; past: boolean; manage: string };
@@ -350,7 +357,15 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The hold's own form: closed, open (choosing), or taking a booked hold back.
+  const [holding, setHolding] = useState<"" | "choose" | "undo">("");
+  const [holdDay, setHoldDay] = useState("");
+  const [holdLength, setHoldLength] = useState(7);
+  const [holdError, setHoldError] = useState("");
   const live = m.status === "active" || m.status === "cancel-requested";
+  const onHold = m.status === "active" && m.hold?.state === "on";
+  const start = m.holdStarts.find((x) => x.day === holdDay) ?? m.holdStarts[0];
+  const end = start?.ends.find((x) => x.days === holdLength) ?? start?.ends[0];
 
   const copy = async () => {
     try {
@@ -376,6 +391,22 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
     }
   };
 
+  const hold = async (path: "/hold" | "/hold-cancel") => {
+    setBusy(true);
+    setHoldError("");
+    try {
+      const { status, data } = await call(path, path === "/hold" ? { id: m.id, from: start?.day, days: end?.days } : { id: m.id });
+      if (status === 200) {
+        setHolding("");
+        onChange(data as unknown as Me);
+      } else setHoldError(errorOf(data, "Something went wrong. Please call us."));
+    } catch {
+      setHoldError("We couldn’t reach StretchFLEX just now. Please try again or call us.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <article className="macc__plan">
       <div className="macc__head">
@@ -386,7 +417,7 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
           <p className="booking__label">{m.collection}</p>
           <h2 className="mjoin__name">{m.name}</h2>
           <p className="macc__price">
-            <span className={`macc__status is-${m.status}`}>{STATUS[m.status]}</span>
+            <span className={`macc__status is-${m.status}`}>{onHold ? "On hold" : STATUS[m.status]}</span>
             {m.price ? <span>{m.price}/week</span> : null}
           </p>
         </div>
@@ -465,11 +496,22 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
               <dt>Payments</dt>
               <dd>
                 {m.status === "cancel-requested" ? (
-                  <>No more payments are taken{m.weekEnds ? ` after your last week ends, ${m.weekEnds}` : ""}.</>
+                  m.cancelAt && m.paymentsLeft ? (
+                    <>
+                      {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} of {m.price} left in your minimum term, the last on {m.cancelFrom}. None after that.
+                    </>
+                  ) : (
+                    <>No more payments are taken{m.cancelAt ? "" : m.weekEnds ? ` after your last week ends, ${m.weekEnds}` : ""}.</>
+                  )
+                ) : onHold ? (
+                  <>
+                    No payments while you’re on hold. {m.price ? `${m.price} a week starts again on ` : "They start again on "}
+                    {m.hold?.resume}.
+                  </>
                 ) : (
                   <>
                     {m.price ? `${m.price} is charged to your card automatically every week.` : "Your card is charged automatically every week."}
-                    {m.weekEnds ? ` Next payment: ${m.weekEnds}.` : ""}
+                    {m.nextPayment || m.weekEnds ? ` Next payment: ${m.nextPayment || m.weekEnds}.` : ""}
                   </>
                 )}
               </dd>
@@ -480,7 +522,101 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
             <div>
               <dt>Pause</dt>
               <dd>
-                One hold of up to 30 days. Ask in writing at least 7 days before: <a href={EMAIL.href}>email us</a> or call {PHONE.label}.
+                {m.hold ? (
+                  m.hold.state === "done" ? (
+                    <>
+                      Your one hold has been used ({m.hold.from} to {m.hold.to}).
+                    </>
+                  ) : holding === "undo" ? (
+                    <div className="macc__confirm">
+                      <p>
+                        <strong>Cancel your hold?</strong> Your membership and weekly payments carry on as usual, and your hold stays yours to use another time.
+                      </p>
+                      {holdError ? (
+                        <p className="sq__alert" role="alert">
+                          {holdError}
+                        </p>
+                      ) : null}
+                      <p className="macc__actions">
+                        <button type="button" className="btn btn--caps" onClick={() => hold("/hold-cancel")} disabled={busy}>
+                          {busy ? "Sending…" : "Yes, cancel my hold"}
+                        </button>
+                        <button type="button" className="macc__link" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
+                          Keep my hold
+                        </button>
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      {m.hold.state === "on" ? "On hold until " : "Your hold is booked: "}
+                      <strong>{m.hold.state === "on" ? m.hold.to : `${m.hold.from} to ${m.hold.to}`}</strong>. No payments are taken in that time. Your membership and payments start again on{" "}
+                      {m.hold.resume}.
+                      {m.hold.canCancel ? (
+                        <span className="macc__actions">
+                          <button type="button" className="macc__danger" onClick={() => setHolding("undo")}>
+                            Cancel this hold
+                          </button>
+                        </span>
+                      ) : null}
+                    </>
+                  )
+                ) : start && end ? (
+                  holding === "choose" ? (
+                    <div className="macc__confirm macc__hold">
+                      <p className="macc__fields">
+                        <label>
+                          <span>Start on</span>
+                          <select value={start.day} onChange={(e) => setHoldDay(e.target.value)} disabled={busy}>
+                            {m.holdStarts.map((x) => (
+                              <option key={x.day} value={x.day}>
+                                {x.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>For</span>
+                          <select value={end.days} onChange={(e) => setHoldLength(Number(e.target.value))} disabled={busy}>
+                            {start.ends.map((x) => (
+                              <option key={x.days} value={x.days}>
+                                {x.days === 30 ? "30 days" : `${x.days / 7} week${x.days === 7 ? "" : "s"}`}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </p>
+                      <p>
+                        On hold <strong>{start.label}</strong> to <strong>{end.to}</strong>. No payments in that time; your next one is on {end.resume}.
+                      </p>
+                      {holdError ? (
+                        <p className="sq__alert" role="alert">
+                          {holdError}
+                        </p>
+                      ) : null}
+                      <p className="macc__actions">
+                        <button type="button" className="btn btn--caps" onClick={() => hold("/hold")} disabled={busy}>
+                          {busy ? "Sending…" : "Book my hold"}
+                        </button>
+                        <button type="button" className="macc__link" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
+                          Not now
+                        </button>
+                      </p>
+                    </div>
+                  ) : (
+                    <>
+                      One hold of up to 30 days, with 7 days’ notice. No payments while you’re on hold, and that time doesn’t count towards your minimum term.
+                      <span className="macc__actions">
+                        <button type="button" className="macc__danger" onClick={() => setHolding("choose")}>
+                          Pause my membership
+                        </button>
+                      </span>
+                    </>
+                  )
+                ) : (
+                  <>
+                    One hold of up to 30 days. Ask in writing at least 7 days before: <a href={EMAIL.href}>email us</a> or call {PHONE.label}.
+                  </>
+                )}
               </dd>
             </div>
           ) : null}
@@ -488,13 +624,26 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
           <div>
             <dt>{live ? "Cancel" : "Status"}</dt>
             <dd>
-              {m.status === "active" && m.termDone ? (
+              {m.status === "active" ? (
                 asking ? (
                   <div className="macc__confirm">
-                    <p>
-                      <strong>Cancel {m.name}?</strong> It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions
-                      left this week.
-                    </p>
+                    {m.termDone ? (
+                      <p>
+                        <strong>Cancel {m.name}?</strong>{" "}
+                        {onHold ? (
+                          <>You’re on hold, so it ends today, and you won’t be charged again.</>
+                        ) : (
+                          <>
+                            It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions left this week.
+                          </>
+                        )}
+                      </p>
+                    ) : (
+                      <p>
+                        <strong>Cancel {m.name}?</strong> It ends on {m.minimumEnd}, at the end of your minimum term. {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} remain
+                        {m.paymentsLeft === 1 ? "s" : ""}, the last on {m.cancelFrom}, and you won’t be charged after that.
+                      </p>
+                    )}
                     {error ? (
                       <p className="sq__alert" role="alert">
                         {error}
@@ -509,9 +658,19 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
                       </button>
                     </p>
                   </div>
-                ) : (
+                ) : m.termDone ? (
                   <>
                     Your minimum term is complete, so you can cancel any time. It ends at the end of the week you cancel in.
+                    <span className="macc__actions">
+                      <button type="button" className="macc__danger" onClick={() => setAsking(true)}>
+                        Cancel membership
+                      </button>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    You can cancel here any time. Your minimum term ends <strong>{m.minimumEnd}</strong>, so your membership ends then. Serious illness, injury or a permanent move?{" "}
+                    <a href={PHONE.href}>Talk to us</a>.
                     <span className="macc__actions">
                       <button type="button" className="macc__danger" onClick={() => setAsking(true)}>
                         Cancel membership
@@ -521,16 +680,10 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
                 )
               ) : null}
 
-              {m.status === "active" && !m.termDone ? (
-                <>
-                  You can cancel from <strong>{m.cancelFrom}</strong>, once your minimum term is complete. Serious illness, injury or a permanent move? <a href={PHONE.href}>Talk to us</a>.
-                </>
-              ) : null}
-
               {m.status === "cancel-requested" ? (
                 <>
-                  You asked to cancel on {m.cancelRequested}. {m.weekEnds ? `It ends ${m.weekEnds}.` : "It ends at the end of your current week."} Changed your mind?{" "}
-                  <a href={PHONE.href}>Call us</a>.
+                  You asked to cancel on {m.cancelRequested}. {m.cancelAt ? `It ends ${m.cancelAt}, at the end of your minimum term.` : m.weekEnds ? `It ends ${m.weekEnds}.` : "It ends at the end of your current week."}{" "}
+                  Changed your mind? <a href={PHONE.href}>Call us</a>.
                 </>
               ) : null}
 

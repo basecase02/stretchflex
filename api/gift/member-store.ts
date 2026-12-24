@@ -44,6 +44,22 @@ export type Member = {
   expiration: string;
   status: MemberStatus;
   cancelRequestedAt?: string;
+  /** Notice given before the minimum term was finished: the day the membership ends (Perth date), the end of the term. */
+  cancelAt?: string;
+  /** The studio has had its reminder to cancel the subscription in Acuity. */
+  cancelReminded?: boolean;
+  /**
+   * The membership's one hold (Perth dates). It starts on a payment date: that payment (holdFrom)
+   * isn't taken, and payments start again on holdResume, the day after holdTo.
+   */
+  holdFrom?: string;
+  holdTo?: string;
+  holdResume?: string;
+  holdAskedAt?: string;
+  /** asked: the studio knows of it. told: it has been told the date can be moved now. moved: Acuity shows it moved. charged: the payment was taken all the same. */
+  holdStudio?: "asked" | "told" | "moved" | "charged" | "";
+  /** The member has been told their hold is about to end. */
+  holdEndTold?: boolean;
   stoppedAt?: string;
   /** Last time the daily check looked. */
   checkedAt?: string;
