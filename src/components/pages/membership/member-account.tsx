@@ -34,7 +34,7 @@ type Membership = {
   holdStarts: { day: string; label: string; ends: { days: number; to: string; resume: string }[] }[];
   sessions: { id: string; name: string; each: number; left: number | null; href: string }[];
 };
-type Booking = { id: number; when: string; session: string; with: string; withCode: boolean; past: boolean; manage: string };
+type Booking = { id: number; when: string; at: number | null; session: string; with: string; withCode: boolean; past: boolean; manage: string };
 type Me = { email: string; firstName: string; acuityDown: boolean; memberships: Membership[]; bookings: Booking[] };
 
 const API = "/api/gift/member";
@@ -274,21 +274,39 @@ export function MemberAccount() {
   );
 }
 
-/** Signed in: each membership, then the bookings. */
+const PERTH = "Australia/Perth";
+/** A time as the studio's clock has it, wherever the visitor is. */
+const day = (ms: number, options: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleString("en-AU", { timeZone: PERTH, ...options });
+const isLive = (m: Membership) => m.status === "active" || m.status === "cancel-requested";
+
+/**
+ * Signed in, laid out as the bookings page is (MyBookings, .bf and .mb__* in booking.css): the
+ * greeting, each membership in one card (its code and this week's sessions), the bookings as
+ * date cards, then payments, pause and cancel, each in a box of its own.
+ */
 function Account({ me, onChange, onSignOut, busy }: { me: Me; onChange: (me: Me) => void; onSignOut: () => void; busy: boolean }) {
+  const [older, setOlder] = useState(false);
   const upcoming = me.bookings.filter((b) => !b.past);
   const past = me.bookings.filter((b) => b.past);
+  const live = me.memberships.filter(isLive);
+  const next = upcoming.find((b) => typeof b.at === "number");
   return (
-    <div className="macc">
-      <div className="macc__who">
-        <p>
-          <strong>{me.firstName ? `Hi ${me.firstName}` : "Signed in"}</strong>
-          <span>{me.email}</span>
-        </p>
-        <button type="button" className="macc__link" onClick={onSignOut} disabled={busy}>
+    <div className="bf mb macc">
+      <div className="macc__hi">
+        <h2 className="pick__title">{me.firstName ? `Hi ${me.firstName}` : "Welcome back"}</h2>
+        <button type="button" className="booking__all" onClick={onSignOut} disabled={busy}>
           Sign out
         </button>
       </div>
+      {next && typeof next.at === "number" ? (
+        <p className="bf__lead">
+          Your next session is{" "}
+          <strong>
+            {day(next.at, { weekday: "long", day: "numeric", month: "long" })}, {day(next.at, { hour: "numeric", minute: "2-digit" })}
+          </strong>
+          .
+        </p>
+      ) : null}
 
       {me.acuityDown ? (
         <p className="macc__warn" role="status">
@@ -297,66 +315,102 @@ function Account({ me, onChange, onSignOut, busy }: { me: Me; onChange: (me: Me)
       ) : null}
 
       {me.memberships.map((m) => (
-        <Plan key={m.id} m={m} onChange={onChange} />
+        <Plan key={m.id} m={m} />
       ))}
 
-      <div className="macc__part">
-        <h2 className="mjoin__h">{upcoming.length ? "Your bookings" : "Your bookings, last 60 days"}</h2>
-        {me.bookings.length ? (
-          <ul className="macc__bookings">
-            {[...upcoming, ...past].map((b) => (
-              <li key={b.id} className={b.past ? "is-past" : undefined}>
-                <span className="macc__when">{b.when}</span>
-                <span className="macc__what">
-                  {b.session}
-                  {b.with ? <small> with {b.with}</small> : null}
-                  {b.manage ? (
-                    <a className="macc__manage" href={b.manage} target="_blank" rel="noopener">
-                      Reschedule or cancel
-                    </a>
-                  ) : null}
-                </span>
-                <span className="macc__tag">{b.past ? "Past" : b.withCode ? "Membership" : "Booked"}</span>
-              </li>
+      <section className="macc__sec">
+        <h3 className="macc__h">Your bookings</h3>
+        {upcoming.length ? (
+          <ul className="mb__list">
+            {upcoming.map((b) => (
+              <BookingCard key={b.id} b={b} />
             ))}
           </ul>
-        ) : (
-          <p className="macc__muted">No bookings in the last 60 days.</p>
+        ) : me.acuityDown ? null : (
+          <p className="bf__lead">You have no sessions booked.</p>
         )}
-        <p className="macc__actions macc__again">
-          <a className="btn btn--caps btn--red" href="/book-your-session">
-            {me.bookings.length ? "Book another session" : "Book a session"}
+        <div className="macc__go">
+          <a className="btn" href="/book-your-session">
+            {upcoming.length ? "Book another session" : "Book a session"}
           </a>
-          <span className="macc__muted">
-            Changes inside our cancellation window? Call <a href={PHONE.href}>{PHONE.label}</a>.
-          </span>
-        </p>
-      </div>
+          {past.length ? (
+            <button type="button" className="booking__all" aria-expanded={older} onClick={() => setOlder(!older)}>
+              {older ? "Hide past bookings" : `Show past bookings (${past.length})`}
+            </button>
+          ) : null}
+        </div>
+        {older && past.length ? (
+          <ul className="mb__list">
+            {past.map((b) => (
+              <BookingCard key={b.id} b={b} />
+            ))}
+          </ul>
+        ) : null}
+        {upcoming.length ? (
+          <p className="macc__soft">
+            Change or cancel online until 24 hours before your session. After that, call <a href={PHONE.href}>{PHONE.label}</a>.
+          </p>
+        ) : null}
+      </section>
+
+      {live.map((m) => (
+        <Manage key={m.id} m={m} named={live.length > 1} onChange={onChange} />
+      ))}
 
       {me.memberships.length ? null : (
         <p className="macc__member">
           <strong>Two sessions every week, from $89.</strong> Members save up to $120 a week. <a href="/membership">See memberships</a>
         </p>
       )}
+
+      <p className="macc__me">Signed in as {me.email}.</p>
     </div>
   );
 }
 
-/** One membership: the card, the code, this week's sessions, the term, and cancelling. */
-function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
+/** One booking, as the bookings page draws it: the date block, the session, when, and the way to change it. */
+function BookingCard({ b }: { b: Booking }) {
+  const at = typeof b.at === "number" ? b.at : null;
+  return (
+    <li className={`mb__item${b.past ? " is-off" : ""}`}>
+      {at !== null ? (
+        <p className="mb__date" aria-hidden="true">
+          <span>{day(at, { weekday: "short" })}</span>
+          <strong>{day(at, { day: "numeric" })}</strong>
+          <span>{day(at, { month: "short" })}</span>
+        </p>
+      ) : null}
+      <div className="mb__body">
+        <p className="mb__name">
+          {b.session}{" "}
+          {b.past ? <span className="mb__status">Past</span> : b.withCode ? <span className="mb__status">Membership</span> : null}
+        </p>
+        <p className="mb__when">
+          {at !== null ? `${day(at, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}, ${day(at, { hour: "numeric", minute: "2-digit" })}` : b.when}
+        </p>
+        {b.with ? <p className="mb__ref">With {b.with}</p> : null}
+        {!b.past && b.manage ? (
+          <div className="mb__actions">
+            <a className="booking__all mb__btn" href={b.manage} target="_blank" rel="noopener">
+              Change or cancel
+            </a>
+          </div>
+        ) : null}
+        {!b.past && !b.manage ? (
+          <p className="mb__note">
+            {at !== null && at - Date.now() < 24 * 3_600_000 ? "It’s less than 24 hours away, so changes" : "Changes to this booking"} are by phone: <a href={PHONE.href}>{PHONE.label}</a>.
+          </p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+/** One membership in a card: what it is, the code, and the sessions left this week with a way to book each. */
+function Plan({ m }: { m: Membership }) {
   const [copied, setCopied] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  // The hold's own form: closed, open (choosing), or taking a booked hold back.
-  const [holding, setHolding] = useState<"" | "choose" | "undo">("");
-  const [holdDay, setHoldDay] = useState("");
-  const [holdLength, setHoldLength] = useState(7);
-  const [holdError, setHoldError] = useState("");
-  const live = m.status === "active" || m.status === "cancel-requested";
+  const live = isLive(m);
   const onHold = m.status === "active" && m.hold?.state === "on";
-  const start = m.holdStarts.find((x) => x.day === holdDay) ?? m.holdStarts[0];
-  const end = start?.ends.find((x) => x.days === holdLength) ?? start?.ends[0];
 
   const copy = async () => {
     try {
@@ -365,6 +419,90 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
       window.setTimeout(() => setCopied(false), 2000);
     } catch {}
   };
+
+  return (
+    <article className="macc__card">
+      <div className="macc__head">
+        <p className="macc__art">
+          <Image src={`/images/membership/${m.plan}-card-front.webp`} alt="" width={1040} height={656} sizes="(min-width: 720px) 148px, 96px" />
+        </p>
+        <div>
+          <h3 className="macc__name">
+            {m.name} membership{" "}
+            <span className={`mb__status macc__status is-${m.status}`}>{onHold ? "On hold" : STATUS[m.status]}</span>
+          </h3>
+          {m.price ? <p className="macc__price">{m.price} a week</p> : null}
+        </div>
+      </div>
+
+      {m.status === "stopped" ? (
+        <p className="macc__say">
+          This membership has stopped in our booking system, usually because a weekly payment didn’t go through. <a href={PHONE.href}>Call us</a> and we’ll sort it out.
+        </p>
+      ) : null}
+      {m.status === "cancelled" ? (
+        <p className="macc__say">
+          This membership has ended. Thanks for being a member. Want to come back? <a href={`/membership#${m.plan}`}>See {m.name}</a>.
+        </p>
+      ) : null}
+
+      {live ? (
+        <div className="macc__split">
+          <div>
+            <h4 className="macc__label">Your membership code</h4>
+            <p className="macc__code-row">
+              <code>{m.code}</code>
+              <button type="button" className="booking__all" onClick={copy} aria-live="polite">
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </p>
+            <p className="macc__soft">Enter it at the payment step when you book. It’s yours only: please don’t share it with anyone.</p>
+          </div>
+          <div>
+            <h4 className="macc__label">Sessions this week</h4>
+            <ul className="macc__sessions">
+              {m.sessions.map((s) => {
+                const left = s.left ?? null;
+                return (
+                  <li key={s.id}>
+                    <span className="macc__what">
+                      <strong>{left === null ? `${s.each} a week` : left === 0 ? "None left this week" : `${left} of ${s.each} left this week`}</strong>
+                      <span>{s.name}</span>
+                    </span>
+                    {left !== 0 ? (
+                      <a className="btn macc__book" href={s.href}>
+                        Book<span className="sr-only"> {s.name}</span>
+                      </a>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {m.weekEnds ? (
+              <p className="macc__soft">
+                {m.status === "cancel-requested" ? `Your last week ends ${m.weekEnds}.` : `New sessions on ${m.weekEnds}, when your next payment is taken. Unused sessions don’t carry over.`}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+    </article>
+  );
+}
+
+/** A running membership's payments, its one hold and cancelling: three boxes, always in view, never behind a tap. */
+function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChange: (me: Me) => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // The hold's own form: closed, open (choosing), or taking a booked hold back.
+  const [holding, setHolding] = useState<"" | "choose" | "undo">("");
+  const [holdDay, setHoldDay] = useState("");
+  const [holdLength, setHoldLength] = useState(7);
+  const [holdError, setHoldError] = useState("");
+  const onHold = m.status === "active" && m.hold?.state === "on";
+  const start = m.holdStarts.find((x) => x.day === holdDay) ?? m.holdStarts[0];
+  const end = start?.ends.find((x) => x.days === holdLength) ?? start?.ends[0];
 
   const cancel = async () => {
     setBusy(true);
@@ -398,306 +536,236 @@ function Plan({ m, onChange }: { m: Membership; onChange: (me: Me) => void }) {
     }
   };
 
+  // Payments, a label and its answer on each line.
+  const pay: [string, string][] = [];
+  if (m.status === "cancel-requested") {
+    if (m.cancelAt && m.paymentsLeft) {
+      pay.push(["Payments left", `${m.paymentsLeft} weekly payment${m.paymentsLeft === 1 ? "" : "s"}${m.price ? ` of ${m.price}` : ""}`], ["Last payment", m.cancelFrom], ["After that", "None"]);
+    } else {
+      pay.push(["Payments", `No more payments are taken${m.cancelAt ? "" : m.weekEnds ? ` after your last week ends, ${m.weekEnds}` : ""}`]);
+    }
+  } else if (onHold) {
+    pay.push(["Now", "No payments while you’re on hold"], ["Starts again", `${m.hold?.resume ?? ""}${m.price ? `, ${m.price} a week` : ""}`]);
+  } else {
+    pay.push(["Each week", m.price ? `${m.price}, charged to your card automatically` : "Charged to your card automatically"]);
+    if (m.nextPayment || m.weekEnds) pay.push(["Next payment", m.nextPayment || m.weekEnds]);
+  }
+  pay.push(
+    ["Paid so far", m.termDone ? `${m.weeksPaid} weekly payment${m.weeksPaid === 1 ? "" : "s"}` : `${m.weeksPaid} of ${m.weeks} weekly payments`],
+    ["Minimum term", m.termDone ? `${m.term}, complete` : `${m.term}, ends ${m.minimumEnd}`],
+    ["Joined", m.joined],
+  );
+
   return (
-    <article className="macc__plan">
-      <div className="macc__head">
-        <p className="macc__art">
-          <Image src={`/images/membership/${m.plan}-card-front.webp`} alt={`${m.name} member card`} width={1040} height={656} sizes="(min-width: 720px) 200px, 40vw" />
-        </p>
-        <div>
-          <p className="booking__label">{m.collection}</p>
-          <h2 className="mjoin__name">{m.name}</h2>
-          <p className="macc__price">
-            <span className={`macc__status is-${m.status}`}>{onHold ? "On hold" : STATUS[m.status]}</span>
-            {m.price ? <span>{m.price}/week</span> : null}
-          </p>
+    <section className="macc__sec">
+      <h3 className="macc__h">{named ? `${m.name}: payments, pause and cancel` : "Payments, pause and cancel"}</h3>
+      <div className="macc__boxes">
+        <div className="macc__box">
+          <h4 className="mb__name">Payments</h4>
+          <dl className="macc__facts">
+            {pay.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      </div>
 
-      {live ? (
-        <div className="macc__code">
-          <span className="mjoin__h">Membership code</span>
-          <span className="macc__code-row">
-            <code>{m.code}</code>
-            <button type="button" className="macc__copy" onClick={copy} aria-live="polite">
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </span>
-          <span className="macc__muted">Enter it at the payment step when you book. It’s yours only: please don’t share it with anyone.</span>
-        </div>
-      ) : null}
-
-      {live ? (
-        <div className="macc__part">
-          <h3 className="mjoin__h">This week</h3>
-          <ul className="macc__sessions">
-            {m.sessions.map((s) => {
-              const left = s.left ?? null;
-              return (
-                <li key={s.id}>
-                  <span className="macc__what">
-                    {s.name}
-                    <small>{left === null ? `${s.each} a week` : left === 0 ? "None left this week" : `${left} of ${s.each} left`}</small>
-                  </span>
-                  {left !== null ? (
-                    <span className="macc__meter" aria-hidden="true">
-                      {Array.from({ length: s.each }, (_, i) => (
-                        <i key={i} className={i < left ? "is-left" : undefined} />
-                      ))}
-                    </span>
+        {m.status === "active" ? (
+          <div className={`macc__box${holding ? " is-asking" : ""}`}>
+            <h4 className="mb__name">
+              Pause{" "}
+              {m.hold && m.hold.state !== "done" ? <span className="mb__status macc__status">{m.hold.state === "on" ? "On hold" : "Hold booked"}</span> : null}
+            </h4>
+            {m.hold ? (
+              m.hold.state === "done" ? (
+                <p>
+                  Your one hold has been used ({m.hold.from} to {m.hold.to}).
+                </p>
+              ) : holding === "undo" ? (
+                <>
+                  <p>
+                    <strong>Cancel your hold?</strong> Your membership and weekly payments carry on as usual, and your hold stays yours to use another time.
+                  </p>
+                  {holdError ? (
+                    <p className="sq__alert" role="alert">
+                      {holdError}
+                    </p>
                   ) : null}
-                  {left !== 0 ? (
-                    <a className="btn btn--caps btn--red macc__book" href={s.href}>
-                      Book<span className="sr-only"> {s.name}</span>
-                    </a>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          {m.weekEnds ? (
-            <p className="macc__muted">
-              {m.status === "cancel-requested" ? `Your last week ends ${m.weekEnds}.` : `Your week resets ${m.weekEnds}, when the next payment is taken. Sessions don’t carry over.`}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      <dl className="macc__facts">
-        <div>
-          <dt>Joined</dt>
-          <dd>{m.joined}</dd>
-        </div>
-        <div>
-          <dt>Weekly payments</dt>
-          <dd>{m.termDone ? `${m.weeksPaid} made` : `${m.weeksPaid} of ${m.weeks} for the minimum term`}</dd>
-        </div>
-        <div>
-          <dt>Minimum term</dt>
-          <dd>{m.termDone ? `${m.term}, complete` : `${m.term}, ends ${m.minimumEnd}`}</dd>
-        </div>
-      </dl>
-
-      {/* Payments, the hold and cancelling: always in view, never behind a tap. */}
-      <div className="macc__about">
-        <h3 className="mjoin__h">{live ? "Payments, pause and cancel" : "About this membership"}</h3>
-        <dl className="macc__rows">
-          {live ? (
-            <div>
-              <dt>Payments</dt>
-              <dd>
-                {m.status === "cancel-requested" ? (
-                  m.cancelAt && m.paymentsLeft ? (
-                    <>
-                      {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} of {m.price} left in your minimum term, the last on {m.cancelFrom}. None after that.
-                    </>
-                  ) : (
-                    <>No more payments are taken{m.cancelAt ? "" : m.weekEnds ? ` after your last week ends, ${m.weekEnds}` : ""}.</>
-                  )
-                ) : onHold ? (
-                  <>
-                    No payments while you’re on hold. {m.price ? `${m.price} a week starts again on ` : "They start again on "}
-                    {m.hold?.resume}.
-                  </>
-                ) : (
-                  <>
-                    {m.price ? `${m.price} is charged to your card automatically every week.` : "Your card is charged automatically every week."}
-                    {m.nextPayment || m.weekEnds ? ` Next payment: ${m.nextPayment || m.weekEnds}.` : ""}
-                  </>
-                )}
-              </dd>
-            </div>
-          ) : null}
-
-          {m.status === "active" ? (
-            <div>
-              <dt>Pause</dt>
-              <dd>
-                {m.hold ? (
-                  m.hold.state === "done" ? (
-                    <>
-                      Your one hold has been used ({m.hold.from} to {m.hold.to}).
-                    </>
-                  ) : holding === "undo" ? (
-                    <div className="macc__confirm">
-                      <p>
-                        <strong>Cancel your hold?</strong> Your membership and weekly payments carry on as usual, and your hold stays yours to use another time.
-                      </p>
-                      {holdError ? (
-                        <p className="sq__alert" role="alert">
-                          {holdError}
-                        </p>
-                      ) : null}
-                      <p className="macc__actions">
-                        <button type="button" className="btn btn--caps" onClick={() => hold("/hold-cancel")} disabled={busy}>
-                          {busy ? "Sending…" : "Yes, cancel my hold"}
-                        </button>
-                        <button type="button" className="macc__link" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
-                          Keep my hold
-                        </button>
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      {m.hold.state === "on" ? "On hold until " : "Your hold is booked: "}
-                      <strong>{m.hold.state === "on" ? m.hold.to : `${m.hold.from} to ${m.hold.to}`}</strong>. No payments are taken in that time. Your membership and payments start again on{" "}
-                      {m.hold.resume}.
-                      {m.hold.canCancel ? (
-                        <span className="macc__actions">
-                          <button type="button" className="macc__danger" onClick={() => setHolding("undo")}>
-                            Cancel this hold
-                          </button>
-                        </span>
-                      ) : null}
-                    </>
-                  )
-                ) : start && end ? (
-                  holding === "choose" ? (
-                    <div className="macc__confirm macc__hold">
-                      <p className="macc__fields">
-                        <label>
-                          <span>Start on</span>
-                          <select value={start.day} onChange={(e) => setHoldDay(e.target.value)} disabled={busy}>
-                            {m.holdStarts.map((x) => (
-                              <option key={x.day} value={x.day}>
-                                {x.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          <span>For</span>
-                          <select value={end.days} onChange={(e) => setHoldLength(Number(e.target.value))} disabled={busy}>
-                            {start.ends.map((x) => (
-                              <option key={x.days} value={x.days}>
-                                {x.days === 30 ? "30 days" : `${x.days / 7} week${x.days === 7 ? "" : "s"}`}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </p>
-                      <p>
-                        On hold <strong>{start.label}</strong> to <strong>{end.to}</strong>. No payments in that time; your next one is on {end.resume}.
-                      </p>
-                      {holdError ? (
-                        <p className="sq__alert" role="alert">
-                          {holdError}
-                        </p>
-                      ) : null}
-                      <p className="macc__actions">
-                        <button type="button" className="btn btn--caps" onClick={() => hold("/hold")} disabled={busy}>
-                          {busy ? "Sending…" : "Book my hold"}
-                        </button>
-                        <button type="button" className="macc__link" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
-                          Not now
-                        </button>
-                      </p>
-                    </div>
-                  ) : (
-                    <>
-                      One hold of up to 30 days, with 7 days’ notice. No payments while you’re on hold, and that time doesn’t count towards your minimum term.
-                      <span className="macc__actions">
-                        <button type="button" className="macc__danger" onClick={() => setHolding("choose")}>
-                          Pause my membership
-                        </button>
-                      </span>
-                    </>
-                  )
-                ) : (
-                  <>
-                    One hold of up to 30 days. Ask in writing at least 7 days before: <a href={EMAIL.href}>email us</a> or call {PHONE.label}.
-                  </>
-                )}
-              </dd>
-            </div>
-          ) : null}
-
-          <div>
-            <dt>{live ? "Cancel" : "Status"}</dt>
-            <dd>
-              {m.status === "active" ? (
-                asking ? (
-                  <div className="macc__confirm">
-                    {m.termDone ? (
-                      <p>
-                        <strong>Cancel {m.name}?</strong>{" "}
-                        {onHold ? (
-                          <>You’re on hold, so it ends today, and you won’t be charged again.</>
-                        ) : (
-                          <>
-                            It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions left this week.
-                          </>
-                        )}
-                      </p>
+                  <p className="macc__actions">
+                    <button type="button" className="btn" onClick={() => hold("/hold-cancel")} disabled={busy}>
+                      {busy ? "Sending…" : "Yes, cancel my hold"}
+                    </button>
+                    <button type="button" className="booking__all" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
+                      Keep my hold
+                    </button>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <dl className="macc__facts">
+                    {m.hold.state === "on" ? (
+                      <div>
+                        <dt>On hold until</dt>
+                        <dd>{m.hold.to}</dd>
+                      </div>
                     ) : (
-                      <p>
-                        <strong>Cancel {m.name}?</strong> It ends on {m.minimumEnd}, at the end of your minimum term. {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} remain
-                        {m.paymentsLeft === 1 ? "s" : ""}, the last on {m.cancelFrom}, and you won’t be charged after that.
-                      </p>
+                      <>
+                        <div>
+                          <dt>From</dt>
+                          <dd>{m.hold.from}</dd>
+                        </div>
+                        <div>
+                          <dt>To</dt>
+                          <dd>{m.hold.to}</dd>
+                        </div>
+                      </>
                     )}
-                    {error ? (
-                      <p className="sq__alert" role="alert">
-                        {error}
-                      </p>
-                    ) : null}
+                    <div>
+                      <dt>Starts again</dt>
+                      <dd>{m.hold.resume}</dd>
+                    </div>
+                  </dl>
+                  <p className="macc__soft">No payments are taken while you’re on hold.</p>
+                  {m.hold.canCancel ? (
                     <p className="macc__actions">
-                      <button type="button" className="btn btn--caps btn--red" onClick={cancel} disabled={busy}>
-                        {busy ? "Sending…" : "Yes, cancel"}
-                      </button>
-                      <button type="button" className="macc__link" onClick={() => (setAsking(false), setError(""))} disabled={busy}>
-                        Keep my membership
+                      <button type="button" className="booking__all" onClick={() => setHolding("undo")}>
+                        Cancel this hold
                       </button>
                     </p>
-                  </div>
-                ) : m.termDone ? (
-                  <>
-                    Your minimum term is complete, so you can cancel any time. It ends at the end of the week you cancel in.
-                    <span className="macc__actions">
-                      <button type="button" className="macc__danger" onClick={() => setAsking(true)}>
-                        Cancel membership
-                      </button>
-                    </span>
-                  </>
+                  ) : null}
+                </>
+              )
+            ) : start && end ? (
+              holding === "choose" ? (
+                <>
+                  <p className="macc__fields">
+                    <label>
+                      <span>Start on</span>
+                      <select value={start.day} onChange={(e) => setHoldDay(e.target.value)} disabled={busy}>
+                        {m.holdStarts.map((x) => (
+                          <option key={x.day} value={x.day}>
+                            {x.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>For</span>
+                      <select value={end.days} onChange={(e) => setHoldLength(Number(e.target.value))} disabled={busy}>
+                        {start.ends.map((x) => (
+                          <option key={x.days} value={x.days}>
+                            {x.days === 30 ? "30 days" : `${x.days / 7} week${x.days === 7 ? "" : "s"}`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </p>
+                  <p>
+                    On hold <strong>{start.label}</strong> to <strong>{end.to}</strong>. No payments in that time; your next one is on {end.resume}.
+                  </p>
+                  {holdError ? (
+                    <p className="sq__alert" role="alert">
+                      {holdError}
+                    </p>
+                  ) : null}
+                  <p className="macc__actions">
+                    <button type="button" className="btn" onClick={() => hold("/hold")} disabled={busy}>
+                      {busy ? "Sending…" : "Book my hold"}
+                    </button>
+                    <button type="button" className="booking__all" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
+                      Not now
+                    </button>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p>You can put your membership on hold once, for up to 30 days. No payments while you’re on hold.</p>
+                  <p className="macc__soft">It needs 7 days’ notice. Time on hold doesn’t count towards your minimum term.</p>
+                  <p className="macc__actions">
+                    <button type="button" className="booking__all" onClick={() => setHolding("choose")}>
+                      Pause my membership
+                    </button>
+                  </p>
+                </>
+              )
+            ) : (
+              <p>
+                One hold of up to 30 days. Ask in writing at least 7 days before: <a href={EMAIL.href}>email us</a> or call {PHONE.label}.
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        <div className={`macc__box${asking ? " is-asking" : ""}`}>
+          <h4 className="mb__name">Cancel</h4>
+          {m.status === "active" ? (
+            asking ? (
+              <>
+                {m.termDone ? (
+                  <p>
+                    <strong>Cancel {m.name}?</strong>{" "}
+                    {onHold ? (
+                      <>You’re on hold, so it ends today, and you won’t be charged again.</>
+                    ) : (
+                      <>
+                        It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions left this week.
+                      </>
+                    )}
+                  </p>
+                ) : (
+                  <p>
+                    <strong>Cancel {m.name}?</strong> It ends on {m.minimumEnd}, at the end of your minimum term. {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} remain
+                    {m.paymentsLeft === 1 ? "s" : ""}, the last on {m.cancelFrom}, and you won’t be charged after that.
+                  </p>
+                )}
+                {error ? (
+                  <p className="sq__alert" role="alert">
+                    {error}
+                  </p>
+                ) : null}
+                <p className="macc__actions">
+                  <button type="button" className="btn macc__yes" onClick={cancel} disabled={busy}>
+                    {busy ? "Sending…" : "Yes, cancel"}
+                  </button>
+                  <button type="button" className="booking__all" onClick={() => (setAsking(false), setError(""))} disabled={busy}>
+                    Keep my membership
+                  </button>
+                </p>
+              </>
+            ) : (
+              <>
+                {m.termDone ? (
+                  <p>Your minimum term is complete, so you can cancel any time. It ends at the end of the week you cancel in.</p>
                 ) : (
                   <>
-                    You can cancel here any time. Your minimum term ends <strong>{m.minimumEnd}</strong>, so your membership ends then. Serious illness, injury or a permanent move?{" "}
-                    <a href={PHONE.href}>Talk to us</a>.
-                    <span className="macc__actions">
-                      <button type="button" className="macc__danger" onClick={() => setAsking(true)}>
-                        Cancel membership
-                      </button>
-                    </span>
+                    <p>
+                      You can cancel here any time. Your minimum term ends <strong>{m.minimumEnd}</strong>, so your membership ends then.
+                    </p>
+                    <p className="macc__soft">
+                      Serious illness, injury or a permanent move? <a href={PHONE.href}>Talk to us</a>.
+                    </p>
                   </>
-                )
-              ) : null}
-
-              {m.status === "cancel-requested" ? (
-                <>
-                  You asked to cancel on {m.cancelRequested}. {m.cancelAt ? `It ends ${m.cancelAt}, at the end of your minimum term.` : m.weekEnds ? `It ends ${m.weekEnds}.` : "It ends at the end of your current week."}{" "}
-                  Changed your mind? <a href={PHONE.href}>Call us</a>.
-                </>
-              ) : null}
-
-              {m.status === "stopped" ? (
-                <>
-                  This membership has stopped in our booking system, usually because a weekly payment didn’t go through. <a href={PHONE.href}>Call us</a> and we’ll sort it out.
-                </>
-              ) : null}
-
-              {m.status === "cancelled" ? (
-                <>
-                  This membership has ended. Thanks for being a member. Want to come back? <a href={`/membership#${m.plan}`}>See {m.name}</a>.
-                </>
-              ) : null}
-            </dd>
-          </div>
-        </dl>
-        {live ? (
-          <p className="macc__muted">
-            To upgrade, <a href={EMAIL.href}>email us</a> or call {PHONE.label}. See the <a href="/membership-terms">Membership Terms and Conditions</a>.
-          </p>
-        ) : null}
+                )}
+                <p className="macc__actions">
+                  <button type="button" className="booking__all macc__stop" onClick={() => setAsking(true)}>
+                    Cancel membership
+                  </button>
+                </p>
+              </>
+            )
+          ) : (
+            <p>
+              You asked to cancel on {m.cancelRequested}. {m.cancelAt ? `It ends ${m.cancelAt}, at the end of your minimum term.` : m.weekEnds ? `It ends ${m.weekEnds}.` : "It ends at the end of your current week."} Changed your
+              mind? <a href={PHONE.href}>Call us</a>.
+            </p>
+          )}
+        </div>
       </div>
-    </article>
+      <p className="macc__soft">
+        To upgrade, <a href={EMAIL.href}>email us</a> or call {PHONE.label}. See the <a href="/membership-terms">Membership Terms and Conditions</a>.
+      </p>
+    </section>
   );
 }
