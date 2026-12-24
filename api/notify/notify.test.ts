@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { daily, followUp, FOLLOW_UP_SLACK_MS, processAppointment, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
+import { daily, followUp, FOLLOW_UP_SLACK_MS, processAppointment, unsubscribe, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
 import type { Appt } from "./rules";
 import { clientBooked, testMark } from "./emails";
 import { bookingToken, tokenMatches } from "../booking-token";
@@ -89,6 +89,12 @@ function memoryStore(): Store & { items: Map<string, any> } {
     },
     async events(day) {
       return [...items.entries()].filter(([key]) => key.startsWith(`day#${day}|`)).map(([, v]) => ({ at: v.at, line: v.line }));
+    },
+    async clientMark(hash, mark) {
+      return copy(items.get(k(`client#${hash}`, mark)) ?? null);
+    },
+    async setClientMark(hash, mark, at) {
+      items.set(k(`client#${hash}`, mark), { at });
     },
   };
 }
@@ -1089,7 +1095,206 @@ test("moved after its reminder: one reminder for the new time, none if the new t
   w.appts.set(94, { ...w.appts.get(94)!, datetime: acuityTime(w.clock.now + 10 * HOUR) }); // and then to later today
   await hook(w, "rescheduled", 94);
   await reconcile(w.d);
-  assert.equal(reminders(), 2);
+  assert.equal(reminders(), 2, "no day-before reminder: the new time is under 26 hours away");
+  w.clock.now += 8 * HOUR + 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(reminders(), 3, "the same-day one, about 2 hours before");
+  assert.match(w.outbox.at(-1)!.subject, /^Today at/);
+});
+
+/* Reminders on the day, for sessions booked less than a day ahead. */
+
+test("booked 10 hours ahead: no day-before reminder, one on the day about 2 hours before", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 95, datetime: acuityTime(w.clock.now + 10 * HOUR) });
+  await hook(w, "scheduled", 95);
+  const today = () => w.outbox.filter((m) => /^Today at/.test(m.subject));
+  for (let i = 0; i < 47; i++) {
+    w.clock.now += 10 * 60_000; // every check up to about 2 hours before
+    await reconcile(w.d);
+  }
+  assert.equal(today().length, 0, "nothing until 2 hours before");
+  w.clock.now += 10 * 60_000;
+  await reconcile(w.d);
+  assert.equal(today().length, 1);
+  assert.deepEqual(w.outbox.find((m) => /^Today at/.test(m.subject))!.to, ["jo@example.com"]);
+  w.clock.now += 30 * 60_000;
+  await reconcile(w.d);
+  assert.equal(today().length, 1, "once");
+});
+
+test("booked under 6 hours ahead: no reminder at all (the booked email has just gone)", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 96, datetime: acuityTime(w.clock.now + 4 * HOUR) });
+  await hook(w, "scheduled", 96);
+  for (let i = 0; i < 20; i++) {
+    w.clock.now += 10 * 60_000;
+    await reconcile(w.d);
+  }
+  assert.equal(w.outbox.filter((m) => /^(Today|Tomorrow) at/.test(m.subject)).length, 0);
+});
+
+test("booked days ahead: the day-before reminder only, no second one on the day", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 97, datetime: acuityTime(w.clock.now + 72 * HOUR) });
+  await hook(w, "scheduled", 97);
+  for (let i = 0; i < 70 * 6; i++) {
+    w.clock.now += 10 * 60_000;
+    await reconcile(w.d);
+  }
+  assert.equal(w.outbox.filter((m) => /^(Today|Tomorrow) at/.test(m.subject)).length, 1);
+});
+
+/* The Cancelled email's calendar file. */
+
+test("the client's Cancelled email carries a calendar file that cancels the event added before", async () => {
+  const w = world({ clientEmails: true });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  const a = w.book({ id: 98, scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 98);
+  const booked = w.outbox[0].attachments![0];
+  assert.match(booked.content, /METHOD:PUBLISH[\s\S]*SEQUENCE:0[\s\S]*STATUS:CONFIRMED/);
+  w.clock.now += HOUR;
+  w.appts.set(98, { ...a, datetime: acuityTime(w.clock.now + 96 * HOUR) });
+  await hook(w, "rescheduled", 98);
+  w.clock.now += HOUR;
+  w.appts.set(98, { ...w.appts.get(98)!, canceled: true });
+  await hook(w, "canceled", 98);
+  const m = w.outbox.find((x) => x.subject.startsWith("Cancelled") && x.to.includes("jo@example.com"))!;
+  const ics = m.attachments?.[0];
+  assert.equal(ics?.name, "stretchflex-cancelled.ics");
+  assert.match(ics!.type, /method=CANCEL/);
+  assert.match(ics!.content, /METHOD:CANCEL/);
+  assert.match(ics!.content, /UID:acuity-98@stretchflex\.au/);
+  assert.match(ics!.content, /SEQUENCE:2/, "after the booking (0) and one move (1)");
+  assert.match(ics!.content, /STATUS:CANCELLED/);
+  assert.match(ics!.content, /ORGANIZER;CN=StretchFLEX:mailto:info@stretchflex\.au/);
+  assert.doesNotMatch(ics!.content, /VALARM/);
+  assert.match(m.text, /Open the calendar file attached to cancel it there too/);
+});
+
+/* The follow-up after a session. */
+
+const UNSUB = "https://notify.example/email";
+/** A world with follow-ups on, a session booked for Tue 12 Jan 10:00 to 11:00 Perth, and its booked email gone. */
+async function afterSession(cfg: Partial<Config> = {}) {
+  const w = world({ clientEmails: true, followUps: true, unsubscribeBase: UNSUB, ...cfg });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 300, datetime: "2027-01-12T10:00:00+0800", duration: "60", calendarID: CAL.ray, calendar: "Ray", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 300);
+  const followUps = () => w.outbox.filter((m) => m.subject.startsWith("Thanks for coming in"));
+  return { w, followUps };
+}
+
+test("follow-ups are off unless switched on", async () => {
+  const { w, followUps } = await afterSession({ followUps: false });
+  w.clock.now = perthAt("2027-01-12", "14:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 0);
+});
+
+test("the follow-up: 2 hours after the session ends, once, with a Book button, a Google review and an unsubscribe link", async () => {
+  const { w, followUps } = await afterSession();
+  w.clock.now = perthAt("2027-01-12", "12:50");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 0, "not before 2 hours after it ended (11:00)");
+  w.clock.now = perthAt("2027-01-12", "13:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 1);
+  const m = followUps()[0];
+  assert.equal(m.subject, "Thanks for coming in, Jo");
+  assert.deepEqual(m.to, ["jo@example.com"]);
+  assert.match(m.text, /Book your next session: https:\/\/stretchflex\.au\/book-your-session/);
+  assert.match(m.html, /search\.google\.com\/local\/writereview\?placeid=ChIJeVqjE9GlMioRGoEGr-Y4_WI/);
+  assert.match(m.html, /Unsubscribe from these emails/);
+  const unsub = m.headers?.find((h) => h.name === "List-Unsubscribe")?.value ?? "";
+  assert.match(unsub, /^<https:\/\/notify\.example\/email\/unsubscribe\?h=[0-9a-f]{64}&t=[\w-]{24}>$/);
+  assert.deepEqual(m.headers?.find((h) => h.name === "List-Unsubscribe-Post")?.value, "List-Unsubscribe=One-Click");
+  assert.doesNotMatch(m.text + m.html, /jo@example\.com/, "the link carries a hash, not the address");
+  w.clock.now = perthAt("2027-01-12", "15:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 1, "once");
+});
+
+test("a session ending in the evening is followed up the next morning at 9, not at night", async () => {
+  const w = world({ clientEmails: true, followUps: true, unsubscribeBase: UNSUB });
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 301, datetime: "2027-01-12T18:00:00+0800", duration: "60", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 301);
+  const n = () => w.outbox.filter((m) => m.subject.startsWith("Thanks")).length;
+  for (const t of ["21:00", "23:50"]) {
+    w.clock.now = perthAt("2027-01-12", t);
+    await reconcile(w.d);
+  }
+  w.clock.now = perthAt("2027-01-13", "08:50");
+  await reconcile(w.d);
+  assert.equal(n(), 0);
+  w.clock.now = perthAt("2027-01-13", "09:00");
+  await reconcile(w.d);
+  assert.equal(n(), 1);
+});
+
+test("no follow-up for a cancelled session (a no-show is cancelled in Acuity too)", async () => {
+  const { w, followUps } = await afterSession();
+  w.appts.set(300, { ...w.appts.get(300)!, canceled: true });
+  await hook(w, "canceled", 300);
+  w.clock.now = perthAt("2027-01-12", "14:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 0);
+});
+
+test("a client already booked again: the follow-up shows that session instead of a Book button", async () => {
+  const { w, followUps } = await afterSession();
+  w.book({ id: 302, datetime: "2027-01-19T10:00:00+0800", duration: "60", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 302);
+  w.clock.now = perthAt("2027-01-12", "13:00");
+  await reconcile(w.d);
+  const m = followUps()[0];
+  assert.match(m.text, /Your next session: .*Tuesday 19 January at 10:00 am\./);
+  assert.doesNotMatch(m.text, /Book your next session/);
+});
+
+test("regulars get a follow-up at most once every 28 days", async () => {
+  const { w, followUps } = await afterSession();
+  w.clock.now = perthAt("2027-01-12", "13:00");
+  await reconcile(w.d);
+  w.book({ id: 303, datetime: "2027-01-19T10:00:00+0800", duration: "60", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 303);
+  w.book({ id: 304, datetime: "2027-02-16T10:00:00+0800", duration: "60", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 304);
+  w.clock.now = perthAt("2027-01-19", "13:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 1, "a week later: none");
+  w.clock.now = perthAt("2027-02-16", "13:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 2, "five weeks later: one");
+});
+
+test("unsubscribe: the link alone changes nothing; confirming stops follow-ups; a bad link is refused", async () => {
+  const { w, followUps } = await afterSession();
+  w.clock.now = perthAt("2027-01-12", "13:00");
+  await reconcile(w.d);
+  const q = new URL(followUps()[0].headers!.find((h) => h.name === "List-Unsubscribe")!.value.slice(1, -1)).searchParams;
+  const h = q.get("h")!, t = q.get("t")!;
+  assert.equal(await unsubscribe(w.d, h, t.slice(0, -1) + (t.endsWith("A") ? "B" : "A"), true), "bad");
+  assert.equal(await unsubscribe(w.d, "nothex", t, true), "bad");
+  assert.equal(await unsubscribe(w.d, h, t, false), "ok", "opening the link (or a mail scanner) only shows the button");
+  w.book({ id: 305, datetime: "2027-02-16T10:00:00+0800", duration: "60", scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", 305);
+  assert.equal(await unsubscribe(w.d, h, t, true), "done");
+  w.clock.now = perthAt("2027-02-16", "13:00");
+  await reconcile(w.d);
+  assert.equal(followUps().length, 1, "none after unsubscribing");
+  assert.ok(w.outbox.some((m) => m.subject.startsWith("You're booked") && m.text.includes("16 Feb")), "booking emails still go");
 });
 
 /* The studio's day-before reminder: tomorrow's sessions in one email, from 5 pm Perth. */
