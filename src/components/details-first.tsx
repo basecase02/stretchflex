@@ -8,9 +8,11 @@ const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 const PAUSE_MS = 800;
 
 /**
- * Step 2 on the site: name, phone and email (all required), saved as they are typed
- * (src/lib/booking-visit.ts), so the studio has them even if the client never
- * pays. Acuity keeps nothing before payment and its frame can't be read from
+ * Step 2 on the site: name, phone and email (all required), and a box to tick to agree to them
+ * being kept (26 December 2026: Australian Privacy Principle 5 and the Spam Act's consent; the box
+ * is never ticked for them, and Continue needs it). Once it is ticked they are saved as they are
+ * typed (src/lib/booking-visit.ts), so the studio has them even if the client never pays; nothing
+ * typed before is kept. Acuity keeps nothing before payment and its frame can't be read from
  * here, so the details have to be asked on the page; Acuity's scheduler then
  * opens with the name, phone and email filled in. They are checked here as Acuity
  * checks them (its phone box uses libphonenumber too), so Acuity never sends the
@@ -30,14 +32,18 @@ export function DetailsFirst({
 }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  /** The box to agree to the details being kept: nothing is saved until it is ticked. */
+  const [agreed, setAgreed] = useState(false);
   const saveRef = useRef(() => {});
-  saveRef.current = () => onSave(value);
+  saveRef.current = () => {
+    if (agreed) onSave(value);
+  };
 
-  // Saved when they pause…
+  // Saved when they pause (and as soon as they tick the box)…
   useEffect(() => {
     const timer = setTimeout(() => saveRef.current(), PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [value]);
+  }, [value, agreed]);
 
   // …and at once when they leave the page, switch app or go back a step.
   useEffect(() => {
@@ -59,6 +65,7 @@ export function DetailsFirst({
     if (!value.phone.trim()) return setError("Add your phone number, so we can reach you about your booking.");
     const { isValidPhoneNumber, parsePhoneNumber } = await import("libphonenumber-js/min");
     if (!isValidPhoneNumber(value.phone.trim(), "AU")) return setError("Check your phone number. A mobile looks like 0412 345 678.");
+    if (!agreed) return setError("Tick the box to agree, so we can take your booking.");
     const phone = parsePhoneNumber(value.phone.trim(), "AU").number;
     onSave(value);
     setBusy(true);
@@ -89,13 +96,23 @@ export function DetailsFirst({
   return (
     <div className="bf">
       <h2 className="pick__title">Your details</h2>
-      <p className="bf__lead">We save these as you type, so we can help if you don&rsquo;t finish booking.</p>
+      <p className="bf__lead">We&rsquo;ll email your confirmation and a reminder before your session.</p>
       <div className="bf__fields bf__fields--details">
         {field("firstName", "First name", "text", "given-name")}
         {field("lastName", "Last name", "text", "family-name")}
         {field("phone", "Phone", "tel", "tel")}
         {field("email", "Email", "email", "email")}
       </div>
+      <label className="sq__check bf__agree">
+        <input type="checkbox" checked={agreed} aria-required="true" onChange={(e) => (setAgreed(e.target.checked), setError(""))} />
+        <span>
+          I agree to StretchFLEX keeping these details and contacting me about this booking, including if I don&rsquo;t finish it. See our{" "}
+          <a href="/privacy-policy" target="_blank" rel="noopener">
+            privacy policy
+          </a>
+          .
+        </span>
+      </label>
       {error && (
         <p className="sq__alert" role="alert">
           {error}
