@@ -339,6 +339,14 @@
   text-align: center;
 }
 
+/* One line under the list on /blog, in the page's own text: the studio's journal.
+   Its link looks as every text link in a section does (.blk a, in blocks.css). */
+.blog__more {
+  margin: clamp(28px, 4vh, 44px) 0 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
 @media (max-width: 479.98px) {
   .pager {
     gap: 4px;

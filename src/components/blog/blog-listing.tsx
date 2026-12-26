@@ -13,6 +13,9 @@ export const PAGE_COUNT = Math.ceil(POSTS.length / PER_PAGE);
 
 const pagePath = (page: number) => (page === 1 ? "/blog" : `/blog/page/${page}`);
 
+/** The studio's journal on Blogger, linked from the line under the posts on /blog. */
+const JOURNAL_URL = "https://stretchflexperth.blogspot.com/";
+
 /**
  * The blog's SEO: /blog exactly as live. The live site has no real page 2, 3, …
  * (WordPress shows every post on /blog), so ours follow Yoast's own format for
@@ -59,6 +62,15 @@ export function BlogListing({ page }: { page: number }) {
       <section className="blk blk--rose panel">
         <div className="wrap">
           <BlogIndex posts={posts} all={POSTS.map(toCard)} page={page} pageCount={PAGE_COUNT} />
+          {/* The studio's journal on Blogger: the site's one link to it, on /blog only. A followed link (never nofollow), opened in a new tab. */}
+          {page === 1 ? (
+            <p className="blog__more">
+              More guides for Perth workplaces and lifestyles: visit the{" "}
+              <a href={JOURNAL_URL} target="_blank" rel="noopener">
+                StretchFLEX Journal
+              </a>
+            </p>
+          ) : null}
         </div>
       </section>
       <Blocks blocks={[{ type: "cta", title: "Ready to feel the difference for yourself?", hand: "feel", action: { label: "Book your session", href: BOOK_URL } }]} />
