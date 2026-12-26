@@ -450,13 +450,19 @@ function Plan({ m }: { m: Membership }) {
         <div className="macc__split">
           <div>
             <h4 className="macc__label">Your membership code</h4>
-            <p className="macc__code-row">
-              <code>{m.code}</code>
-              <button type="button" className="booking__all" onClick={copy} aria-live="polite">
-                {copied ? "Copied" : "Copy"}
-              </button>
-            </p>
-            <p className="macc__soft">Enter it at the payment step when you book. It’s yours only: please don’t share it with anyone.</p>
+            {m.code ? (
+              <>
+                <p className="macc__code-row">
+                  <code>{m.code}</code>
+                  <button type="button" className="booking__all" onClick={copy} aria-live="polite">
+                    {copied ? "Copied" : "Copy"}
+                  </button>
+                </p>
+                <p className="macc__soft">Enter it at the payment step when you book. It’s yours only: please don’t share it with anyone.</p>
+              </>
+            ) : (
+              <p className="macc__soft">We can’t show your code right now. It’s in your welcome email. Please try again in a few minutes.</p>
+            )}
           </div>
           <div>
             <h4 className="macc__label">Sessions this week</h4>

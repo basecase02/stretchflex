@@ -113,14 +113,16 @@ function sessionsOf(m: StudioMember, all: Sessions) {
 function row(m: StudioMember, sessions: Sessions) {
   const name = nameOf(m), dial = m.phone.replace(/[^\d+]/g, "");
   const share = Math.min(100, Math.round((m.weeksPaid / Math.max(1, m.weeks)) * 100));
-  const find = [name, m.email, m.phone, m.planName, m.code, STATUS[m.status]].join(" ").toLowerCase();
+  // Their code is read from Acuity with their sessions (it isn't kept in our table).
+  const code = sessions?.get(m.id)?.code ?? "", running = m.status === "active" || m.status === "cancel-requested";
+  const find = [name, m.email, m.phone, m.planName, code, STATUS[m.status]].join(" ").toLowerCase();
   return `<tr data-find="${esc(find)}">
 <td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name given")}</b>${m.email ? `<span class="line"><a href="mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent("Your StretchFLEX membership")}">${icon("mail")}${esc(m.email)}</a>${copy("email", m.email)}</span>` : ""}${m.phone ? `<span class="line"><a href="tel:${esc(dial)}">${icon("phone")}${esc(m.phone)}</a>${copy("phone number", m.phone)}</span>` : ""}</span></div></td>
 <td><b>${esc(m.planName)}</b> <span class="soft">${esc(m.price)}/week</span><br><span class="soft small">Joined ${esc(day(m.joinedAt))}</span></td>
 <td><span class="meter${share >= 100 ? " full" : ""}" aria-hidden="true"><i style="width:${share}%"></i></span><span class="small">${m.weeksPaid} of ${m.weeks} weekly payments</span><br><span class="soft small">${m.termDone ? "Minimum term complete" : `Can cancel from ${esc(dayOf(m.cancelFrom))}`}</span></td>
 <td>${sessionsOf(m, sessions)}</td>
 <td>${statusOf(m)}</td>
-<td><span class="line"><span class="code">${esc(m.code)}</span>${copy("code", m.code)}</span></td></tr>`;
+<td>${code ? `<span class="line"><span class="code">${esc(code)}</span>${copy("code", code)}</span>` : `<span class="soft small">${!running ? "Not running" : sessions ? "Not in Acuity" : "Acuity couldn’t be reached"}</span>`}</td></tr>`;
 }
 
 /** Visits to the Join page and where they stopped, in the look of the bookings page's "Where people leave". */
@@ -257,6 +259,6 @@ export function membersSheet(all: StudioMember[], tab: MemberTab, sessions: Sess
   const head = ["Name", "Email", "Phone", "Membership", "Weekly price", "Joined", "Weekly payments made", "Minimum term (payments)", "Can cancel from", "Status", "Asked to cancel", "Membership ends", "Hold from", "Hold to", "Payments start again", "Stopped", "Still owed", "Code", "Sessions this week", "Next session", "Last session"];
   const rows = all
     .filter((m) => inTab(m, tab))
-    .map((m) => [nameOf(m), m.email, m.phone, m.planName, m.price, day(m.joinedAt), m.weeksPaid, m.weeks, m.termDone ? "Now" : dayOf(m.cancelFrom), holdOf(m)?.state === "on" ? "On hold" : STATUS[m.status], day(m.cancelRequestedAt ?? ""), m.status === "cancel-requested" ? (m.cancelAt ? dayOf(m.cancelAt) : weekEnds(m)) : "", m.hold ? dayOf(m.hold.from) : "", m.hold ? dayOf(m.hold.to) : "", m.hold ? dayOf(m.hold.resume) : "", day(m.stoppedAt ?? ""), m.owed.left ? money(m.owed.amount) : "", m.code, ...sheetSessions(sessions?.get(m.id))]);
+    .map((m) => [nameOf(m), m.email, m.phone, m.planName, m.price, day(m.joinedAt), m.weeksPaid, m.weeks, m.termDone ? "Now" : dayOf(m.cancelFrom), holdOf(m)?.state === "on" ? "On hold" : STATUS[m.status], day(m.cancelRequestedAt ?? ""), m.status === "cancel-requested" ? (m.cancelAt ? dayOf(m.cancelAt) : weekEnds(m)) : "", m.hold ? dayOf(m.hold.from) : "", m.hold ? dayOf(m.hold.to) : "", m.hold ? dayOf(m.hold.resume) : "", day(m.stoppedAt ?? ""), m.owed.left ? money(m.owed.amount) : "", sessions?.get(m.id)?.code ?? "", ...sheetSessions(sessions?.get(m.id))]);
   return "\ufeff" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";
 }

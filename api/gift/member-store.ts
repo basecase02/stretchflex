@@ -1,8 +1,8 @@
 // The members table: memberships bought in Acuity's checkout (./membership.ts),
 // and the sign-ins to the member page. One table, rows told apart by their id:
 //
-//   m#<code id>      a member: their plan, code and how far into the term they are
-//   c#<code>         points a membership code at its member row (bookings name the code)
+//   m#<code id>      a member: their plan, Acuity's id for their code and how far into the term they are.
+//                    The code itself is never kept here: it is read from Acuity by that id when it is needed.
 //   o#<order id>     an Acuity order already handled, member or not (webhooks and the check both see orders)
 //   a#<booking id>   a booking already checked for a code used by someone else
 //   login#<email>    a sign-in code emailed to a member, for 10 minutes
@@ -22,8 +22,7 @@ export type MemberStatus = "active" | "cancel-requested" | "stopped" | "cancelle
 export type Member = {
   id: string;
   kind: "member";
-  /** Acuity's code, its id there, the order that paid for it and the subscription it belongs to. */
-  code: string;
+  /** Acuity's id for their code (the code itself stays in Acuity), the order that paid for it and the subscription it belongs to. */
   certId: number;
   orderId: number;
   product: number;

@@ -163,9 +163,10 @@ const studioTo = () => {
 /** The hidden copy of the emails (COPY_TO, comma-separated), as the booking emails have. */
 const copyTo = () => inboxes(process.env.COPY_TO);
 
-const memberRows = (m: Member): [string, string][] => {
+/** `code`: only where Acuity has just given it (a new member); it isn't kept, so the studio's other emails leave it out. */
+const memberRows = (m: Member, code = ""): [string, string][] => {
   const plan = planOf(m);
-  return [
+  const rows: [string, string][] = [
     ["Member", nameOf(m) || "No name given"],
     ["Email", m.email || "Not given"],
     ["Phone", m.phone || "Not given"],
@@ -173,8 +174,8 @@ const memberRows = (m: Member): [string, string][] => {
     ["Joined", longDay(Date.parse(m.joinedAt))],
     ["Minimum term", plan ? `${plan.term}: ${m.weeks} weekly payments` : `${m.weeks} weekly payments`],
     ["Can cancel from", longDay(dayStart(cancelFrom(m)))],
-    ["Code", m.code],
   ];
+  return code ? [...rows, ["Code", code]] : rows;
 };
 
 async function tellStudio(subject: string, body: Omit<Letter, "for">, replyTo?: string) {
@@ -192,13 +193,13 @@ async function tellMember(to: string, subject: string, body: Omit<Letter, "for">
  * The member's welcome, the moment they've joined: their code (this email is how they get it),
  * what they pay and when, and how the membership works, in the site's own words.
  */
-async function welcome(m: Member, plan: Plan, paid: string) {
+async function welcome(m: Member, plan: Plan, paid: string, code: string) {
   const until = acuityTime(m.expiration);
   const each = plan.sessions.map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`).join(", ");
   const book = BOOKABLE.find((b) => b.id === plan.sessions[0]?.id)?.bookHref ?? "/book-your-session";
   await tellMember(m.email, `Welcome to StretchFLEX ${plan.name}: your membership code`, {
     title: m.firstName ? `Welcome to ${plan.name}, ${m.firstName}.` : `Welcome to ${plan.name}.`,
-    big: { label: "Your membership code", value: m.code },
+    big: { label: "Your membership code", value: code },
     line: "This code is yours only. Please don’t share it with anyone.",
     intro: `Your ${plan.name} membership has started. Enter your code at the payment step each time you book, and your session is covered by your membership.`,
     rows: [
@@ -265,14 +266,17 @@ export async function acuityHook(raw: string, signature: string): Promise<Result
 type AcuityOrder = { id: number; status: string; time: string; firstName?: string; lastName?: string; email?: string; phone?: string; total?: string | number; products?: { id: number; name?: string; quantity?: number }[] };
 type AcuityCode = { id: number; certificate: string; productID: number; orderID: number | null; email?: string; expiration?: string | null; remainingCounts?: Record<string, number> | null };
 
+/** A code as typed at Acuity's payment step. It is read from Acuity each time and never saved here. */
+const codeOf = (c?: Pick<AcuityCode, "certificate"> | null) => String(c?.certificate ?? "").trim().toUpperCase();
+
 /** The memberships an order bought (nearly always one; Acuity's cart lets someone add another). */
 const plansIn = (o: Pick<AcuityOrder, "products">) => [...new Set((o.products ?? []).map((p) => planFor(p.id)).filter((p): p is Plan => Boolean(p)))];
 /** The membership an order bought, if it bought one. */
 const membershipIn = (o: Pick<AcuityOrder, "products">) => plansIn(o)[0];
 
 /**
- * A paid order: if it bought a membership, the member is saved with their code, the member is
- * emailed their welcome (with the code) and the studio is told. Each once per order. `from`: the webhook, the Join page asking, or the morning check, which
+ * A paid order: if it bought a membership, the member is saved with Acuity's id for their code (not the code), the member is
+ * emailed their welcome (with the code, as Acuity has just given it) and the studio is told. Each once per order. `from`: the webhook, the Join page asking, or the morning check, which
  * only saves orders more than two days old (from before this began) without emailing.
  */
 export async function handleOrder(id: number, from: "webhook" | "page" | "check", quietly = false): Promise<{ note: string; plan?: string; plans?: string[] }> {
@@ -305,7 +309,6 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
     const m: Member = {
       id: `m#${c.id}`,
       kind: "member",
-      code: String(c.certificate).trim().toUpperCase(),
       certId: Number(c.id),
       orderId: id,
       product: plan.product,
@@ -322,8 +325,8 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
       status: "active",
       updatedAt: new Date(now).toISOString(),
     };
+    const code = codeOf(c);
     const made = await Store.putNew({ ...m, told: quiet, welcomed: quiet });
-    await Store.putRow({ id: `c#${m.code}`, kind: "code", member: m.id });
     const kept = made ? { ...m, told: quiet, welcomed: quiet } : await Store.getRow<Member & { told?: boolean; welcomed?: boolean }>(m.id);
     // The welcome carries their code, so it goes first; if it fails, the webhook is tried again.
     const hasEmail = EMAIL.test(m.email);
@@ -331,7 +334,7 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
     const total = Number(o.total);
     const paid = codes.length === 1 && o.total != null && o.total !== "" && Number.isFinite(total) ? money(total) : "";
     if (kept && !kept.welcomed) {
-      if (hasEmail) await welcome(m, plan, paid);
+      if (hasEmail) await welcome(m, plan, paid, code);
       await Store.updateRow(m.id, { welcomed: true });
     }
     if (kept && !kept.told) {
@@ -346,7 +349,7 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
               ? `${nameOf(m) || "Someone"} has joined ${plan.name}. They are already a member (${again.map((x) => planOf(x)?.name ?? x.plan).join(", ")}), so check they meant to join twice.`
               : `${nameOf(m) || "Someone"} has joined ${plan.name} online${paid ? ` and paid ${paid} today` : ""}.`
           } ${hasEmail ? "We’ve emailed them their code and how the membership works." : "There’s no email on the order, so please give them their code yourself."}`,
-          rows: memberRows(m),
+          rows: memberRows(m, code),
           after: ["Acuity bills them every week until the membership is cancelled. Their sessions reset each week."],
           buttons: [[`${SITE()}/api/gift/unfinished/members`, "See your members"]],
         },
@@ -360,16 +363,19 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
   return { note: "member", plan: slugs[0], plans: slugs };
 }
 
-type AcuityBooking = { id: number; firstName?: string; lastName?: string; email?: string; certificate?: string | null; type?: string; datetime?: string; canceled?: boolean };
+type AcuityBooking = { id: number; firstName?: string; lastName?: string; email?: string; certificate?: string | null; type?: string; datetime?: string; canceled?: boolean; appointmentTypeID?: number };
 
 /** A booking made or moved with a membership code: the studio is told once if the person isn't the member (memberships aren't shared). */
 export async function checkBooking(id: number): Promise<{ note: string }> {
   const a = (await acuity(`appointments/${id}`)) as AcuityBooking;
   const code = text(a.certificate, 40).toUpperCase();
   if (!code) return { note: "no code" };
-  const pointer = await Store.getRow(`c#${code}`);
-  if (!pointer) return { note: "not a membership code" };
-  const m = await Store.getRow<Member>(String(pointer.member));
+  // Whose code it is: Acuity says (no code is kept here). Its list for this kind of session holds every code that can pay for one.
+  // A coupon fills "certificate" too, and is in no such list.
+  const list = (await acuity(a.appointmentTypeID ? `certificates?appointmentTypeID=${Number(a.appointmentTypeID)}` : "certificates")) as AcuityCode[];
+  const theirs = (Array.isArray(list) ? list : []).find((c) => codeOf(c) === code);
+  if (!theirs || !planFor(Number(theirs.productID))) return { note: "not a membership code" };
+  const m = (await Store.allMembers()).find((x) => x.certId === Number(theirs.id));
   if (!m) return { note: "member not found" };
   const name = nameOf(a), email = lower(a.email);
   const nameMatches = sameName(name, nameOf(m));
@@ -390,7 +396,7 @@ export async function checkBooking(id: number): Promise<{ note: string }> {
         ["When", Number.isFinite(when) ? new Date(when).toLocaleString("en-AU", { timeZone: PERTH, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }) : "Not given"],
         ["Member", nameOf(m) || "No name given"],
         ["Member’s email", m.email],
-        ["Code", m.code],
+        ["Code", code],
       ],
       after: ["If it’s the member booking under another name or email, nothing needs doing. If not, you can cancel the booking in Acuity."],
     },
@@ -502,8 +508,6 @@ export async function checkMembers(now = Date.now()) {
       if (c && EMAIL.test(theirs) && theirs !== m.email) fields.email = theirs;
       if (c && Number(c.id) !== m.certId) {
         fields.certId = Number(c.id);
-        fields.code = String(c.certificate).trim().toUpperCase();
-        await Store.putRow({ id: `c#${fields.code}`, kind: "code", member: m.id });
       }
       const live = Boolean(c) && Number.isFinite(is) && is + DAY > now;
       const counted = { ...m, weeksPaid: Number(fields.weeksPaid ?? m.weeksPaid), expiration: String(fields.expiration ?? m.expiration), holdStudio: (fields.holdStudio ?? m.holdStudio) as Member["holdStudio"] } as Member;
@@ -994,6 +998,23 @@ export async function memberView(email: string, now = Date.now()) {
       .then((r) => (Array.isArray(r) ? (r as AcuityAppointment[]).filter(theirOwn(email)) : []))
       .catch(() => null),
   ]);
+  // Each membership's code, live from Acuity by its id there (none is kept here). One that sits under another email in Acuity is asked for on its own.
+  const found = new Map<number, AcuityCode>((codes ?? []).map((c) => [Number(c.id), c]));
+  if (codes) {
+    await Promise.all(
+      mine
+        .filter((m) => !found.has(m.certId) && (m.status === "active" || m.status === "cancel-requested"))
+        .map(async (m) => {
+          try {
+            const c = (await acuity(`certificates/${m.certId}`)) as AcuityCode;
+            if (c?.id) found.set(Number(c.id), c);
+          } catch (e) {
+            console.error("member page: code", m.certId, e);
+          }
+        }),
+    );
+  }
+  const myCodes = new Set(mine.map((m) => codeOf(found.get(m.certId))).filter(Boolean));
   // A member's name as they joined; anyone else's as Acuity has it on their bookings.
   const first = mine.find((m) => m.firstName)?.firstName ?? text(appts?.find((a) => a.firstName)?.firstName, 60);
   return {
@@ -1002,7 +1023,7 @@ export async function memberView(email: string, now = Date.now()) {
     acuityDown: codes === null || appts === null,
     memberships: mine.map((m) => {
       const plan = planOf(m);
-      const live = codes?.find((c) => Number(c.id) === m.certId) ?? codes?.find((c) => String(c.certificate).toUpperCase() === m.code);
+      const live = found.get(m.certId);
       const until = acuityTime(live?.expiration ?? m.expiration);
       const done = termDone(m, now);
       return {
@@ -1012,7 +1033,8 @@ export async function memberView(email: string, now = Date.now()) {
         collection: plan?.collection ?? "",
         price: plan?.price ?? "",
         status: m.status,
-        code: m.code,
+        /** Read from Acuity just now; "" if it couldn't be (the member has it in their welcome email). */
+        code: codeOf(live),
         joined: longDay(Date.parse(m.joinedAt)),
         weeks: m.weeks,
         weeksPaid: m.weeksPaid,
@@ -1053,7 +1075,7 @@ export async function memberView(email: string, now = Date.now()) {
           at,
           session: text(a.type, 80),
           with: text(a.calendar, 60),
-          withCode: Boolean(a.certificate && mine.some((m) => m.code === String(a.certificate).toUpperCase())),
+          withCode: Boolean(a.certificate && myCodes.has(String(a.certificate).trim().toUpperCase())),
           past: at < now,
           /** Acuity's own page for the booking, to reschedule or cancel it (as in the booking emails). */
           manage: at - now > CHANGE_CLOSES_MS && (a.canClientCancel !== false || a.canClientReschedule !== false) && /^https:\/\/[a-z0-9.-]*acuityscheduling\.com\//.test(String(a.confirmationPage ?? "")) ? String(a.confirmationPage) : "",
@@ -1090,6 +1112,8 @@ export type StudioMember = Awaited<ReturnType<typeof studioMembers>>[number];
 
 /** A member's sessions, for the studio: what's left this week, and their bookings to come and last been. */
 export type MemberSessions = {
+  /** Their code, read from Acuity just now ("" if Acuity doesn't list it). */
+  code: string;
   /** Each session the membership covers: how many a week, and how many are left this week (null if Acuity didn't say). */
   left: { name: string; each: number; left: number | null }[];
   next: { when: string; session: string; with: string; withCode: boolean }[];
@@ -1117,10 +1141,12 @@ export async function memberSessions(members: Member[], now = Date.now()): Promi
     const when = (ms: number) => new Date(ms).toLocaleString("en-AU", { timeZone: PERTH, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
     for (const m of running) {
       const code = codes.find((c) => Number(c.id) === m.certId);
-      const withCode = (a: AcuityAppointment) => String(a.certificate ?? "").trim().toUpperCase() === m.code;
+      const theirCode = codeOf(code);
+      const withCode = (a: AcuityAppointment) => Boolean(theirCode) && String(a.certificate ?? "").trim().toUpperCase() === theirCode;
       const theirs = (appts as AcuityAppointment[]).filter((a) => !a.canceled && Number.isFinite(at(a)) && (withCode(a) || theirOwn(m.email)(a)));
       const past = theirs.filter((a) => at(a) < now).sort((a, b) => at(b) - at(a))[0];
       found.set(m.id, {
+        code: theirCode,
         left: (planOf(m)?.sessions ?? []).map((s) => {
           const session = BOOKABLE.find((b) => b.id === s.id);
           const left = session?.acuityId && code?.remainingCounts ? code.remainingCounts[String(session.acuityId)] : undefined;
