@@ -1,0 +1,38 @@
+/*
+ * Acuity → Advanced CSS, to go BELOW the rules of infra/acuity-advanced.css (those are not
+ * changed). For Acuity's cart, where memberships are paid for. It is NOT in Acuity yet: adding
+ * it is a change to the studio's Acuity settings, and needs the studio's yes.
+ *
+ * The website's Join page asks name, phone and email first and opens Acuity with them filled
+ * in (src/components/pages/membership/membership-join.tsx). The booking rules above stop
+ * Acuity asking again, but only under .is-embedded, which Acuity's cart never carries. These
+ * do the same for the cart: when the website has filled the details in, "Your information"
+ * and its boxes are not shown a second time. The order summary, the coupon box and
+ * "Continue to payment" stay.
+ *
+ * Same fail-safes as the booking rules: the email must be there as Acuity's chip, and nobody
+ * may have typed in the boxes. As soon as Acuity flags one of them, they show again. The order
+ * summary (its quantity and coupon boxes) is left out of that check, so a coupon typed there
+ * doesn't bring the form back. A :has() may not sit inside another :has(): the whole rule is
+ * dropped by the browser if one does. Someone
+ * who opens Acuity's own packages page has no chip, so they see the form as always. If Acuity
+ * changes its page, or a browser doesn't know :has(), the rules stop matching and the form
+ * simply shows.
+ *
+ * As in acuity-advanced.css, no rule may hold a "greater than" sign or an ampersand: Acuity
+ * escapes both when it saves, which breaks a selector silently. So "Products & Packages" is
+ * matched by its first word.
+ */
+
+/* "Your information" on the cart, when the website has already filled it in. */
+#pylon:has(#pylon-nav button[aria-label^="Products"]):has([data-testid="chip-input-client.email"] button[aria-label="Delete"]):not(:has(input:user-valid:not([data-testid="cart-loading-container"] *), input:user-invalid:not([data-testid="cart-loading-container"] *), [data-textinput-control-invalid="true"]:not([data-testid="cart-loading-container"] *), [aria-invalid="true"]:not([data-testid="cart-loading-container"] *))) :is(
+  [data-testid="form-container"] h3:not([data-testid="cart-loading-container"] h3),
+  [data-testid="form-container"] ul:has(input[name="client.firstName"])
+) {
+  display: none !important;
+}
+
+/* The cart's link back to Acuity's list of packages would leave the website's Join steps. */
+#pylon:has([data-testid="chip-input-client.email"] button[aria-label="Delete"]) #pylon-nav button[aria-label^="Products"] {
+  display: none !important;
+}
