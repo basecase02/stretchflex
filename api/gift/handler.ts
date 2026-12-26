@@ -44,7 +44,7 @@ import { sweepUnanswered } from "./unanswered";
 import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
 import { LOGO_PNG } from "../notify/logo";
-import { acuityHook, checkMembers, memberRoute, paidFor, saveJoinVisit } from "./membership";
+import { acuityHook, alertJoins, checkMembers, memberRoute, paidFor, saveJoinVisit } from "./membership";
 import { bookCheck, bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
@@ -569,7 +569,14 @@ async function direct(event: HttpEvent, timeLeft: () => number) {
     } catch (e) {
       console.error("sweep bookings", e);
     }
-    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings };
+    // People who typed their details on the membership Join page and left without paying: the studio is emailed once each.
+    let joins: unknown = null;
+    try {
+      joins = await alertJoins();
+    } catch (e) {
+      console.error("sweep joins", e);
+    }
+    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings, joins };
   }
   if (event.action === "unanswered") return await sweepUnanswered();
   if (event.action === "check") {

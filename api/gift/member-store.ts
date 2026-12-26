@@ -33,6 +33,8 @@ export type Member = {
   /** Lower case. */
   email: string;
   phone: string;
+  /** Their answer to the studio's gender question on the Join page (it picks their therapist); not there if they joined in Acuity itself. */
+  gender?: string;
   joinedAt: string;
   /** The first day the member may cancel (Perth date, yyyy-mm-dd): joined + 13 or 4 weeks. */
   minimumEnd: string;
@@ -141,7 +143,7 @@ async function allOf<T>(kind: string): Promise<T[]> {
 /** Every member. */
 export const allMembers = () => allOf<Member>("member");
 
-/** A visit to the Join page (src/lib/join-visit.ts), with the name, phone and email typed on its details step. */
+/** A visit to the Join page (src/lib/join-visit.ts), with the name, phone and email typed on its details step and the answer to its gender question. */
 export type JoinVisit = {
   id: string;
   kind: "join";
@@ -154,12 +156,16 @@ export type JoinVisit = {
   lastName?: string;
   phone?: string;
   email?: string;
+  /** One of GENDERS (src/lib/session-questions.ts), or "". */
+  gender?: string;
   /** The page's count of what it has sent: the latest wins. */
   n?: number;
   /** The Acuity order that paid, or "page" when the page heard it from the server. */
   joined?: string;
   /** When the studio ticked them off as contacted ("" once put back). */
   contacted?: string;
+  /** When the studio was emailed that they left without paying (once a visit). */
+  alerted?: string;
   startedAt: string;
   updatedAt: string;
   expires: number;
@@ -168,16 +174,16 @@ export type JoinVisit = {
 export const allJoins = () => allOf<JoinVisit>("join");
 
 /** Saves a visit as the page has it now. The page sends the whole visit each time, so only the latest (`n`) is kept: a late or repeated request changes nothing. */
-export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "firstName" | "lastName" | "phone" | "email" | "updatedAt" | "expires">, n: number): Promise<boolean> {
+export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "firstName" | "lastName" | "phone" | "email" | "gender" | "updatedAt" | "expires">, n: number): Promise<boolean> {
   try {
     await db.send(
       new UpdateCommand({
         TableName: TABLE(),
         Key: { id },
-        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #fn = :fn, #ln = :ln, #ph = :ph, #em = :em, #u = :u, #e = :e, #n = :n, #b = if_not_exists(#b, :u)",
+        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #fn = :fn, #ln = :ln, #ph = :ph, #em = :em, #g = :g, #u = :u, #e = :e, #n = :n, #b = if_not_exists(#b, :u)",
         ConditionExpression: "attribute_not_exists(#n) OR #n < :n",
-        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#fn": "firstName", "#ln": "lastName", "#ph": "phone", "#em": "email", "#u": "updatedAt", "#e": "expires", "#n": "n", "#b": "startedAt" },
-        ExpressionAttributeValues: { ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":fn": v.firstName ?? "", ":ln": v.lastName ?? "", ":ph": v.phone ?? "", ":em": v.email ?? "", ":u": v.updatedAt, ":e": v.expires, ":n": n },
+        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#fn": "firstName", "#ln": "lastName", "#ph": "phone", "#em": "email", "#g": "gender", "#u": "updatedAt", "#e": "expires", "#n": "n", "#b": "startedAt" },
+        ExpressionAttributeValues: { ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":fn": v.firstName ?? "", ":ln": v.lastName ?? "", ":ph": v.phone ?? "", ":em": v.email ?? "", ":g": v.gender ?? "", ":u": v.updatedAt, ":e": v.expires, ":n": n },
       }),
     );
     return true;
@@ -188,6 +194,29 @@ export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | 
 }
 
 /** Ticks a visit off as contacted (`at`), or puts it back (""). Only a visit to the Join page. */
+/**
+ * Marks a visit as emailed about, so the studio is told once: true only for the run that marks it
+ * (two runs at the same moment can't both). `at` "": the mark is taken off again (the email didn't go).
+ */
+export async function alertedJoin(id: string, at: string): Promise<boolean> {
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: TABLE(),
+        Key: { id },
+        UpdateExpression: "SET #a = :a",
+        ConditionExpression: at ? "#k = :k AND (attribute_not_exists(#a) OR #a = :none)" : "#k = :k",
+        ExpressionAttributeNames: { "#a": "alerted", "#k": "kind" },
+        ExpressionAttributeValues: at ? { ":a": at, ":k": "join", ":none": "" } : { ":a": at, ":k": "join" },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
 export async function contactedJoin(id: string, at: string): Promise<boolean> {
   try {
     await db.send(

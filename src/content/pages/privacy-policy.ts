@@ -5,13 +5,15 @@ import type { PageContent } from "./types";
  * things the website collects that it did not name, added on 24 December 2026: gender (section 1),
  * and details saved as they are typed on the booking page and a gift recipient's details (section 2).
  * 26 December 2026: the membership sign-up page saves them the same way, and how long they are kept
- * when someone doesn't go ahead (both pages' rows delete themselves after a year).
+ * when someone doesn't go ahead (both pages' rows delete themselves after a year). The sign-up page
+ * also asks the gender question and saves the answer with them (sections 1 and 2). Both pages now
+ * save nothing until their box to agree is ticked (section 2).
  */
 const html = `
 <h2>1. What we collect</h2>
 <ul>
   <li>Contact details: your name, email address, phone number and date of birth.</li>
-  <li>Your gender, when you book a stretch session, so we can match you with your therapist.</li>
+  <li>Your gender, when you book a stretch session or join a membership, so we can match you with your therapist.</li>
   <li>Health information: your health history, injuries, medications and conditions relevant to your sessions, and notes your therapist makes about your sessions.</li>
   <li>Booking and payment details: your appointments, packs and memberships. Card and bank details are processed by our payment providers and are not stored by us.</li>
   <li>Website and marketing information: how you use our website, collected through cookies and tools such as Google Analytics and the Meta Pixel.</li>
@@ -20,7 +22,7 @@ const html = `
 
 <h2>2. How we collect it</h2>
 <p>We collect information directly from you when you book, complete a health questionnaire, buy a pack or membership, contact us or visit our website. We collect health information only with your consent.</p>
-<p>On our booking page and our membership sign-up page, your name, phone number and email address are saved as you type them, so we can help if you do not finish booking or joining. If you do not go ahead, these details are deleted after 12 months. If someone buys you a gift certificate, they give us your name and email address so we can send it to you.</p>
+<p>On our booking page and our membership sign-up page, once you tick the box to agree, your name, phone number and email address are saved as you type them, so we can help if you do not finish booking or joining. On the membership sign-up page, your gender is saved with them. If you do not go ahead, these details are deleted after 12 months. If someone buys you a gift certificate, they give us your name and email address so we can send it to you.</p>
 
 <h2>3. Why we use it</h2>
 <ul>

@@ -22,6 +22,7 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
 import { BOOKABLE } from "../../src/content/site";
+import { GENDERS } from "../../src/lib/session-questions";
 import { letter, type Letter } from "./member-emails";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
@@ -269,6 +270,25 @@ type AcuityCode = { id: number; certificate: string; productID: number; orderID:
 /** A code as typed at Acuity's payment step. It is read from Acuity each time and never saved here. */
 const codeOf = (c?: Pick<AcuityCode, "certificate"> | null) => String(c?.certificate ?? "").trim().toUpperCase();
 
+/** One of the studio's answers to its gender question (src/lib/session-questions.ts). */
+const isGender = (v: unknown): v is string => GENDERS.includes(v as never);
+
+/**
+ * The answer to the gender question that the person behind an order gave on the Join page, from
+ * their latest visit with one (same email, or same phone number). "" if they were never asked
+ * (they joined in Acuity itself). Never stops an order being handled.
+ */
+async function genderGiven(o: Pick<AcuityOrder, "email" | "phone">): Promise<string> {
+  const email = lower(o.email), tail = (v?: string) => digits(v).slice(-9);
+  try {
+    const theirs = (await Store.allJoins()).filter((v) => isGender(v.gender) && ((email && lower(v.email) === email) || (tail(v.phone).length === 9 && tail(v.phone) === tail(o.phone))));
+    return theirs.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.gender ?? "";
+  } catch (e) {
+    console.error("gender for order", e);
+    return "";
+  }
+}
+
 /** The memberships an order bought (nearly always one; Acuity's cart lets someone add another). */
 const plansIn = (o: Pick<AcuityOrder, "products">) => [...new Set((o.products ?? []).map((p) => planFor(p.id)).filter((p): p is Plan => Boolean(p)))];
 /** The membership an order bought, if it bought one. */
@@ -303,6 +323,8 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
   const buyer = lower(o.email);
   // Their memberships already running, and (two in one order) the ones this order has just saved.
   const others = buyer ? (await Store.allMembers()).filter((m) => m.email === buyer && (m.status === "active" || m.status === "cancel-requested")) : [];
+  // Asked on the Join page before payment, so it is there by now: kept with the membership, for their bookings.
+  const gender = await genderGiven(o);
 
   for (const c of codes) {
     const plan = plans.find((p) => p.product === Number(c.productID))!;
@@ -317,6 +339,7 @@ export async function handleOrder(id: number, from: "webhook" | "page" | "check"
       lastName: text(o.lastName, 60),
       email: lower(o.email),
       phone: text(o.phone, 30),
+      ...(gender ? { gender } : {}),
       joinedAt: new Date(joined).toISOString(),
       minimumEnd: perthDay(joined + plan.weeks * WEEK),
       weeks: plan.weeks,
@@ -1020,6 +1043,8 @@ export async function memberView(email: string, now = Date.now()) {
   return {
     email,
     firstName: first,
+    /** Their answer to the gender question when they joined, for the booking page (it picks their therapist from it); "" if never asked. */
+    gender: mine.find((m) => isGender(m.gender))?.gender ?? "",
     acuityDown: codes === null || appts === null,
     memberships: mine.map((m) => {
       const plan = planOf(m);
@@ -1188,7 +1213,7 @@ const QUIET_MINUTES = 30;
 
 /**
  * POST /api/gift/membership-visit, from the Join page:
- *   { id, n, plan, step, device, firstName, lastName, phone, email }  the visit as it is now: how far it got and what is typed (the latest `n` wins)
+ *   { id, n, plan, step, device, firstName, lastName, phone, email, gender }  the visit as it is now: how far it got and what is typed (the latest `n` wins)
  *   { id, joined }                                                     it was paid for: Acuity's order id, or "page"
  * Nothing is read back here: the studio sees the list on its Members page, behind its sign-in.
  */
@@ -1218,6 +1243,8 @@ export async function saveJoinVisit(raw: string): Promise<Result> {
       lastName: typed(input.lastName, 60),
       phone: typed(input.phone, 60),
       email: typed(input.email, 120),
+      // Only one of the studio's own answers is kept.
+      gender: step >= 2 && isGender(input.gender) ? input.gender : "",
       updatedAt: now,
       expires: seconds() + VISIT_DAYS * 86_400,
     },
@@ -1246,11 +1273,14 @@ export const removeLead = (id: string) => (isVisitId(id) ? Store.removeJoin(id) 
  * time (shaped as the bookings report), and the people who typed their details and left
  * (as ./unfinished-report.ts lists its people): someone who comes back has several visits and only
  * the latest counts; not listed once a visit of theirs joined; someone who is a member now, however
- * they joined, is under "Joined since". Tests are left out of everything, as on the bookings pages.
+ * they joined, is under "Joined since". Tests are left out of everything, as on the bookings pages
+ * (a name with the word "test": every made-up person typed in while testing is named so).
+ * `withTests`: a test site on a laptop only, where everyone is a test and has to show. The live
+ * pages never pass it.
  */
-export async function joinReport(days: number, now = Date.now(), members: Pick<Member, "email" | "phone" | "plan" | "status" | "joinedAt">[] = []) {
+export async function joinReport(days: number, now = Date.now(), members: Pick<Member, "email" | "phone" | "plan" | "status" | "joinedAt">[] = [], withTests = false) {
   const since = now - days * DAY;
-  const rows = (await Store.allJoins()).filter((r) => Number(r.expires) * 1000 > now && !isTest(r)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const rows = (await Store.allJoins()).filter((r) => Number(r.expires) * 1000 > now && (withTests || !isTest(r))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const quiet = (r: Store.JoinVisit) => now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000;
   // Joined on this visit: the page said so, or a member with their email or phone joined that membership just then (the page's message never came).
   const done = (r: Store.JoinVisit) =>
@@ -1304,3 +1334,49 @@ export async function joinReport(days: number, now = Date.now(), members: Pick<M
   };
 }
 export type JoinReport = Awaited<ReturnType<typeof joinReport>>;
+
+/** A visit that ended longer ago than this is not emailed about (the first run after going live mustn't send a backlog). */
+const ALERT_WITHIN = DAY;
+
+/**
+ * The studio's email about someone who typed their details on the Join page and left without
+ * paying. Sent once for a visit, at the moment the Members page starts listing them under
+ * "To contact" (QUIET_MINUTES after they stop), with the person as Reply-To. Run by the
+ * 10-minute sweep (./handler.ts). Tests, people who can't be reached, people who went on to join
+ * and members are never in it (joinReport). `withTests`: a test site on a laptop only.
+ */
+export async function alertJoins(now = Date.now(), withTests = false): Promise<{ told: number }> {
+  const report = await joinReport(2, now, await Store.allMembers(), withTests);
+  let told = 0;
+  for (const p of report.people) {
+    if (p.tab !== "contact" || p.alerted || now - Date.parse(p.updatedAt) > ALERT_WITHIN) continue;
+    // Marked first, so two runs can't both send; unmarked again if the email doesn't go, for the next run.
+    if (!(await Store.alertedJoin(p.id, new Date(now).toISOString()))) continue;
+    try {
+      const plan = PLANS.find((x) => x.slug === p.plan), at = joinStepOf(p), name = nameOf(p);
+      await tellStudio(
+        `Didn’t finish joining: ${plan?.name ?? "a membership"}, ${name || p.email || p.phone}`,
+        {
+          title: "Someone didn’t finish joining",
+          intro: `${name || "Someone"} started joining ${plan?.name ?? "a membership"} online and stopped at “${at.name}”. They haven’t paid. Their details are below if you’d like to help them finish.`,
+          rows: [
+            ["Name", name || "No name given"],
+            ["Email", p.email || "Not given"],
+            ["Phone", p.phone || "Not given"],
+            ["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Not chosen"],
+            ["Got as far as", `${at.name} (${at.where === "Acuity" ? "in Acuity" : "on your website"}, step ${at.step} of ${JOIN_STEPS.length})`],
+            ["Last seen", new Date(Date.parse(p.updatedAt)).toLocaleString("en-AU", { timeZone: PERTH, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })],
+          ],
+          buttons: [[`${SITE()}/api/gift/unfinished/members#joining`, "See who didn’t finish joining"]],
+          after: ["You get this once for each visit, 30 minutes after they stop. When you’ve spoken to them, mark them as contacted on your Members page."],
+        },
+        p.email,
+      );
+      told++;
+    } catch (e) {
+      await Store.alertedJoin(p.id, "").catch(() => {});
+      console.error("join alert", p.id, e);
+    }
+  }
+  return { told };
+}

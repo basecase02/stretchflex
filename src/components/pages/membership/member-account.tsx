@@ -6,6 +6,7 @@ import "@/styles/member-account.css";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { EMAIL, PHONE, TRACK_LABEL, TRACK_URL } from "@/content/site";
+import { giveBookingPageGender } from "@/lib/gender-answer";
 
 /** As api/gift/membership.ts (memberView) sends it. */
 type Membership = {
@@ -35,7 +36,7 @@ type Membership = {
   sessions: { id: string; name: string; each: number; left: number | null; href: string }[];
 };
 type Booking = { id: number; when: string; at: number | null; session: string; with: string; withCode: boolean; past: boolean; manage: string };
-type Me = { email: string; firstName: string; acuityDown: boolean; memberships: Membership[]; bookings: Booking[] };
+type Me = { email: string; firstName: string; gender?: string; acuityDown: boolean; memberships: Membership[]; bookings: Booking[] };
 
 const API = "/api/gift/member";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -99,6 +100,13 @@ export function MemberAccount() {
   useEffect(() => {
     load();
   }, []);
+
+  // The gender answer they gave when they joined goes to the booking page, which picks their therapist
+  // from it (src/lib/gender-answer.ts): a member booking from here isn't asked it again. An answer
+  // already given in this tab stays.
+  useEffect(() => {
+    giveBookingPageGender(me?.gender, true);
+  }, [me]);
 
   useEffect(() => {
     if (phase === "code") codeInput.current?.focus();

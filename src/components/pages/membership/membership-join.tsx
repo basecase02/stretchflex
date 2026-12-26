@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Fact, type Plan } from "@/content/memberships";
 import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE } from "@/content/site";
 import type { Details } from "@/lib/booking-visit";
-import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin } from "@/lib/join-visit";
+import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin, type Joiner } from "@/lib/join-visit";
 import { ASKING_TYPES } from "@/lib/session-questions";
 import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/lib/track";
 import { JoinDetails } from "./join-details";
@@ -18,7 +18,7 @@ import { JoinDetails } from "./join-details";
  * screen after "Add to cart", with the details and the payment. clearCart: never in the cart twice.
  */
 const ACUITY_SHOP = (product: number) => `https://app.acuityscheduling.com/catalog/3754a413/?productId=${product}&clearCart=true&showHeader=false&ref=embedded_csp`;
-/** …with the name, phone and email typed on the page: Acuity's cart opens with all three filled in (as its scheduler does on the booking page). */
+/** …with the name, phone and email typed on the page: Acuity's cart opens with all three filled in (as its scheduler does on the booking page). The gender answer is never put in the link. */
 const ACUITY_SHOP_FOR = (product: number, who: Details) =>
   `${ACUITY_SHOP(product)}&${new URLSearchParams(Object.entries({ firstName: who.firstName, lastName: who.lastName, phone: who.phone, email: who.email }).filter(([, v]) => v))}`;
 
@@ -27,7 +27,7 @@ const PENDING_KEY = "stretchflex-questions";
 
 /** Short enough for four in a row on a small phone. */
 const STEPS = ["Membership", "Your details", "Payment", "Book sessions"];
-const NO_DETAILS: Details = { firstName: "", lastName: "", phone: "", email: "" };
+const NO_DETAILS: Joiner = { firstName: "", lastName: "", phone: "", email: "", gender: "" };
 
 /** The page's own small drawings: one stroke, one size, so the facts and the checkout read as one set. */
 type Drawing = Fact["key"] | "lock" | "shield" | "pin";
@@ -109,8 +109,9 @@ const sessionsOf = (plan: Plan) =>
  *
  * 1. the member card, how it works (the weekly charge, the lock-in, booking, the hold, cancelling)
  *    and the box to agree: Acuity can't hold a member to the minimum term, so it is agreed to here;
- * 2. name, phone and email, on the site (JoinDetails), saved as they are typed so the studio has
- *    them even if the member never pays (src/lib/join-visit.ts);
+ * 2. name, phone and email, and the studio's gender question (it picks the therapist), on the site
+ *    (JoinDetails), saved as they are given so the studio has them even if the member never pays
+ *    (src/lib/join-visit.ts);
  * 3. Acuity's own "Add to cart" screen for that membership, then its cart, opened with the details
  *    filled in, and its card form (payment stays with Acuity, the studio's choice). Acuity bills
  *    it weekly, makes the member's code and emails it;
@@ -128,9 +129,9 @@ export function MembershipJoin() {
   const [missing, setMissing] = useState(false);
   /** The step on screen: 1 how it works and the box to agree, 2 the details, 3 Acuity's checkout. */
   const [stage, setStage] = useState<1 | 2 | 3>(1);
-  const [details, setDetails] = useState<Details>(NO_DETAILS);
+  const [details, setDetails] = useState<Joiner>(NO_DETAILS);
   /** The details as they were handed to Acuity; null while they are still being asked. */
-  const [given, setGiven] = useState<Details | null>(null);
+  const [given, setGiven] = useState<Joiner | null>(null);
   /** Acuity's screen: its product with "Add to cart", then (after the first move it reports) the cart and payment. */
   const [inCart, setInCart] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -312,7 +313,7 @@ export function MembershipJoin() {
   };
 
   /** From step 2: on to Acuity, which opens with the details filled in. */
-  const toPay = (who: Details) => {
+  const toPay = (who: Joiner) => {
     if (!plan) return;
     setGiven(who);
     saveJoin(plan.slug, JOIN_STEP.addToCart);

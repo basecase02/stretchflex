@@ -193,16 +193,7 @@
   margin-top: 14px;
 }
 
-/* The details step (JoinDetails): the booking page's form, with the privacy notice under its boxes. */
-.mjoin__notice {
-  max-width: 62ch;
-  margin: 14px 0 0;
-  color: var(--ink-soft);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.mjoin__notice a,
+/* The details step (JoinDetails): the booking page's form and its box to agree, with the full privacy notice on a tap under it. */
 .mjoin__more a {
   color: var(--navy);
   font-weight: 600;
@@ -211,7 +202,7 @@
 
 .mjoin__more {
   max-width: 62ch;
-  margin-top: 2px;
+  margin-top: 6px;
   color: var(--ink-soft);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -258,12 +249,62 @@
   margin: 0 0 8px;
 }
 
+/* The gender question under the boxes: the booking page's own answers (.sq__opt), a little
+   smaller on a phone so the step still fits one screen. */
+.mjoin__gender {
+  margin-top: 18px;
+}
+
+.mjoin__gender legend {
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+
+.mjoin__gender .sq__why {
+  margin: -4px 0 10px;
+}
+
+@media (max-width: 559.98px) {
+  .mjoin__gender {
+    margin-top: 12px;
+  }
+
+  .mjoin__details .bf__agree {
+    margin-top: 12px;
+  }
+
+  .mjoin__gender .sq__opts {
+    gap: 6px;
+  }
+
+  .mjoin__gender .sq__opt span {
+    min-height: 40px;
+    padding: 0 13px;
+    font-size: 0.9rem;
+  }
+}
+
+/* The smallest phones: a little less padding, so the five answers still take three rows. */
+@media (max-width: 340px) {
+  .mjoin__gender .sq__opt span {
+    padding: 0 11px;
+  }
+}
+
 .mjoin__details .sq__alert {
   margin: 12px 0 0;
 }
 
 .mjoin__details .bf__pay {
   margin-top: 14px;
+}
+
+/* On a phone the booking page's own rule gives this button more room above (booking.css); the step is
+   longer here, so it keeps less. */
+@media (max-width: 559.98px) {
+  .bf.mjoin__details:has(.bf__fields--details) .bf__pay {
+    margin-top: 12px;
+  }
 }
 
 /* Acuity's screen, fetched out of sight while the first two steps are read and typed. Fixed, so it
