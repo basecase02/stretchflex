@@ -1,9 +1,11 @@
 /**
  * One visit to the booking page, for the studio's page of unfinished bookings
- * (api/gift/unfinished.ts): which session and time, how far it got, and the
- * name, phone and email typed on the way. Kept for this tab, so a reload
- * carries on with the same visit and the typed details.
+ * (api/gift/unfinished.ts): which session and time, how far it got, the
+ * name, phone and email typed on the way, and the tag of the link they came in
+ * by (src/lib/source.ts). Kept for this tab, so a reload carries on with the
+ * same visit and the typed details.
  */
+import { currentTag } from "@/lib/source";
 
 /** How far a visit got. Booked is known from Acuity's own message. */
 export const VISIT_STEP = { time: 1, details: 2, confirm: 3, pay: 4 } as const;
@@ -52,7 +54,8 @@ export function saveVisit(now: { step: number; session?: string; time?: string; 
     sessionStorage.setItem(KEY, text);
   } catch {}
   last = Math.max(last + 1, Date.now());
-  post({ ...visit, n: last, device: window.matchMedia("(max-width: 700px)").matches ? "phone" : "computer" });
+  // The tag goes with every save, so the visit carries it even if the first save was the only one.
+  post({ ...visit, ...currentTag(), n: last, device: window.matchMedia("(max-width: 700px)").matches ? "phone" : "computer" });
 }
 
 /** It was booked after all. The next booking in this tab is a new visit. */

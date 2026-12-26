@@ -7,6 +7,7 @@
 //   POST /api/gift/booking-answers  the questions asked after a booking is paid (./answers.ts)
 //   POST /api/gift/booking-gender   the gender answer, asked before the times, saved once the booking is made (./answers.ts)
 //   POST /api/gift/booking-details  name, phone and email as they are typed, before payment (./unfinished.ts)
+//   POST /api/gift/arrival   someone opened the site by a tagged link (?source=instagram), counted for the studio (./arrivals.ts)
 //   /api/gift/unfinished and under it: the studio's page of unfinished bookings, behind a sign-in (./unfinished-page.ts)
 //   GET  /api/gift/book-days, book-times, book-check, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
 //
@@ -38,6 +39,7 @@ import type { CertificateFields } from "../../src/lib/gift/certificate";
 import { bookingQuestions, saveAnswers, saveGender } from "./answers";
 import { myBookings } from "./my-bookings";
 import { sweepUnanswered } from "./unanswered";
+import { saveArrival } from "./arrivals";
 import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
 import { bookCheck, bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
@@ -98,6 +100,11 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     if (route === "POST /api/gift/booking-details") {
       if (!(await underLimit(visitorIp(event), 200, "details"))) return json(429, { error: "Too many attempts." });
       const r = await saveDetails(raw);
+      return json(r.status, r.body);
+    }
+    if (route === "POST /api/gift/arrival") {
+      if (!(await underLimit(visitorIp(event), 60, "arrival"))) return json(429, { error: "Too many attempts." });
+      const r = await saveArrival(raw, event.headers?.["user-agent"] ?? "");
       return json(r.status, r.body);
     }
     if (path === "/api/gift/unfinished" || path.startsWith("/api/gift/unfinished/")) {

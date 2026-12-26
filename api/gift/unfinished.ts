@@ -4,14 +4,16 @@
 // if the client never pays. Acuity itself keeps
 // nothing until a booking is paid.
 //
-//   { id, n, v, session, time, step, device, firstName, lastName, phone, email } → saved, the latest `n` wins
+//   { id, n, v, session, time, step, device, firstName, lastName, phone, email, source?, campaign? } → saved, the latest `n` wins
 //   { id, booked: "<Acuity appointment id>" }                   → this one was finished
 //
 // `id` is a random number the page makes up for each visitor's booking. Nothing
 // is read back here: the studio sees the list on its own page, behind a sign-in
 // (./unfinished-page.ts). Rows delete themselves after a year.
 // Health and gender answers are never saved here (privacy policy, sections 2 and 5).
+// `source` and `campaign`: the tag of the link they came in by (src/lib/source.ts); once a visit has one it keeps it.
 import { BOOKABLE } from "../../src/content/site";
+import { tidyTag } from "../../src/lib/source-tag";
 import { saveUnfinished } from "./services";
 
 type Result = { status: number; body: Record<string, unknown> };
@@ -46,7 +48,9 @@ export async function saveDetails(raw: string): Promise<Result> {
   const v2 = Number(input.v) === 2;
   const step = Number(input.step) + (v2 ? 0 : 2);
   if (!Number.isSafeInteger(n) || n < 1 || !(v2 ? [1, 2, 3, 4, 5, 6] : [3, 4, 5, 6]).includes(step)) return bad;
+  const source = tidyTag(input.source);
   const fields = {
+    ...(source ? { source, campaign: tidyTag(input.campaign) } : {}),
     firstName: clean(input.firstName, 60),
     lastName: clean(input.lastName, 60),
     phone: clean(input.phone, 60),

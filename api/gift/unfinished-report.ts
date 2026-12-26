@@ -2,7 +2,8 @@
 // (./unfinished-page.ts): who to contact, where each visit stopped, and the
 // spreadsheet. No HTML here (./unfinished-view.ts).
 import { BOOKABLE } from "../../src/content/site";
-import type { Unfinished } from "./services";
+import { isTestTag, tidyTag } from "../../src/lib/source-tag";
+import type { Arrival, Unfinished } from "./services";
 
 /** Someone who did something this recently may still be booking. */
 const QUIET_MINUTES = 30;
@@ -44,21 +45,29 @@ export const stepNumber = (r: Unfinished) => (r.v === 2 ? (r.step ?? 1) : (r.ste
 export const shownStep = (r: Unfinished) => Math.min(stepNumber(r), 5);
 export const stepOf = (r: Unfinished) => ALL_STEPS.find((s) => s.step === shownStep(r)) ?? ALL_STEPS[0];
 
-/** Tests (a name with the word "test", "Basecasetest1" or "Probe", or Basecase's own email address): left out of everything. */
-export const isTest = (r: { firstName?: string; lastName?: string; email?: string }) =>
-  /\b(test|basecasetest\w*|probe)\b/i.test(`${r.firstName ?? ""} ${r.lastName ?? ""}`) || /@basecasetech\.com\.au$/i.test((r.email ?? "").trim());
+/** Tests (a name with the word "test", "Basecasetest1" or "Probe", Basecase's own email address, or a test tag on the link): left out of everything. */
+export const isTest = (r: { firstName?: string; lastName?: string; email?: string; source?: string; campaign?: string }) =>
+  /\b(test|basecasetest\w*|probe)\b/i.test(`${r.firstName ?? ""} ${r.lastName ?? ""}`) || /@basecasetech\.com\.au$/i.test((r.email ?? "").trim()) ||
+  Boolean(r.source && isTestTag(r));
 
 export const TABS = { contact: "To contact", contacted: "Contacted", later: "Booked since", nameless: "Name only" } as const;
 export type Tab = keyof typeof TABS;
 export const SORTS = { last: "Last seen", name: "Name", email: "Contact", booking: "Booking", step: "Left at" } as const;
 export type Sort = keyof typeof SORTS;
-/** The page shown: the unfinished bookings, or the bookings clients made. */
-export const VIEWS = { unfinished: "Unfinished", bookings: "Bookings" } as const;
+/** The page shown: the unfinished bookings, the bookings clients made, or where visitors came from. */
+export const VIEWS = { unfinished: "Unfinished", bookings: "Bookings", sources: "Sources" } as const;
 export type View = keyof typeof VIEWS;
 /** Whose bookings the Bookings page shows. */
 export const WHO = { online: "Booked online", studio: "Booked by the studio", all: "All bookings" } as const;
 export type Who = keyof typeof WHO;
-export type Ask = { view: View; days: number; tab: Tab; step: number; session: string; q: string; sort: Sort; dir: "up" | "down"; who: Who };
+/**
+ * `tag`: only visits or bookings that came by links with this tag (?source=…, src/lib/source-tag.ts);
+ * NO_TAG for those without one; "" for all.
+ */
+export type Ask = { view: View; days: number; tab: Tab; step: number; session: string; q: string; sort: Sort; dir: "up" | "down"; who: Who; tag: string };
+export const NO_TAG = "-";
+/** Whether a visit or booking came by links with the tag asked for. */
+export const tagMatches = (source: string | undefined, tag: string) => !tag || (tag === NO_TAG ? !source : source === tag);
 /** Which way round a column starts: the newest, and those who got furthest, first. */
 export const START: Record<Sort, Ask["dir"]> = { last: "down", step: "down", name: "up", email: "up", booking: "up" };
 
@@ -66,7 +75,8 @@ export function readAsk(q: URLSearchParams): Ask {
   const sort = (Object.keys(SORTS) as Sort[]).find((s) => s === q.get("sort")) ?? "last";
   const dir = q.get("dir");
   return {
-    view: q.get("view") === "bookings" ? "bookings" : "unfinished",
+    view: (Object.keys(VIEWS) as View[]).find((v) => v === q.get("view")) ?? "unfinished",
+    tag: q.get("tag") === NO_TAG ? NO_TAG : tidyTag(q.get("tag")),
     who: (Object.keys(WHO) as Who[]).find((w) => w === q.get("who")) ?? "online",
     days: DAYS.find((d) => d === Number(q.get("days"))) ?? 30,
     tab: (Object.keys(TABS) as Tab[]).find((t) => t === q.get("tab")) ?? "contact",
@@ -80,15 +90,18 @@ export function readAsk(q: URLSearchParams): Ask {
 /** The page's address for a view of it; what is as usual is left out. */
 export function linkTo(a: Ask, change: Partial<Ask> = {}) {
   const v = { ...a, ...change };
-  const q = new URLSearchParams(v.view === "bookings" ? { view: "bookings", days: String(v.days) } : { days: String(v.days) });
+  const q = new URLSearchParams(v.view === "unfinished" ? { days: String(v.days) } : { view: v.view, days: String(v.days) });
+  if (v.view === "sources") return `?${q}`;
   if (v.view === "bookings") {
     if (v.who !== "online") q.set("who", v.who);
+    if (v.tag) q.set("tag", v.tag);
     if (v.q) q.set("q", v.q);
     return `?${q}`;
   }
   if (v.tab !== "contact") q.set("tab", v.tab);
   if (v.step) q.set("step", String(v.step));
   if (v.session) q.set("session", v.session);
+  if (v.tag) q.set("tag", v.tag);
   if (v.q) q.set("q", v.q);
   if (v.sort !== "last" || v.dir !== "down") (q.set("sort", v.sort), q.set("dir", v.dir));
   return `?${q}`;
@@ -117,6 +130,9 @@ const madeDuring = (a: Appointment, r: Unfinished) => {
   return samePerson(a, r) && gap >= -5 * MIN && gap <= 30 * MIN;
 };
 export type Person = Unfinished & { tab: Tab };
+/** Booked on this visit: the page said so, or Acuity has a booking from them made just then (not one the studio made for them). */
+const doneWith = (appointments: Appointment[], made: MadeBy) => (r: Unfinished) =>
+  Boolean(r.booked) || appointments.some((a) => made.get(String(a.id)) !== "studio" && madeDuring(a, r));
 
 /**
  * People: someone who comes back (another day, another device) has several
@@ -131,8 +147,7 @@ export function studioReport(all: Unfinished[], now: number, days: number, appoi
   const quiet = (r: Unfinished) => now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000;
   const bookedSince = (r: Unfinished) =>
     appointments.some((a) => !a.canceled && samePerson(a, r) && Date.parse(a.datetimeCreated ?? "") >= Date.parse(r.updatedAt) - 60 * 60_000);
-  // Booked on this visit: the page said so, or Acuity has a booking from them made just then (not one the studio made for them).
-  const done = (r: Unfinished) => Boolean(r.booked) || appointments.some((a) => made.get(String(a.id)) !== "studio" && madeDuring(a, r));
+  const done = doneWith(appointments, made);
 
   const people: Person[] = [];
   const seen: Unfinished[] = [];
@@ -175,7 +190,8 @@ export type Report = ReturnType<typeof studioReport>;
 /* ───────────────────────────── bookings ───────────────────────────── */
 
 export type How = "Website" | "Acuity page" | "Studio" | "";
-export type Booking = Appointment & { how: How; who: "online" | "studio" };
+/** `source`, `campaign`: the tag of the link the client came in by, when the website saw the booking made. */
+export type Booking = Appointment & { how: How; who: "online" | "studio"; source: string; campaign: string };
 
 /**
  * The bookings made in the period, newest first, and how each was made: on the website (the visit
@@ -184,24 +200,81 @@ export type Booking = Appointment & { how: How; who: "online" | "studio" };
  */
 export function bookingList(appointments: Appointment[], made: MadeBy, visits: Unfinished[], now: number, days: number): Booking[] {
   const since = now - days * 864e5;
-  const fromSite = new Set(visits.filter((v) => v.booked).map((v) => v.booked));
   return appointments
     .filter((a) => Date.parse(a.datetimeCreated ?? "") >= since && !isTest(a))
     .map((a) => {
       const id = String(a.id), by = made.get(id) ?? "";
-      const how: How = fromSite.has(id)
-        ? "Website"
-        : by === "studio"
-          ? "Studio"
-          : by === "website" || visits.some((v) => !v.booked && madeDuring(a, v))
-            ? "Website"
-            : by === "client"
-              ? "Acuity page"
-              : "";
-      return { ...a, how, who: how === "Studio" ? "studio" : "online" } as Booking;
+      // The visit it was booked on: the page said so, or it was paying just then.
+      const visit = visits.find((v) => v.booked === id) ?? (by === "studio" ? undefined : visits.find((v) => !v.booked && madeDuring(a, v)));
+      const how: How = visit?.booked === id ? "Website" : by === "studio" ? "Studio" : by === "website" || visit ? "Website" : by === "client" ? "Acuity page" : "";
+      const tagged = visit?.source && !isTestTag(visit) ? visit : undefined;
+      return { ...a, how, who: how === "Studio" ? "studio" : "online", source: tagged?.source ?? "", campaign: tagged?.campaign ?? "" } as Booking;
     })
     .sort((x, y) => Date.parse(y.datetimeCreated ?? "") - Date.parse(x.datetimeCreated ?? ""));
 }
+
+/* ───────────────────────────── sources ───────────────────────────── */
+
+/** One tag's numbers (one campaign of a source, or all of them). */
+export type SourceRow = { source: string; campaign: string; arrivals: number; phone: number; computer: number; visits: number; details: number; booked: number; taken: number };
+export type SourceGroup = SourceRow & { campaigns: SourceRow[] };
+
+/**
+ * Where visitors came from, by the tag on the link they followed (src/lib/source.ts): for each source
+ * (and each campaign under it), how many arrived on the site, started booking (opened the booking
+ * page and chose a time), gave their details, booked on that visit, and what was paid for those
+ * bookings in Acuity. Visits without a tag are one row of their own; their arrivals aren't counted.
+ */
+export function sourceReport(all: Unfinished[], arrivals: Arrival[], now: number, days: number, appointments: Appointment[] = [], made: MadeBy = new Map()) {
+  const since = now - days * 864e5;
+  const fromDay = new Date(since).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+  const done = doneWith(appointments, made);
+  const quiet = (r: Unfinished) => now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000;
+  const visits = all.filter((r) => Number(r.expires) * 1000 > now && !isTest(r) && Date.parse(r.updatedAt) >= since && (done(r) || quiet(r)));
+  const gave = (r: Unfinished) => done(r) || shownStep(r) >= 5 || Boolean(nameOf(r) || r.email || r.phone);
+  /** What was paid in Acuity for the booking made on this visit ($0 for a gift or package code). */
+  const paid = (r: Unfinished) => {
+    const a = r.booked ? appointments.find((x) => String(x.id) === r.booked) : appointments.find((x) => made.get(String(x.id)) !== "studio" && madeDuring(x, r));
+    return a && !a.canceled ? Number(a.amountPaid ?? 0) || 0 : 0;
+  };
+
+  const rows = new Map<string, SourceRow>();
+  const row = (source: string, campaign: string) => {
+    const key = `${source}\t${campaign}`;
+    if (!rows.has(key)) rows.set(key, { source, campaign, arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0 });
+    return rows.get(key)!;
+  };
+  for (const a of arrivals) {
+    if (a.day < fromDay || !a.source || isTestTag(a)) continue;
+    const r = row(a.source, a.campaign ?? "");
+    r.arrivals += Number(a.count) || 0;
+    r.phone += Number(a.phone) || 0;
+    r.computer += Number(a.computer) || 0;
+  }
+  for (const v of visits) {
+    const r = row(v.source ?? "", v.source ? (v.campaign ?? "") : "");
+    r.visits++;
+    if (gave(v)) r.details++;
+    if (done(v)) (r.booked++, (r.taken += paid(v)));
+  }
+
+  const add = (a: SourceRow, b: SourceRow): SourceRow => ({
+    ...a, arrivals: a.arrivals + b.arrivals, phone: a.phone + b.phone, computer: a.computer + b.computer,
+    visits: a.visits + b.visits, details: a.details + b.details, booked: a.booked + b.booked, taken: a.taken + b.taken,
+  });
+  const most = (x: SourceRow, y: SourceRow) => y.arrivals - x.arrivals || y.visits - x.visits || x.campaign.localeCompare(y.campaign);
+  const groups: SourceGroup[] = [...new Set([...rows.values()].map((r) => r.source))].map((source) => {
+    const campaigns = [...rows.values()].filter((r) => r.source === source).sort(most);
+    const total = campaigns.reduce(add, { source, campaign: "", arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0 });
+    // Campaigns are shown under a source only when it has some.
+    return { ...total, campaigns: campaigns.some((c) => c.campaign) ? campaigns : [] };
+  });
+  const tagged = groups.filter((g) => g.source).sort(most);
+  const untagged = groups.find((g) => !g.source) ?? { source: "", campaign: "", arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0, campaigns: [] };
+  const sum = (key: "arrivals" | "booked" | "taken") => tagged.reduce((n, g) => n + g[key], 0);
+  return { tagged, untagged, arrivals: sum("arrivals"), booked: sum("booked"), taken: sum("taken") };
+}
+export type Sources = ReturnType<typeof sourceReport>;
 
 /** What the Bookings page's search box looks through. */
 export const findBooking = (b: Booking) => `${nameOf(b)} ${b.email ?? ""} ${b.phone ?? ""} ${digits(b.phone)} ${b.type ?? ""}`.toLowerCase();
@@ -215,7 +288,7 @@ export const sortValue: Record<Sort, (r: Unfinished) => string | number> = {
 };
 
 export const matches = (r: Person, a: Ask) =>
-  r.tab === a.tab && (!a.step || shownStep(r) === a.step) && (!a.session || r.session === a.session) &&
+  r.tab === a.tab && (!a.step || shownStep(r) === a.step) && (!a.session || r.session === a.session) && tagMatches(r.source, a.tag) &&
   a.q.toLowerCase().split(/\s+/).every((word) => findable(r).includes(word));
 
 export const sortPeople = (people: Person[], a: Ask) =>
@@ -239,10 +312,10 @@ const cell = (v: string | number) => {
 /** The people on the page as it is filtered and sorted, as a CSV file. */
 export function spreadsheet(people: Person[], a: Ask) {
   const stamp: Intl.DateTimeFormatOptions = { weekday: undefined, year: "numeric" };
-  const lines = [["Name", "Email", "Phone", "Booking", "Price", "Time chosen (Perth)", "Left at", "Where", "Last seen (Perth)", "Status"]];
+  const lines = [["Name", "Email", "Phone", "Booking", "Price", "Time chosen (Perth)", "Left at", "Where", "Last seen (Perth)", "Status", "Source", "Campaign"]];
   for (const p of sortPeople(people.filter((r) => matches(r, a)), a)) {
     const s = sessionOf(p);
-    lines.push([nameOf(p), p.email ?? "", p.phone ?? "", s?.name ?? "", String(s?.price ?? ""), p.time ? perth(p.time, stamp) : "", stepOf(p).name, stepOf(p).where, perth(p.updatedAt, stamp), TABS[p.tab]]);
+    lines.push([nameOf(p), p.email ?? "", p.phone ?? "", s?.name ?? "", String(s?.price ?? ""), p.time ? perth(p.time, stamp) : "", stepOf(p).name, stepOf(p).where, perth(p.updatedAt, stamp), TABS[p.tab], p.source ?? "", p.campaign ?? ""]);
   }
   // The mark at the start tells Excel the file is UTF-8.
   return "\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n");

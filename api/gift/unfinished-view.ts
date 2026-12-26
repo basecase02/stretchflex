@@ -3,7 +3,9 @@
 // typeface and logo. Every control is a link or a form that works by itself;
 // SCRIPT, the only script the page allows, makes searching, filtering and
 // sorting instant.
-import { ASKS_DETAILS, TRACKS_START, DAYS, digits, findable, findBooking, isEmail, linkTo, matches, nameOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, stepOf, STEPS, TABS, VIEWS, WHO, type Ask, type Booking, type Person, type Report, type Sort, type Tab, type View, type Who } from "./unfinished-report";
+import { BOOKABLE } from "../../src/content/site";
+import { TAG_ALIASES, TAG_MAX, tagName } from "../../src/lib/source-tag";
+import { ASKS_DETAILS, TRACKS_START, DAYS, digits, findable, findBooking, isEmail, linkTo, matches, nameOf, NO_TAG, perth, sessionOf, SORTS, sortPeople, sortValue, START, stepOf, STEPS, TABS, tagMatches, VIEWS, WHO, type Ask, type Booking, type Person, type Report, type Sort, type SourceRow, type Sources, type Tab, type View, type Who } from "./unfinished-report";
 
 export const PATH = "/api/gift/unfinished";
 export const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -71,6 +73,9 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 .views{display:flex;gap:4px;padding:4px;margin-bottom:22px;border-radius:24px;background:#fff;width:max-content}.views a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 20px;border-radius:20px;color:var(--navy);font-weight:600;text-decoration:none;transition:background .18s}.views a:hover{background:var(--ground)}.views a[aria-current]{background:var(--blue);color:#fff}
 .bk td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule);vertical-align:top}.bk tbody tr{transition:background .18s}.bk tbody tr:hover{background:var(--tint)}.bk td:last-child,.bk th:last-child{padding-right:0}.bk tr.off .what b{text-decoration:line-through;text-decoration-thickness:1px}
 .tag{display:inline-block;padding:2px 10px;border-radius:12px;background:var(--ground);color:var(--navy);font-size:.8125rem;font-weight:600;white-space:nowrap}.tag.web{background:var(--sky);color:var(--blue-deep)}.tag.off{background:#fdeeed;color:var(--red-ink)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.tag.src{background:#fff;box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-deep)}.camp{display:inline-block;margin-left:6px;font-size:.8125rem;color:var(--soft)}
+.src{margin-top:10px}.src th,.src td{padding:12px 14px 12px 0;border-bottom:1px solid var(--rule)}.src td:last-child,.src th:last-child{padding-right:0}.src .n{text-align:right;font-variant-numeric:tabular-nums}.src td.n small{display:block;color:var(--soft);font-size:.8125rem}.src tr.sub td{color:var(--soft);font-size:.95rem}.src tr.sub td:first-child{padding-left:22px}.src tr.untagged td{color:var(--soft)}.src tr.untagged td:first-child b{color:var(--navy)}
+.maker{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-top:16px}.maker label{display:grid;gap:6px;align-content:start;font-weight:600}.maker label em{font-style:normal;font-weight:400}.made{display:flex;gap:10px;margin-top:14px}.made input{flex:1;min-width:0;background:var(--tint)}
 .note{display:flex;gap:10px;margin-top:20px;padding:13px 16px;border-radius:14px;background:#fff4e0;color:#6b4300}.note.bad{background:#fdeeed;color:#8c1d12}.note.good{background:#e4f4ea;color:#14552f}
 .toast{position:fixed;z-index:9;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:8px 8px 8px 18px;border-radius:28px;background:var(--navy);color:#fff;box-shadow:0 14px 36px -8px rgb(6 49 78/.5);animation:up .3s var(--ease)}.toast .btn{min-height:40px;background:rgb(255 255 255/.16)}.toast .btn:hover{background:rgb(255 255 255/.28)}@keyframes up{from{transform:translateY(14px)}}
 .enter{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100dvh;background:#fff}.enter .pic{background:var(--navy) url(/_img/images/team/stretchflex-team-reception-tall.jpg.1440.webp) 62% 60%/cover}.enter .side{display:grid;align-content:center;padding:40px 24px}.enter .in{width:100%;max-width:400px;margin:0 auto}.enter img{display:block;width:190px;height:auto;margin-bottom:44px}.enter h1+p{margin-top:8px;color:var(--soft)}
@@ -78,6 +83,7 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 @media(max-width:1040px){.two{grid-template-columns:1fr;gap:0}main{padding:24px 16px 88px}.top>div{padding:8px 16px}.top img{width:128px}.me summary b{display:none}.panel{padding:20px 16px;border-radius:18px}.seg{width:100%}.seg a{flex:1;padding:0 8px}h1{font-size:1.65rem}
 .trip{grid-template-columns:1fr;margin-top:12px}.trip .where{grid-column:1;margin-top:10px;border:0;padding:0 12px}.leg{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 12px}.leg .bars{grid-column:1/-1;flex-direction:row-reverse;height:14px;margin:6px 0}.leg .bars i{height:100%!important;width:var(--s)}.leg .bars .l{border-radius:0 5px 5px 0}.leg .bars .only{border-radius:0 5px 5px 0}.leg .got{order:-1}.leg .name{order:-2}.trip .w1{order:1}.trip .s1,.trip .s2,.trip .s3,.trip .s4{order:2}.trip .w2{order:3}.trip .s5{order:4}.trip .end{order:5}
 .pick{flex:1 1 140px}.only-phone{display:block}.people thead{display:none}.people,.people tbody,.people tr,.people td{display:block}.people tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.people tbody tr:hover{background:none}.people td{padding:0;border:0}.people td+td{margin-top:10px;padding-left:48px}.people td:last-child{text-align:left}.people .seen{display:none}.dots{grid-template-columns:repeat(var(--n,5),1fr);max-width:200px}
+.src thead{display:none}.src,.src tbody,.src tr{display:block}.src tr{padding:12px 0;border-bottom:1px solid var(--rule)}.src td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0}.src td.n{text-align:right}.src td::before{content:attr(data-label);color:var(--soft);text-align:left}.src td:first-child::before{content:none}.src td:first-child{font-size:1.05rem}.src tr.sub td:first-child{padding-left:0}.src td.n small{display:none}.maker{grid-template-columns:1fr}.made{flex-wrap:wrap}.made .btn{width:100%}
 .bk thead{display:none}.bk,.bk tbody,.bk tr,.bk td{display:block}.bk tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.bk tbody tr:hover{background:none}.bk td{padding:0;border:0}.bk td+td{margin-top:8px;padding-left:48px}.views{width:100%}.views a{flex:1;justify-content:center}
 .enter{grid-template-columns:1fr}.enter .pic{display:none}.enter .side{align-content:start;padding-top:48px}.share i{display:none}.day i{width:100%}}
 @media(min-width:1041px){.bk{table-layout:fixed}.bk th:nth-child(1){width:30%}.bk th:nth-child(2){width:27%}.bk th:nth-child(3){width:18%}.people{table-layout:fixed}.people th:nth-child(1){width:17%}.people th:nth-child(2){width:25%}.people th:nth-child(3){width:20%}.people th:nth-child(4){width:13%}.people th:nth-child(5){width:10%}.leg{display:grid;grid-template:auto 1fr auto auto/52px 1fr;gap:0 14px}.leg .name{grid-column:1/-1}.leg .bars{grid-row:2/5;margin-bottom:4px}.leg .got{grid-area:3/2}.leg .went{grid-area:4/2}.leg .bars i{height:var(--s)}.who .ago{display:none}}
@@ -87,31 +93,32 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 /** Runs on both pages. Keeps the address, the download and the forms in step with what is shown. */
 const SCRIPT = `
 const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
+const tagOk=(t,want)=>!want||(want==="${NO_TAG}"?!t:t===want);
 $$("form").forEach(f=>f.addEventListener("submit",()=>{const b=$("button[data-busy]",f);if(b)setTimeout(()=>{b.disabled=true;b.textContent=b.dataset.busy})}));
 addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 $$("[data-show]").forEach(b=>{b.hidden=false;b.onclick=()=>{const i=$("input",b.parentNode),on=i.type==="password";i.type=on?"text":"password";b.setAttribute("aria-pressed",on);b.setAttribute("aria-label",on?"Hide password":"Show password")}});
 const me=$(".me");if(me){addEventListener("click",e=>{if(!me.contains(e.target))me.open=false});addEventListener("keydown",e=>{if(e.key==="Escape"&&me.open){me.open=false;$("summary",me).focus()}})}
 const list=$(".people");
 if(list){
- const start=JSON.parse(list.dataset.start),body=$("tbody",list),rows=$$("tr",body),q=$("#q"),by=$("#by"),ses=$("#session");let a=JSON.parse(list.dataset.ask);
- const url=()=>{const p=new URLSearchParams({days:a.days});if(a.tab!=="contact")p.set("tab",a.tab);if(a.step)p.set("step",a.step);if(a.session)p.set("session",a.session);if(a.q)p.set("q",a.q);if(a.sort!=="last"||a.dir!=="down"){p.set("sort",a.sort);p.set("dir",a.dir)}return "?"+p};
+ const start=JSON.parse(list.dataset.start),body=$("tbody",list),rows=$$("tr",body),q=$("#q"),by=$("#by"),ses=$("#session"),tg=$("#tag");let a=JSON.parse(list.dataset.ask);
+ const url=()=>{const p=new URLSearchParams({days:a.days});if(a.tab!=="contact")p.set("tab",a.tab);if(a.step)p.set("step",a.step);if(a.session)p.set("session",a.session);if(a.tag)p.set("tag",a.tag);if(a.q)p.set("q",a.q);if(a.sort!=="last"||a.dir!=="down"){p.set("sort",a.sort);p.set("dir",a.dir)}return "?"+p};
  const draw=()=>{
   const words=a.q.toLowerCase().split(/\\s+/),num=a.sort==="last"||a.sort==="step",of=r=>r.dataset[a.sort];let shown=0,inTab=0;
   rows.sort((x,y)=>{const v=of(x),w=of(y);if(!v!==!w)return v?-1:1;return (num?v-w:v<w?-1:v>w?1:0)*(a.dir==="up"?1:-1)});body.append(...rows);
-  for(const r of rows){const d=r.dataset,t=d.tab===a.tab,ok=t&&(!a.step||+d.step===a.step)&&(!a.session||d.session===a.session)&&words.every(w=>d.find.includes(w));r.hidden=!ok;inTab+=t;shown+=ok}
+  for(const r of rows){const d=r.dataset,t=d.tab===a.tab,ok=t&&(!a.step||+d.step===a.step)&&(!a.session||d.session===a.session)&&tagOk(d.tag,a.tag)&&words.every(w=>d.find.includes(w));r.hidden=!ok;inTab+=t;shown+=ok}
   list.hidden=!shown;$("#none").hidden=!!shown;$("#tools").hidden=!inTab&&!a.q;
-  const f=a.q||a.step||a.session;$("#clear").hidden=!f;$("#wipe").hidden=!a.q;
+  const f=a.q||a.step||a.session||a.tag;$("#clear").hidden=!f;$("#wipe").hidden=!a.q;
   $("#count").textContent=f?"Showing "+shown+" of "+inTab:inTab+(inTab===1?" person":" people");
   if(!shown){const n=$("#none");const why=a.step&&a.step<=3&&!a.q?"step":f&&inTab?"filter":a.tab;$$("[data-why]",n).forEach(e=>e.hidden=e.dataset.why!==why)}
   $$("[data-tab-link]").forEach(l=>cur(l,l.dataset.tabLink===a.tab));$$("[data-step-link]").forEach(l=>cur(l,+l.dataset.stepLink===a.step));
   $$("th[data-sort]").forEach(t=>{if(t.dataset.sort===a.sort)t.setAttribute("aria-sort",a.dir==="up"?"ascending":"descending");else t.removeAttribute("aria-sort")});
-  if(by)by.value=a.sort;ses.value=a.session;const u=url();history.replaceState(null,"",u);$$("[data-sheet]").forEach(l=>l.href="${PATH}/download"+u);$$("input[name=back]").forEach(i=>i.value=u);
+  if(by)by.value=a.sort;ses.value=a.session;if(tg)tg.value=a.tag;const u=url();history.replaceState(null,"",u);$$("[data-sheet]").forEach(l=>l.href="${PATH}/download"+u);$$("input[name=back]").forEach(i=>i.value=u);
   $$(".seg a").forEach(l=>{const p=new URLSearchParams(u.slice(1));p.set("days",l.dataset.days);l.href="?"+p})};
  const cur=(l,on)=>on?l.setAttribute("aria-current","true"):l.removeAttribute("aria-current");
  const set=c=>{a={...a,...c};draw()};
  q.addEventListener("input",()=>set({q:q.value.trim()}));q.form.addEventListener("submit",e=>e.preventDefault());$("#wipe").onclick=()=>{q.value="";set({q:""});q.focus()};
- ses.onchange=()=>set({session:ses.value});if(by)by.onchange=()=>set({sort:by.value,dir:start[by.value]});
- $$("[data-clear]").forEach(l=>l.onclick=e=>{e.preventDefault();q.value="";set({q:"",step:0,session:""})});
+ ses.onchange=()=>set({session:ses.value});if(by)by.onchange=()=>set({sort:by.value,dir:start[by.value]});if(tg)tg.onchange=()=>set({tag:tg.value});
+ $$("[data-clear]").forEach(l=>l.onclick=e=>{e.preventDefault();q.value="";set({q:"",step:0,session:"",tag:""})});
  $$("[data-tab-link]").forEach(l=>l.onclick=e=>{e.preventDefault();set({tab:l.dataset.tabLink})});
  $$("[data-step-link]").forEach(l=>l.onclick=e=>{e.preventDefault();const s=+l.dataset.stepLink;set({step:a.step===s?0:s});const t=$("#people").getBoundingClientRect().top;if(a.step&&t>innerHeight-240)$("#people").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})});
  $$("th[data-sort] a").forEach(l=>l.onclick=e=>{e.preventDefault();const s=l.parentNode.dataset.sort;set({sort:s,dir:s===a.sort?(a.dir==="up"?"down":"up"):start[s]})});
@@ -121,16 +128,23 @@ if(list){
 $$("[data-copy]").forEach(b=>{if(!navigator.clipboard)return;b.hidden=false;b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy)}catch{return}const was=b.innerHTML;b.innerHTML=$("#tick").innerHTML;b.classList.add("done");$("#said").textContent="Copied";setTimeout(()=>{b.innerHTML=was;b.classList.remove("done");$("#said").textContent=""},1600)}});
 const bk=$(".bk");
 if(bk){
- const rows=$$("tbody tr",bk),q=$("#q"),who=$("#who");let a=JSON.parse(bk.dataset.ask);
- const url=()=>{const p=new URLSearchParams({view:"bookings",days:a.days});if(a.who!=="online")p.set("who",a.who);if(a.q)p.set("q",a.q);return "?"+p};
+ const rows=$$("tbody tr",bk),q=$("#q"),who=$("#who"),tg=$("#tag");let a=JSON.parse(bk.dataset.ask);
+ const url=()=>{const p=new URLSearchParams({view:"bookings",days:a.days});if(a.who!=="online")p.set("who",a.who);if(a.tag)p.set("tag",a.tag);if(a.q)p.set("q",a.q);return "?"+p};
  const draw=()=>{
   const words=a.q.toLowerCase().split(/\\s+/);let shown=0;
-  for(const r of rows){const d=r.dataset,ok=(a.who==="all"||d.who===a.who)&&words.every(w=>d.find.includes(w));r.hidden=!ok;shown+=ok}
-  bk.hidden=!shown;$("#none").hidden=!!shown;$("#wipe").hidden=!a.q;$("#count").textContent=shown+(shown===1?" booking":" bookings");who.value=a.who;
+  for(const r of rows){const d=r.dataset,ok=(a.who==="all"||d.who===a.who)&&tagOk(d.tag,a.tag)&&words.every(w=>d.find.includes(w));r.hidden=!ok;shown+=ok}
+  bk.hidden=!shown;$("#none").hidden=!!shown;$("#wipe").hidden=!a.q;$("#count").textContent=shown+(shown===1?" booking":" bookings");who.value=a.who;if(tg)tg.value=a.tag;
   const u=url();history.replaceState(null,"",u);$$(".seg a").forEach(l=>{const p=new URLSearchParams(u.slice(1));p.set("days",l.dataset.days);l.href="?"+p})};
  q.addEventListener("input",()=>{a={...a,q:q.value.trim()};draw()});q.form.addEventListener("submit",e=>e.preventDefault());
- $("#wipe").onclick=()=>{q.value="";a={...a,q:""};draw();q.focus()};who.onchange=()=>{a={...a,who:who.value};draw()};
+ $("#wipe").onclick=()=>{q.value="";a={...a,q:""};draw();q.focus()};who.onchange=()=>{a={...a,who:who.value};draw()};if(tg)tg.onchange=()=>{a={...a,tag:tg.value};draw()};
  draw();
+}
+const mk=$(".maker");
+if(mk){
+ const AL=${JSON.stringify(TAG_ALIASES)},tidy=v=>{const t=String(v||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,${TAG_MAX}).replace(/-+$/,"");return AL[t]||t};
+ const site=mk.dataset.site,pg=$("#m-page"),so=$("#m-source"),ca=$("#m-campaign"),out=$("#m-link"),cp=$("#m-copy");
+ const make=()=>{const s=tidy(so.value),c=tidy(ca.value),[path,query]=pg.value.split("?"),p=new URLSearchParams(query||"");if(s)p.set("source",s);if(c)p.set("campaign",c);const link=site+path+(String(p)?"?"+p:"");out.value=s?link:"";cp.dataset.copy=link;cp.disabled=!s};
+ [pg,so,ca].forEach(e=>e.addEventListener("input",make));mk.addEventListener("submit",e=>e.preventDefault());make();
 }`;
 
 export const document = (nonce: string, body: string, title = "Unfinished bookings") =>
@@ -169,21 +183,32 @@ const topBar = (email: string, sheet: string) =>
   `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(email)}</b></p>${sheet ? `<a data-sheet href="${PATH}/download${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>`;
 /** Unfinished bookings, or the bookings made. Each starts afresh: no search carried across. */
 const views = (a: Ask) =>
-  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}</nav>`;
+  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online", tag: "" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}</nav>`;
 const dates = (a: Ask) =>
   `<nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav>`;
+
+/** The tag of the link someone came in by, as a label (and the campaign, if any). */
+const tagLabel = (source?: string, campaign?: string) =>
+  source ? `<span class="tag src" title="Came by a link tagged ${esc(source)}">${esc(tagName(source))}</span>${campaign ? `<span class="camp">${esc(campaign)}</span>` : ""}` : "";
+/** The filter by tag: shown when any of these came by a tagged link, or one is asked for. */
+function tagPick(sources: (string | undefined)[], a: Ask) {
+  const tags = [...new Set(sources.filter((t): t is string => Boolean(t)))].sort();
+  if (a.tag && a.tag !== NO_TAG && !tags.includes(a.tag)) tags.push(a.tag);
+  if (!tags.length && !a.tag) return "";
+  return `<div class="pick"><label class="sr" for="tag">Source</label><select id="tag" name="tag"><option value="">All sources</option>${tags.map((t) => `<option value="${esc(t)}"${t === a.tag ? " selected" : ""}>${esc(tagName(t))}</option>`).join("")}<option value="${NO_TAG}"${a.tag === NO_TAG ? " selected" : ""}>No tag</option></select>${icon("down")}</div>`;
+}
 
 function personRow(p: Person, a: Ask, now: number, back: string) {
   const name = nameOf(p), s = sessionOf(p), at = stepOf(p), phone = p.phone ?? "", email = p.email ?? "";
   const dial = phone.replace(/[^\d+]/g, "");
   const gone = p.time && Date.parse(p.time.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")) < now;
-  const data = { tab: p.tab, find: findable(p), session: p.session ?? "", ...Object.fromEntries((Object.keys(SORTS) as Sort[]).map((k) => [k, String(sortValue[k](p))])) };
+  const data = { tab: p.tab, find: findable(p), session: p.session ?? "", tag: p.source ?? "", ...Object.fromEntries((Object.keys(SORTS) as Sort[]).map((k) => [k, String(sortValue[k](p))])) };
   const undo = p.tab === "contacted";
   const copy = (what: string, value: string) => `<button type="button" class="icon" data-copy="${esc(value)}" hidden aria-label="Copy ${what}" title="Copy ${what}">${icon("copy")}</button>`;
   return `<tr${Object.entries(data).map(([k, v]) => ` data-${k}="${esc(v)}"`).join("")}${matches(p, a) ? "" : " hidden"}>
 <td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name given")}</b><span class="soft small ago">${ago(p.updatedAt, now)}</span></span></div></td>
 <td>${email ? `<div class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your StretchFLEX booking")}">${icon("mail")}${esc(email)}</a>${copy("email", email)}` : esc(email)}</div>` : ""}${phone ? `<div class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${icon("phone")}${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</div>` : ""}${!email && !phone ? '<span class="soft">Not given</span>' : ""}</td>
-<td>${s ? `<b>${esc(s.name)}</b> <span class="soft">$${s.price}</span>` : '<span class="soft">Not chosen</span>'}${p.time ? `<br><span class="soft small">${esc(perth(p.time))}${gone ? " (now past)" : ""}</span>` : ""}</td>
+<td>${s ? `<b>${esc(s.name)}</b> <span class="soft">$${s.price}</span>` : '<span class="soft">Not chosen</span>'}${p.time ? `<br><span class="soft small">${esc(perth(p.time))}${gone ? " (now past)" : ""}</span>` : ""}${p.source ? `<br>${tagLabel(p.source, p.campaign)}` : ""}</td>
 <td><span class="dots" style="--n:${STEPS.length}" aria-hidden="true">${STEPS.map((x) => `<i${x.step < at.step ? ' class="on"' : x.step === at.step ? ' class="at"' : ""}></i>`).join("")}</span><span class="at-name">${at.name}</span><span class="soft small">${at.where === "Acuity" ? "In Acuity" : "On your website"}${STEPS.some((x) => x.step === at.step) ? `, step ${STEPS.findIndex((x) => x.step === at.step) + 1} of ${STEPS.length}` : ""}</span></td>
 <td class="seen"><span title="${esc(perth(p.updatedAt))}">${ago(p.updatedAt, now)}</span></td>
 <td>${p.tab === "contact" || undo ? `<form method="post" action="${PATH}/contacted">${hidden("id", p.id)}${hidden("back", back)}${undo ? hidden("undo", "1") : ""}<button class="btn quiet" aria-label="${undo ? "Put back" : "Mark as contacted"}: ${esc(name)}">${icon(undo ? "undo" : "check")}${undo ? "Put back" : "Mark contacted"}</button></form>` : ""}</td></tr>`;
@@ -228,28 +253,29 @@ const payment = (b: Booking) => {
 
 function bookingRow(b: Booking, a: Ask, now: number) {
   const name = nameOf(b), phone = b.phone ?? "", email = b.email ?? "", dial = phone.replace(/[^\d+]/g, "");
-  const shows = (a.who === "all" || b.who === a.who) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w));
+  const shows = (a.who === "all" || b.who === a.who) && tagMatches(b.source, a.tag) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w));
   const copy = (what: string, value: string) => `<button type="button" class="icon" data-copy="${esc(value)}" hidden aria-label="Copy ${what}" title="Copy ${what}">${icon("copy")}</button>`;
   const therapist = b.calendar && !/^stretchflex/i.test(b.calendar) ? ` with ${esc(b.calendar)}` : "";
   const how = b.how ? `<span class="tag${b.how === "Website" ? " web" : ""}">${b.how === "Acuity page" ? "Acuity’s page" : b.how}</span>` : '<span class="tag">Checking</span>';
-  return `<tr data-who="${b.who}" data-find="${esc(findBooking(b))}"${b.canceled ? ' class="off"' : ""}${shows ? "" : " hidden"}>
+  return `<tr data-who="${b.who}" data-tag="${esc(b.source)}" data-find="${esc(findBooking(b))}"${b.canceled ? ' class="off"' : ""}${shows ? "" : " hidden"}>
 <td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name")}</b>${email ? `<span class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}">${esc(email)}</a>${copy("email", email)}` : esc(email)}</span>` : ""}${phone ? `<span class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</span>` : ""}</span></div></td>
 <td class="what"><b>${esc(b.type ?? "")}</b><br><span class="soft small">${esc(perth(b.datetime ?? ""))}${therapist}</span></td>
 <td>${payment(b)}</td>
-<td><span class="tags">${how}${b.canceled ? '<span class="tag off">Cancelled</span>' : ""}</span><span class="soft small" title="${esc(perth(b.datetimeCreated ?? ""))}">Booked ${ago(b.datetimeCreated ?? "", now)}</span></td></tr>`;
+<td><span class="tags">${how}${tagLabel(b.source, b.campaign)}${b.canceled ? '<span class="tag off">Cancelled</span>' : ""}</span><span class="soft small" title="${esc(perth(b.datetimeCreated ?? ""))}">Booked ${ago(b.datetimeCreated ?? "", now)}</span></td></tr>`;
 }
 
 export function bookingsPage(list: Booking[], a: Ask, o: { email: string; now: number; acuityDown: boolean }) {
   const online = list.filter((b) => b.who === "online" && !b.canceled);
   const site = online.filter((b) => b.how === "Website").length, page = online.filter((b) => b.how === "Acuity page").length;
   const studio = list.filter((b) => b.who === "studio" && !b.canceled).length;
-  const shown = list.filter((b) => (a.who === "all" || b.who === a.who) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w))).length;
+  const tagged = online.filter((b) => b.source).length;
+  const shown = list.filter((b) => (a.who === "all" || b.who === a.who) && tagMatches(b.source, a.tag) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w))).length;
   const period = a.days === 365 ? "the last year" : `the last ${a.days} days`;
   return `${topBar(o.email, "")}
-<main>${views(a)}<div class="head"><div><h1>Bookings</h1><p>${online.length ? `<b>${count(online.length, "booking")}</b> made online in ${period}: ${site} on your website, ${page} on Acuity’s own page.` : `No bookings made online in ${period}.`} ${studio ? `You made ${count(studio, "booking")} in Acuity.` : ""}</p></div>${dates(a)}</div>
+<main>${views(a)}<div class="head"><div><h1>Bookings</h1><p>${online.length ? `<b>${count(online.length, "booking")}</b> made online in ${period}: ${site} on your website, ${page} on Acuity’s own page.` : `No bookings made online in ${period}.`} ${studio ? `You made ${count(studio, "booking")} in Acuity.` : ""}${tagged ? ` ${count(tagged, "booking")} came by tagged links (see Sources).` : ""}</p></div>${dates(a)}</div>
 ${o.acuityDown ? note("We couldn’t reach Acuity just now. Please try again in a minute.", "") : ""}
 <section class="panel"><form class="tools" role="search">${hidden("view", "bookings")}${hidden("days", String(a.days))}<div class="find">${icon("search")}<label class="sr" for="q">Search</label><input id="q" name="q" type="search" value="${esc(a.q)}" placeholder="Search name, email, phone or session" autocomplete="off"><button type="button" class="icon" id="wipe" aria-label="Clear search"${a.q ? "" : " hidden"}>${icon("x")}</button></div>
-<div class="pick"><label class="sr" for="who">Show</label><select id="who" name="who">${(Object.keys(WHO) as Who[]).map((w) => `<option value="${w}"${w === a.who ? " selected" : ""}>${WHO[w]}</option>`).join("")}</select>${icon("down")}</div></form>
+<div class="pick"><label class="sr" for="who">Show</label><select id="who" name="who">${(Object.keys(WHO) as Who[]).map((w) => `<option value="${w}"${w === a.who ? " selected" : ""}>${WHO[w]}</option>`).join("")}</select>${icon("down")}</div>${tagPick(list.map((b) => b.source), a)}</form>
 <p class="showing soft small"><span id="count" aria-live="polite">${count(shown, "booking")}</span></p>
 <table class="bk" data-ask="${esc(JSON.stringify(a))}"${shown ? "" : " hidden"}><thead><tr><th>Client</th><th>Session</th><th>Payment</th><th>Booked</th></tr></thead><tbody>${list.map((b) => bookingRow(b, a, o.now)).join("")}</tbody></table>
 <div class="none" id="none"${shown ? " hidden" : ""}><h2>No bookings to show</h2><p>Bookings show here as soon as they’re made: on your website, on Acuity’s own page, or by you in Acuity. Cancelled ones stay, marked.</p></div>
@@ -257,16 +283,75 @@ ${o.acuityDown ? note("We couldn’t reach Acuity just now. Please try again in 
 <span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
 }
 
+/* ───────────────────────────── sources ───────────────────────────── */
+
+const money = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
+
+/** One row of the Sources table: a source, one of its campaigns, or the visits with no tag. */
+function sourceRow(r: SourceRow, kind: "main" | "sub" | "untagged", name: string) {
+  const none = kind === "untagged";
+  const cells: [string, string | number][] = [
+    ["Arrived", none ? "—" : `${r.arrivals.toLocaleString("en-AU")}${r.arrivals ? `<small>${r.phone} on phones</small>` : ""}`],
+    ["Started booking", r.visits],
+    ["Gave details", r.details],
+    ["Booked", r.booked],
+    ["Taken", money(r.taken)],
+    ["Booked per arrival", none || !r.arrivals ? "—" : `${percent(r.booked, r.arrivals)}%`],
+  ];
+  return `<tr${kind === "main" ? "" : ` class="${kind}"`}><td>${name}</td>${cells.map(([label, value]) => `<td class="n" data-label="${label}">${value}</td>`).join("")}</tr>`;
+}
+
+/** The pages a tagged link can open on, for the link maker. */
+const LINK_PAGES: [string, string][] = [
+  ["/", "Home page"],
+  ["/book-your-session", "Booking page: choose a session"],
+  ...BOOKABLE.filter((s) => s.acuityId).map((s): [string, string] => [`/book-your-session?session=${s.id}`, `Book: ${s.name}`]),
+  ["/first-time-visitors/intro-offer", "$45 intro offer"],
+  ["/first-time-visitors", "First time visitors"],
+  ["/our-packages", "All sessions and prices"],
+  ["/membership", "Memberships"],
+  ["/gift-certificates", "Gift certificates"],
+];
+const PLATFORMS = ["instagram", "facebook", "linkedin", "google", "tiktok", "email"];
+
+/** Where visitors came from, by the tags on the studio's links, and a way to make those links. */
+export function sourcesPage(r: Sources, a: Ask, o: { email: string; now: number; acuityDown: boolean; site: string }) {
+  const period = a.days === 365 ? "the last year" : `the last ${a.days} days`;
+  const lead = r.tagged.length
+    ? `<b>${count(r.arrivals, "visit")}</b> by tagged links in ${period}, and <b>${count(r.booked, "booking")}</b> from them${r.taken ? `, ${money(r.taken)} paid` : ""}.`
+    : `No visits by tagged links in ${period} yet. Make a link below for each ad, so its visits and bookings show here.`;
+  const rows = r.tagged.flatMap((g) => [
+    sourceRow(g, "main", `<b>${esc(tagName(g.source))}</b>`),
+    ...g.campaigns.map((c) => sourceRow(c, "sub", c.campaign ? `<span class="small">Campaign</span> ${esc(c.campaign)}` : "No campaign")),
+  ]);
+  const untagged = r.untagged.visits ? sourceRow(r.untagged, "untagged", '<b>No tag</b><br><span class="small">Direct, search and other links</span>') : "";
+  const table = `<table class="src"><thead><tr><th>Source</th><th class="n">Arrived</th><th class="n">Started booking</th><th class="n">Gave details</th><th class="n">Booked</th><th class="n">Taken</th><th class="n">Booked per arrival</th></tr></thead><tbody>${rows.join("")}${untagged}</tbody></table>`;
+  const first = `${o.site}/?source=instagram`;
+  return `${topBar(o.email, "")}
+<main>${views(a)}<div class="head"><div><h1>Sources</h1><p>${lead}</p></div>${dates(a)}</div>
+${o.acuityDown ? note("We couldn’t reach Acuity just now, so bookings and money taken may be missing. Please try again in a minute.", "") : ""}
+<section class="panel"><h2>Where visitors came from</h2>
+${rows.length || untagged ? table : '<div class="none"><h2>Nothing yet</h2><p>Visits show here as soon as someone opens the site by a tagged link.</p></div>'}
+<p class="soft small" style="margin-top:14px">Arrived: opened the site by a tagged link, counted once a day per phone or computer. Started booking: opened a session’s times on the booking page. Gave details: ticked the box and typed their name, phone or email. Booked: booked on that visit. Taken: what those bookings paid in Acuity (gift and package codes count as $0). A tag is remembered for 30 days on the same phone or computer. Bookings by phone, in person or on Acuity’s own page have no tag.</p></section>
+<section class="panel" id="make"><h2>Make a tagged link</h2><p class="soft" style="margin-top:6px">Use a link like this in each ad, so its visits and bookings show here: one tag per platform, and a campaign to tell ads on the same platform apart.</p>
+<form class="maker" data-site="${esc(o.site)}"><label>Page<select id="m-page">${LINK_PAGES.map(([path, name]) => `<option value="${esc(path)}">${esc(name)}</option>`).join("")}</select></label>
+<label>Where the ad runs<input id="m-source" list="m-sources" value="instagram" autocomplete="off" spellcheck="false"></label>
+<label><span>Campaign <em class="soft">(optional)</em></span><input id="m-campaign" placeholder="e.g. jan-intro" autocomplete="off" spellcheck="false"></label></form>
+<datalist id="m-sources">${PLATFORMS.map((t) => `<option value="${t}">`).join("")}</datalist>
+<div class="made"><label class="sr" for="m-link">Your link</label><input id="m-link" readonly value="${esc(first)}"><button type="button" class="btn" id="m-copy" data-copy="${esc(first)}" hidden>${icon("copy")}Copy link</button></div></section></main>
+<span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
+}
+
 export function dashboard(r: Report, a: Ask, o: { email: string; now: number; done?: Person; acuityDown: boolean }) {
   const back = linkTo(a), contact = r.count("contact"), inTab = r.count(a.tab);
   const rows = sortPeople(r.people, a);
   const shown = rows.filter((p) => matches(p, a)).length;
-  const filtered = Boolean(a.q || a.step || a.session);
+  const filtered = Boolean(a.q || a.step || a.session || a.tag);
   const why = a.step && a.step <= 3 && !a.q ? "step" : filtered && inTab ? "filter" : a.tab;
   const most = r.left.indexOf(Math.max(...r.left));
   const tip = r.visits >= 10 && r.left[most] ? ` Most people leave at <b>${STEPS[most].name}</b>${STEPS[most].where === "Acuity" ? " in Acuity" : ""}.` : "";
   const says = (key: string, title: string, text: string, button = "") => `<div data-why="${key}"${why === key ? "" : " hidden"}><h2>${title}</h2><p>${text}</p>${button}</div>`;
-  const clear = `<a class="btn quiet" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}">Clear search and filters</a>`;
+  const clear = `<a class="btn quiet" data-clear href="${linkTo(a, { q: "", step: 0, session: "", tag: "" })}">Clear search and filters</a>`;
   const undone = o.done && o.done.tab !== "contacted";
 
   return `${topBar(o.email, back)}
@@ -277,9 +362,9 @@ ${journey(r, a)}
 <section class="panel" id="people" style="scroll-margin-top:80px"><div class="row"><h2>People</h2><a class="btn" data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a></div>
 <nav class="tabs" aria-label="People">${(Object.keys(TABS) as Tab[]).map((t) => `<a data-tab-link="${t}" href="${linkTo(a, { tab: t })}#people"${current(t === a.tab)}>${TABS[t]}<span>${r.count(t)}</span></a>`).join("")}</nav>
 <form class="tools" id="tools" role="search"${inTab || a.q ? "" : " hidden"}>${hidden("days", String(a.days))}${hidden("tab", a.tab)}<div class="find">${icon("search")}<label class="sr" for="q">Search</label><input id="q" name="q" type="search" value="${esc(a.q)}" placeholder="Search name, email, phone or session" autocomplete="off"><button type="button" class="icon" id="wipe" aria-label="Clear search"${a.q ? "" : " hidden"}>${icon("x")}</button></div>
-<div class="pick"><label class="sr" for="session">Session</label><select id="session" name="session"><option value="">All sessions</option>${[...new Map(r.people.map((p) => [p.session, sessionOf(p)?.name])).entries()].filter(([, n]) => n).map(([id, n]) => `<option value="${esc(id!)}"${id === a.session ? " selected" : ""}>${esc(n!)}</option>`).join("")}</select>${icon("down")}</div>
+<div class="pick"><label class="sr" for="session">Session</label><select id="session" name="session"><option value="">All sessions</option>${[...new Map(r.people.map((p) => [p.session, sessionOf(p)?.name])).entries()].filter(([, n]) => n).map(([id, n]) => `<option value="${esc(id!)}"${id === a.session ? " selected" : ""}>${esc(n!)}</option>`).join("")}</select>${icon("down")}</div>${tagPick(r.people.map((p) => p.source), a)}
 <div class="pick only-phone"><label class="sr" for="by">Sort by</label><select id="by" name="sort">${(Object.keys(SORTS) as Sort[]).filter((s) => s !== "email").map((s) => `<option value="${s}"${s === a.sort ? " selected" : ""}>${s === "last" ? "Newest first" : `Sort: ${SORTS[s].toLowerCase()}`}</option>`).join("")}</select>${icon("down")}</div></form>
-<p class="showing soft small"><span id="count" aria-live="polite">${filtered ? `Showing ${shown} of ${inTab}` : count(inTab, "person", "people")}</span><a id="clear" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}"${filtered ? "" : " hidden"}>Clear search and filters</a></p>
+<p class="showing soft small"><span id="count" aria-live="polite">${filtered ? `Showing ${shown} of ${inTab}` : count(inTab, "person", "people")}</span><a id="clear" data-clear href="${linkTo(a, { q: "", step: 0, session: "", tag: "" })}"${filtered ? "" : " hidden"}>Clear search and filters</a></p>
 <table class="people" data-ask="${esc(JSON.stringify(a))}" data-start="${esc(JSON.stringify(START))}"${shown ? "" : " hidden"}><thead><tr>${(["name", "email", "booking", "step", "last"] as Sort[]).map((s) => `<th data-sort="${s}"${s === "last" ? ' class="seen"' : ""}${s === a.sort ? ` aria-sort="${a.dir === "up" ? "ascending" : "descending"}"` : ""}><a href="${linkTo(a, { sort: s, dir: s === a.sort ? (a.dir === "up" ? "down" : "up") : START[s] })}#people">${SORTS[s]}${icon("sort")}</a></th>`).join("")}<th><span class="sr">Action</span></th></tr></thead><tbody>${rows.map((p) => personRow(p, a, o.now, back)).join("")}</tbody></table>
 <div class="none" id="none"${shown ? " hidden" : ""}>${says("contact", "Nobody to contact", ASKS_DETAILS ? "People show here 30 minutes after they stop without booking." : "Clients now type their name and email only in Acuity, which keeps nothing until they pay, so people who leave have no details to show. The steps above still count every visit.")}${says("contacted", "Nobody marked as contacted yet", "When you’ve called or emailed someone, mark them and they move here.")}${says("later", "Nobody yet", "Someone who books after leaving, online, by phone or with you, moves here by itself. We check Acuity each time you open this page.")}${says("nameless", "Nobody here", "People who typed only a name show here. There’s no way to reach them.")}${says("step", "Nobody to show for this step", "People who leave before typing their details haven’t given a name, email or phone, so there’s nobody to contact. They’re still counted above.", clear)}${says("filter", "No match", "Nobody here matches your search and filters.", clear)}</div></section>
 ${chart(r)}<div class="two">${figures("By session", "Session", r.sessions)}${figures("By device", "Device", r.devices)}</div></main>

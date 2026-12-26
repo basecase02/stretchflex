@@ -315,6 +315,8 @@ export type Unfinished = {
    * `v` 2: numbered from the session list (from 24 December 2026); without it, from "time" (stepNumber).
    */
   session?: string; step?: number; v?: number;
+  /** The tag of the link they came in by (?source=instagram&campaign=…, src/lib/source.ts). */
+  source?: string; campaign?: string;
   booked?: string; contacted?: string; updatedAt: string; expires: number;
 };
 
@@ -351,6 +353,42 @@ export async function madeKnown(): Promise<Map<string, string>> {
       }),
     );
     for (const i of r.Items ?? []) out.set(String(i.id).slice(5), String(i.by ?? ""));
+    start = r.LastEvaluatedKey;
+  } while (start);
+  return out;
+}
+
+/** Arrivals by tagged links, a row a day per tag (./arrivals.ts). */
+export type Arrival = { day: string; source: string; campaign: string; count: number; phone?: number; computer?: number };
+
+/** One more arrival by a tagged link on this Perth day. */
+export async function countArrival(a: { day: string; source: string; campaign: string; device: "phone" | "computer"; expires: number }) {
+  await db.send(
+    new UpdateCommand({
+      TableName: env("UNFINISHED_TABLE"),
+      Key: { id: `arrive#${a.day}#${a.source}#${a.campaign}` },
+      UpdateExpression: "ADD #c :one, #d :one SET #day = :day, #s = :s, #k = :k, #e = if_not_exists(#e, :e)",
+      ExpressionAttributeNames: { "#c": "count", "#d": a.device, "#day": "day", "#s": "source", "#k": "campaign", "#e": "expires" },
+      ExpressionAttributeValues: { ":one": 1, ":day": a.day, ":s": a.source, ":k": a.campaign, ":e": a.expires },
+    }),
+  );
+}
+
+/** Every day's arrivals by tagged links that the table still keeps. */
+export async function allArrivals(): Promise<Arrival[]> {
+  const out: Arrival[] = [];
+  let start: Record<string, any> | undefined;
+  do {
+    const r = await db.send(
+      new ScanCommand({
+        TableName: env("UNFINISHED_TABLE"),
+        FilterExpression: "begins_with(#id, :a)",
+        ExpressionAttributeNames: { "#id": "id" },
+        ExpressionAttributeValues: { ":a": "arrive#" },
+        ExclusiveStartKey: start,
+      }),
+    );
+    out.push(...((r.Items as Arrival[]) ?? []));
     start = r.LastEvaluatedKey;
   } while (start);
   return out;
