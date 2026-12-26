@@ -185,6 +185,14 @@
 
 .gsel__list:focus { outline: none; }
 
+/* No room under the button (amount-select.tsx measures it): the list opens above it instead. */
+.gsel--up .gsel__list {
+  top: auto;
+  bottom: calc(100% + 8px);
+  box-shadow: 0 -18px 48px -18px rgb(6 49 78 / 0.45);
+  animation-name: gsel-in-up;
+}
+
 .gsel__opt {
   padding: 11px 12px;
   border-radius: 12px;
@@ -200,6 +208,10 @@
 
 @keyframes gsel-in {
   from { opacity: 0; translate: -50% -6px; }
+}
+
+@keyframes gsel-in-up {
+  from { opacity: 0; translate: -50% 6px; }
 }
 
 /* The chosen gift, and the way on to the form. */
@@ -418,6 +430,22 @@
 
 .gco__form { padding: 0; border-radius: 0; background: none; }
 .gco__date { max-width: 280px; }
+
+/* The day a gift is sent on. Tapping it opens the phone's own date picker; these lines only keep the
+   field itself the same pill as the fields around it on every phone. Left alone, an iPhone centres
+   the date inside it and lets an empty one shrink, and Android adds a margin of its own. */
+.gco__date input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  text-align: left;
+}
+
+.gco__date input::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  margin: 0;
+  text-align: left;
+}
 .giftWhen--big .giftWhen__opt { padding: 18px; }
 
 /* Review: a bordered table of rows with "Change" links, as in a shop checkout. */
