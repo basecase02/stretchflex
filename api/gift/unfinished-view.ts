@@ -5,7 +5,7 @@
 // sorting instant.
 import { BOOKABLE } from "../../src/content/site";
 import { TAG_ALIASES, TAG_MAX, tagName } from "../../src/lib/source-tag";
-import { ASKS_DETAILS, TRACKS_START, DAYS, digits, findable, findBooking, isEmail, linkTo, matches, nameOf, NO_TAG, perth, sessionOf, SORTS, sortPeople, sortValue, START, stepOf, STEPS, TABS, tagMatches, VIEWS, WHO, type Ask, type Booking, type Person, type Report, type Sort, type SourceRow, type Sources, type Tab, type View, type Who } from "./unfinished-report";
+import { ASKS_DETAILS, TRACKS_START, bookingMatches, DAYS, digits, findable, findBooking, isEmail, linkTo, matches, nameOf, NO_TAG, PAY, payOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, STATE, stepOf, STEPS, TABS, VIEWS, WHO, type Ask, type Booking, type Pay, type Person, type Report, type Sort, type SourceRow, type Sources, type Tab, type View, type Who } from "./unfinished-report";
 
 export const PATH = "/api/gift/unfinished";
 export const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -128,15 +128,17 @@ if(list){
 $$("[data-copy]").forEach(b=>{if(!navigator.clipboard)return;b.hidden=false;b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy)}catch{return}const was=b.innerHTML;b.innerHTML=$("#tick").innerHTML;b.classList.add("done");$("#said").textContent="Copied";setTimeout(()=>{b.innerHTML=was;b.classList.remove("done");$("#said").textContent=""},1600)}});
 const bk=$(".bk");
 if(bk){
- const rows=$$("tbody tr",bk),q=$("#q"),who=$("#who"),tg=$("#tag");let a=JSON.parse(bk.dataset.ask);
- const url=()=>{const p=new URLSearchParams({view:"bookings",days:a.days});if(a.who!=="online")p.set("who",a.who);if(a.tag)p.set("tag",a.tag);if(a.q)p.set("q",a.q);return "?"+p};
+ const rows=$$("tbody tr",bk),q=$("#q"),who=$("#who"),tg=$("#tag"),pay=$("#pay"),st=$("#state");let a=JSON.parse(bk.dataset.ask);
+ const url=()=>{const p=new URLSearchParams({view:"bookings",days:a.days});if(a.who!=="online")p.set("who",a.who);if(a.tag)p.set("tag",a.tag);if(a.pay)p.set("pay",a.pay);if(a.state)p.set("state",a.state);if(a.q)p.set("q",a.q);return "?"+p};
  const draw=()=>{
-  const words=a.q.toLowerCase().split(/\\s+/);let shown=0;
-  for(const r of rows){const d=r.dataset,ok=(a.who==="all"||d.who===a.who)&&tagOk(d.tag,a.tag)&&words.every(w=>d.find.includes(w));r.hidden=!ok;shown+=ok}
-  bk.hidden=!shown;$("#none").hidden=!!shown;$("#wipe").hidden=!a.q;$("#count").textContent=shown+(shown===1?" booking":" bookings");who.value=a.who;if(tg)tg.value=a.tag;
+  const words=a.q.toLowerCase().split(/\\s+/),f=!!(a.q||a.tag||a.pay||a.state);let shown=0;
+  for(const r of rows){const d=r.dataset,ok=(a.who==="all"||d.who===a.who)&&tagOk(d.tag,a.tag)&&(!a.pay||d.pay===a.pay)&&(!a.state||d.state===a.state)&&words.every(w=>d.find.includes(w));r.hidden=!ok;shown+=ok}
+  bk.hidden=!shown;$("#none").hidden=!!shown;$$("[data-why]",$("#none")).forEach(e=>e.hidden=(e.dataset.why==="filter")!==f);$("#clear").hidden=!f;$("#wipe").hidden=!a.q;$("#count").textContent=shown+(shown===1?" booking":" bookings");who.value=a.who;pay.value=a.pay;st.value=a.state;if(tg)tg.value=a.tag;
   const u=url();history.replaceState(null,"",u);$$(".seg a").forEach(l=>{const p=new URLSearchParams(u.slice(1));p.set("days",l.dataset.days);l.href="?"+p})};
  q.addEventListener("input",()=>{a={...a,q:q.value.trim()};draw()});q.form.addEventListener("submit",e=>e.preventDefault());
  $("#wipe").onclick=()=>{q.value="";a={...a,q:""};draw();q.focus()};who.onchange=()=>{a={...a,who:who.value};draw()};if(tg)tg.onchange=()=>{a={...a,tag:tg.value};draw()};
+ pay.onchange=()=>{a={...a,pay:pay.value};draw()};st.onchange=()=>{a={...a,state:st.value};draw()};
+ $$("[data-clear]").forEach(l=>l.onclick=e=>{e.preventDefault();q.value="";a={...a,q:"",tag:"",pay:"",state:""};draw()});
  draw();
 }
 const mk=$(".maker");
@@ -183,7 +185,7 @@ const topBar = (email: string, sheet: string) =>
   `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(email)}</b></p>${sheet ? `<a data-sheet href="${PATH}/download${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>`;
 /** Unfinished bookings, or the bookings made. Each starts afresh: no search carried across. */
 const views = (a: Ask) =>
-  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online", tag: "" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}</nav>`;
+  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online", tag: "", pay: "", state: "" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}</nav>`;
 const dates = (a: Ask) =>
   `<nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav>`;
 
@@ -245,19 +247,22 @@ const figures = (title: string, head: string, rows: Report["sessions"]) =>
 
 /** How a booking was paid for, in a few words. The code itself isn't shown. */
 const payment = (b: Booking) => {
-  const price = Number(b.price ?? 0), paid = Number(b.amountPaid ?? 0);
-  if (b.certificate) return "Gift or package code";
-  if (String(b.paid) === "yes") return paid ? `Paid $${paid.toLocaleString("en-AU")}` : "Paid";
-  return price ? `Not paid yet, $${price.toLocaleString("en-AU")}` : "Free";
+  const price = Number(b.price ?? 0), paid = Number(b.amountPaid ?? 0), how = payOf(b);
+  if (how === "code") return PAY.code;
+  if (how === "paid") return paid ? `Paid $${paid.toLocaleString("en-AU")}` : "Paid";
+  return how === "unpaid" ? `Not paid yet, $${price.toLocaleString("en-AU")}` : "Free";
 };
+/** One of the Bookings page's filters: a list to pick from, the first choice meaning all of them. */
+const choose = (id: string, label: string, all: string, options: [string, string][], value: string) =>
+  `<div class="pick"><label class="sr" for="${id}">${label}</label><select id="${id}" name="${id}"><option value="">${all}</option>${options.map(([v, t]) => `<option value="${v}"${v === value ? " selected" : ""}>${t}</option>`).join("")}</select>${icon("down")}</div>`;
 
 function bookingRow(b: Booking, a: Ask, now: number) {
   const name = nameOf(b), phone = b.phone ?? "", email = b.email ?? "", dial = phone.replace(/[^\d+]/g, "");
-  const shows = (a.who === "all" || b.who === a.who) && tagMatches(b.source, a.tag) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w));
+  const shows = bookingMatches(b, a);
   const copy = (what: string, value: string) => `<button type="button" class="icon" data-copy="${esc(value)}" hidden aria-label="Copy ${what}" title="Copy ${what}">${icon("copy")}</button>`;
   const therapist = b.calendar && !/^stretchflex/i.test(b.calendar) ? ` with ${esc(b.calendar)}` : "";
   const how = b.how ? `<span class="tag${b.how === "Website" ? " web" : ""}">${b.how === "Acuity page" ? "Acuity’s page" : b.how}</span>` : '<span class="tag">Checking</span>';
-  return `<tr data-who="${b.who}" data-tag="${esc(b.source)}" data-find="${esc(findBooking(b))}"${b.canceled ? ' class="off"' : ""}${shows ? "" : " hidden"}>
+  return `<tr data-who="${b.who}" data-tag="${esc(b.source)}" data-pay="${payOf(b)}" data-state="${b.canceled ? "off" : "kept"}" data-find="${esc(findBooking(b))}"${b.canceled ? ' class="off"' : ""}${shows ? "" : " hidden"}>
 <td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name")}</b>${email ? `<span class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}">${esc(email)}</a>${copy("email", email)}` : esc(email)}</span>` : ""}${phone ? `<span class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</span>` : ""}</span></div></td>
 <td class="what"><b>${esc(b.type ?? "")}</b><br><span class="soft small">${esc(perth(b.datetime ?? ""))}${therapist}</span></td>
 <td>${payment(b)}</td>
@@ -269,16 +274,19 @@ export function bookingsPage(list: Booking[], a: Ask, o: { email: string; now: n
   const site = online.filter((b) => b.how === "Website").length, page = online.filter((b) => b.how === "Acuity page").length;
   const studio = list.filter((b) => b.who === "studio" && !b.canceled).length;
   const tagged = online.filter((b) => b.source).length;
-  const shown = list.filter((b) => (a.who === "all" || b.who === a.who) && tagMatches(b.source, a.tag) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w))).length;
+  const shown = list.filter((b) => bookingMatches(b, a)).length;
+  const filtered = Boolean(a.q || a.tag || a.pay || a.state);
+  const pays = (Object.keys(PAY) as Pay[]).filter((p) => p !== "free" || a.pay === "free" || list.some((b) => payOf(b) === "free"));
+  const clear = linkTo(a, { q: "", tag: "", pay: "", state: "" });
   const period = a.days === 365 ? "the last year" : `the last ${a.days} days`;
   return `${topBar(o.email, "")}
 <main>${views(a)}<div class="head"><div><h1>Bookings</h1><p>${online.length ? `<b>${count(online.length, "booking")}</b> made online in ${period}: ${site} on your website, ${page} on Acuity’s own page.` : `No bookings made online in ${period}.`} ${studio ? `You made ${count(studio, "booking")} in Acuity.` : ""}${tagged ? ` ${count(tagged, "booking")} came by tagged links (see Sources).` : ""}</p></div>${dates(a)}</div>
 ${o.acuityDown ? note("We couldn’t reach Acuity just now. Please try again in a minute.", "") : ""}
 <section class="panel"><form class="tools" role="search">${hidden("view", "bookings")}${hidden("days", String(a.days))}<div class="find">${icon("search")}<label class="sr" for="q">Search</label><input id="q" name="q" type="search" value="${esc(a.q)}" placeholder="Search name, email, phone or session" autocomplete="off"><button type="button" class="icon" id="wipe" aria-label="Clear search"${a.q ? "" : " hidden"}>${icon("x")}</button></div>
-<div class="pick"><label class="sr" for="who">Show</label><select id="who" name="who">${(Object.keys(WHO) as Who[]).map((w) => `<option value="${w}"${w === a.who ? " selected" : ""}>${WHO[w]}</option>`).join("")}</select>${icon("down")}</div>${tagPick(list.map((b) => b.source), a)}</form>
-<p class="showing soft small"><span id="count" aria-live="polite">${count(shown, "booking")}</span></p>
+<div class="pick"><label class="sr" for="who">Show</label><select id="who" name="who">${(Object.keys(WHO) as Who[]).map((w) => `<option value="${w}"${w === a.who ? " selected" : ""}>${WHO[w]}</option>`).join("")}</select>${icon("down")}</div>${choose("pay", "Payment", "Any payment", pays.map((p) => [p, PAY[p]]), a.pay)}${choose("state", "Status", "Any status", Object.entries(STATE), a.state)}${tagPick(list.map((b) => b.source), a)}</form>
+<p class="showing soft small"><span id="count" aria-live="polite">${count(shown, "booking")}</span><a id="clear" data-clear href="${clear}"${filtered ? "" : " hidden"}>Clear search and filters</a></p>
 <table class="bk" data-ask="${esc(JSON.stringify(a))}"${shown ? "" : " hidden"}><thead><tr><th>Client</th><th>Session</th><th>Payment</th><th>Booked</th></tr></thead><tbody>${list.map((b) => bookingRow(b, a, o.now)).join("")}</tbody></table>
-<div class="none" id="none"${shown ? " hidden" : ""}><h2>No bookings to show</h2><p>Bookings show here as soon as they’re made: on your website, on Acuity’s own page, or by you in Acuity. Cancelled ones stay, marked.</p></div>
+<div class="none" id="none"${shown ? " hidden" : ""}><div data-why="empty"${filtered ? " hidden" : ""}><h2>No bookings to show</h2><p>Bookings show here as soon as they’re made: on your website, on Acuity’s own page, or by you in Acuity. Cancelled ones stay, marked.</p></div><div data-why="filter"${filtered ? "" : " hidden"}><h2>No match</h2><p>No bookings match your search and filters.</p><a class="btn quiet" data-clear href="${clear}">Clear search and filters</a></div></div>
 <p class="soft small" style="margin-top:16px">Newest first, by when they were booked. Your website means the client booked through the steps on stretchflex.au; Acuity’s page means they booked on Acuity’s own scheduling page.</p></section></main>
 <span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
 }

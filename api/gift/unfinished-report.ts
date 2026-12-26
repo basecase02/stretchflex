@@ -60,11 +60,17 @@ export type View = keyof typeof VIEWS;
 /** Whose bookings the Bookings page shows. */
 export const WHO = { online: "Booked online", studio: "Booked by the studio", all: "All bookings" } as const;
 export type Who = keyof typeof WHO;
+/** How a booking was paid for, to filter the Bookings page by ("" for any). */
+export const PAY = { paid: "Paid", unpaid: "Not paid yet", code: "Gift or package code", free: "Free" } as const;
+export type Pay = keyof typeof PAY;
+/** Bookings that still stand, or the cancelled ones, to filter the Bookings page by ("" for both). */
+export const STATE = { kept: "Still booked", off: "Cancelled" } as const;
+export type State = keyof typeof STATE;
 /**
  * `tag`: only visits or bookings that came by links with this tag (?source=…, src/lib/source-tag.ts);
  * NO_TAG for those without one; "" for all.
  */
-export type Ask = { view: View; days: number; tab: Tab; step: number; session: string; q: string; sort: Sort; dir: "up" | "down"; who: Who; tag: string };
+export type Ask = { view: View; days: number; tab: Tab; step: number; session: string; q: string; sort: Sort; dir: "up" | "down"; who: Who; tag: string; pay: Pay | ""; state: State | "" };
 export const NO_TAG = "-";
 /** Whether a visit or booking came by links with the tag asked for. */
 export const tagMatches = (source: string | undefined, tag: string) => !tag || (tag === NO_TAG ? !source : source === tag);
@@ -78,6 +84,8 @@ export function readAsk(q: URLSearchParams): Ask {
     view: (Object.keys(VIEWS) as View[]).find((v) => v === q.get("view")) ?? "unfinished",
     tag: q.get("tag") === NO_TAG ? NO_TAG : tidyTag(q.get("tag")),
     who: (Object.keys(WHO) as Who[]).find((w) => w === q.get("who")) ?? "online",
+    pay: (Object.keys(PAY) as Pay[]).find((p) => p === q.get("pay")) ?? "",
+    state: (Object.keys(STATE) as State[]).find((s) => s === q.get("state")) ?? "",
     days: DAYS.find((d) => d === Number(q.get("days"))) ?? 30,
     tab: (Object.keys(TABS) as Tab[]).find((t) => t === q.get("tab")) ?? "contact",
     step: STEPS.find((s) => s.step === Number(q.get("step")))?.step ?? 0,
@@ -95,6 +103,8 @@ export function linkTo(a: Ask, change: Partial<Ask> = {}) {
   if (v.view === "bookings") {
     if (v.who !== "online") q.set("who", v.who);
     if (v.tag) q.set("tag", v.tag);
+    if (v.pay) q.set("pay", v.pay);
+    if (v.state) q.set("state", v.state);
     if (v.q) q.set("q", v.q);
     return `?${q}`;
   }
@@ -278,6 +288,12 @@ export type Sources = ReturnType<typeof sourceReport>;
 
 /** What the Bookings page's search box looks through. */
 export const findBooking = (b: Booking) => `${nameOf(b)} ${b.email ?? ""} ${b.phone ?? ""} ${digits(b.phone)} ${b.type ?? ""}`.toLowerCase();
+/** How a booking was paid for: by a code, paid, still owing, or nothing to pay. */
+export const payOf = (b: Appointment): Pay => (b.certificate ? "code" : String(b.paid) === "yes" ? "paid" : Number(b.price ?? 0) ? "unpaid" : "free");
+/** Whether the Bookings page shows this booking, for what was asked. */
+export const bookingMatches = (b: Booking, a: Ask) =>
+  (a.who === "all" || b.who === a.who) && tagMatches(b.source, a.tag) && (!a.pay || payOf(b) === a.pay) && (!a.state || (a.state === "off") === Boolean(b.canceled)) &&
+  a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w));
 
 /** What the search box looks through. */
 export const findable = (r: Unfinished) => `${nameOf(r)} ${r.email ?? ""} ${r.phone ?? ""} ${digits(r.phone)} ${sessionOf(r)?.name ?? ""}`.toLowerCase();
