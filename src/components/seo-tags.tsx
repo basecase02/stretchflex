@@ -22,7 +22,8 @@ export function SeoTags({ entry, path }: { entry: SeoEntry; path: string }) {
     ["article:publisher", entry.publisher],
     ["article:published_time", entry.published],
     ["article:modified_time", entry.modified],
-    ["article:section", entry.section],
+    // Only on a post that names them, so every other page prints exactly what it did before.
+    ...(entry.section ? [["article:section", entry.section] as [string, string]] : []),
     ...(entry.tags ?? []).map((tag): [string, string] => ["article:tag", tag]),
     ["og:image", image ? absolute(image.url) : null],
     ["og:image:width", image?.width],
