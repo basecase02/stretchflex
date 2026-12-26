@@ -62,10 +62,13 @@ export function BlogListing({ page }: { page: number }) {
       <section className="blk blk--rose panel">
         <div className="wrap">
           <BlogIndex posts={posts} all={POSTS.map(toCard)} page={page} pageCount={PAGE_COUNT} />
-          {/* The studio's journal on Blogger: the site's one link to it, a plain, followed link (no rel), on /blog only. */}
+          {/* The studio's journal on Blogger: the site's one link to it, on /blog only. A followed link (never nofollow), opened in a new tab. */}
           {page === 1 ? (
             <p className="blog__more">
-              More guides for Perth workplaces and lifestyles: visit the <a href={JOURNAL_URL}>StretchFLEX Journal</a>
+              More guides for Perth workplaces and lifestyles: visit the{" "}
+              <a href={JOURNAL_URL} target="_blank" rel="noopener">
+                StretchFLEX Journal
+              </a>
             </p>
           ) : null}
         </div>
