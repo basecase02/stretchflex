@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { QuickActions } from "@/components/quick-actions";
 import { Reveal } from "@/components/reveal";
 import { ScrollReset } from "@/components/scroll-reset";
+import { SourceNote } from "@/components/source-note";
 import { JsonLd } from "@/components/text";
 import { sitewideSchema } from "@/content/schema";
 import { SITE_URL } from "@/content/site";
@@ -94,6 +95,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Reveal />
         <Analytics />
         <AdEvents />
+        {/* ?source=instagram on a link: kept, and counted for the studio's page (src/lib/source.ts). */}
+        <SourceNote />
       </body>
     </html>
   );

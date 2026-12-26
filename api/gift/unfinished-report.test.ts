@@ -2,8 +2,9 @@
 // Run: npm run test:unfinished
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { bookingList, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
-import type { Unfinished } from "./services";
+import { isTestTag, tagFrom, tidyTag } from "../../src/lib/source-tag";
+import { bookingList, matches, NO_TAG, readAsk, sourceReport, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
+import type { Arrival, Unfinished } from "./services";
 
 const NOW = Date.parse("2027-01-10T03:00:00Z");
 const MIN = 60_000;
@@ -161,4 +162,79 @@ test("bookings: how each was made, newest first, tests and older ones left out",
 test("older than the range chosen, or past its year: not listed", () => {
   const r = report([visit(40 * 24 * 60), visit(60, { expires: Math.floor(NOW / 1000) - 1 })]);
   assert.equal(r.people.length, 0);
+});
+
+/* ───────────────────────────── sources (tags on links) ───────────────────────────── */
+
+test("tags are tidied one way: small letters, dashes, the platforms' short names, utm_ as well", () => {
+  assert.equal(tidyTag(" Instagram "), "instagram");
+  assert.equal(tidyTag("IG"), "instagram");
+  assert.equal(tidyTag("fb"), "facebook");
+  assert.equal(tidyTag("Linked In!"), "linkedin");
+  assert.equal(tidyTag("Summer Sale 2027"), "summer-sale-2027");
+  assert.equal(tidyTag("<script>"), "script");
+  assert.equal(tidyTag("x".repeat(60)).length, 40);
+  assert.equal(tidyTag("---"), "");
+  assert.deepEqual(tagFrom("?source=Instagram&campaign=Jan%20Intro"), { source: "instagram", campaign: "jan-intro" });
+  assert.deepEqual(tagFrom("?utm_source=fb&utm_medium=paid&utm_campaign=xmas"), { source: "facebook", campaign: "xmas" });
+  assert.deepEqual(tagFrom("?session=revive-stretch&source=linkedin"), { source: "linkedin", campaign: "" });
+  assert.equal(tagFrom("?session=revive-stretch"), null);
+  assert.equal(tagFrom("?source="), null);
+  assert.equal(isTestTag({ source: "basecasetest" }), true);
+  assert.equal(isTestTag({ source: "instagram", campaign: "test" }), true);
+  assert.equal(isTestTag({ source: "instagram", campaign: "contest-jan" }), false);
+});
+
+test("sources: arrivals, started booking, details, booked and money taken, by source and campaign", () => {
+  const day = (ago: number) => new Date(NOW - ago * 864e5).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+  const arrivals: Arrival[] = [
+    { day: day(0), source: "instagram", campaign: "jan", count: 5, phone: 4, computer: 1 },
+    { day: day(3), source: "instagram", campaign: "", count: 3, phone: 3 },
+    { day: day(1), source: "linkedin", campaign: "", count: 2, computer: 2 },
+    { day: day(40), source: "instagram", campaign: "jan", count: 50, phone: 50 },
+    { day: day(0), source: "basecasetest", campaign: "", count: 9, phone: 9 },
+  ];
+  const made = new Date(NOW - 57 * MIN).toISOString();
+  const visits = [
+    visit(60, { source: "instagram", campaign: "jan", booked: "21" }),
+    visit(90, { source: "instagram", campaign: "jan", email: "kim@example.com", phone: "0499 111 222" }),
+    visit(120, { source: "instagram", firstName: "", lastName: "", email: "", phone: "", step: 1 }),
+    visit(60, { source: "linkedin", v: 2, step: 6, email: "lee@example.com", phone: "" }),
+    visit(60, { email: "pat@example.com", phone: "", booked: "23" }),
+    visit(60, { source: "basecasetest", booked: "24" }),
+  ];
+  const appointments: Appointment[] = [
+    { id: 21, email: "jo@example.com", amountPaid: "65.00", datetimeCreated: made },
+    { id: 22, email: "lee@example.com", amountPaid: "95.00", datetimeCreated: made },
+    { id: 23, email: "pat@example.com", amountPaid: "45.00", datetimeCreated: made },
+  ];
+  const r = sourceReport(visits, arrivals, NOW, 30, appointments);
+  assert.deepEqual(r.tagged.map((g) => g.source), ["instagram", "linkedin"]);
+  const ig = r.tagged[0];
+  assert.deepEqual([ig.arrivals, ig.phone, ig.visits, ig.details, ig.booked, ig.taken], [8, 7, 3, 2, 1, 65]);
+  assert.deepEqual(ig.campaigns.map((c) => [c.campaign, c.arrivals, c.visits, c.booked]), [["jan", 5, 2, 1], ["", 3, 1, 0]]);
+  // Its booking message lost, LinkedIn's visit still counts as booked by the Acuity booking made just then.
+  const li = r.tagged[1];
+  assert.deepEqual([li.arrivals, li.visits, li.booked, li.taken, li.campaigns.length], [2, 1, 1, 95, 0]);
+  assert.deepEqual([r.untagged.visits, r.untagged.booked, r.untagged.taken], [1, 1, 45]);
+  assert.deepEqual([r.arrivals, r.booked, r.taken], [10, 2, 160]);
+});
+
+test("bookings carry the tag of the visit they were made on; the people list filters by tag", () => {
+  const at = new Date(NOW - 57 * MIN).toISOString();
+  const list: Appointment[] = [
+    { id: 31, firstName: "Ana", email: "ana@x.com", datetimeCreated: at },
+    { id: 32, firstName: "Ben", email: "ben@x.com", datetimeCreated: at },
+  ];
+  const visits = [visit(60, { booked: "31", email: "ana@x.com", source: "facebook", campaign: "xmas" }), visit(60, { email: "ben@x.com" })];
+  const b = bookingList(list, new Map(), visits, NOW, 30);
+  assert.deepEqual(b.map((x) => `${x.firstName} ${x.source || "-"} ${x.campaign || "-"}`).sort(), ["Ana facebook xmas", "Ben - -"]);
+
+  const people = report([visit(45, { source: "instagram" }), visit(45, { email: "sam@example.com", phone: "0400 000 001" })]).people;
+  const ask = readAsk(new URLSearchParams());
+  assert.equal(people.filter((p) => matches(p, { ...ask, tag: "instagram" })).length, 1);
+  assert.equal(people.filter((p) => matches(p, { ...ask, tag: NO_TAG })).length, 1);
+  assert.equal(people.filter((p) => matches(p, ask)).length, 2);
+  assert.equal(readAsk(new URLSearchParams("view=sources&tag=IG")).tag, "instagram");
+  assert.equal(readAsk(new URLSearchParams("view=sources")).view, "sources");
 });
