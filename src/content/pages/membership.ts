@@ -77,9 +77,9 @@ export const page: PageContent = {
       id: "how-it-works",
       title: "How your membership works",
       items: [
-        { title: "1. Join online", body: "Choose your membership, agree to the terms and pay in our secure checkout. You're billed weekly from then on." },
-        { title: "2. Book with your code", body: "Your membership code is emailed to you. Book as usual and enter it at payment. Your sessions reset each week." },
-        { title: "3. Track your sessions", body: "Sign in to [your member page](/membership/account) with your email to see sessions left this week, your bookings and your code." },
+        { title: "Join online", body: "Choose your membership, agree to the terms and pay in our secure checkout. You're billed weekly from then on." },
+        { title: "Book with your code", body: "Your membership code is emailed to you. Book as usual and enter it at payment. Your sessions reset each week." },
+        { title: "Track your sessions", body: "Sign in to [your member page](/membership/account) with your email to see sessions left this week, your bookings and your code." },
       ],
       actions: [{ label: "Member sign-in", href: "/membership/account" }],
     },
