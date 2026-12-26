@@ -561,8 +561,6 @@ export const FOOTER = {
         { label: "About", href: "/about" },
         { label: "FAQs", href: "/faqs" },
         { label: "Blog", href: "/blog" },
-        // The studio's journal on Blogger: the footer's one link to another site (./site-footer.tsx).
-        { label: "Journal", href: "https://stretchflexperth.blogspot.com/" },
         { label: "Contact Us", href: "/contact-us" },
         { label: "Book Your Session", href: "/book-your-session" },
         { label: "Track Your Appointment", href: TRACK_URL },
