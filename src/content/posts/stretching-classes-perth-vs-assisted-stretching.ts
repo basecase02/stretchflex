@@ -23,8 +23,8 @@ const PATH = `/blogs/${SLUG}`;
 const SITE = "https://stretchflex.au";
 const URL = `${SITE}${PATH}`;
 const TITLE = "Stretching Classes in Perth vs One-on-One Assisted Stretching: Which Is Right for You?";
-/** The day it is published, Perth time. Set this to the go-live day. */
-const PUBLISHED = "2026-12-26T18:00:00";
+/** The day it was published, Perth time (09:00, as on the other post written for this site). */
+const PUBLISHED = "2026-12-26T09:00:00";
 const AUTHOR = { name: "Ray Mancini", role: "Co-founder of StretchFLEX", href: "/ray-mancini" };
 const TAGS = ["Assisted Stretching", "Stretch Therapy", "Perth CBD", "Mobility", "Guides"];
 
