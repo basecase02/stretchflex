@@ -6,9 +6,11 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Fact, type Plan } from "@/content/memberships";
 import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE } from "@/content/site";
-import { finishJoin, JOIN_STEP, saveJoin } from "@/lib/join-visit";
+import type { Details } from "@/lib/booking-visit";
+import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin } from "@/lib/join-visit";
 import { ASKING_TYPES } from "@/lib/session-questions";
 import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/lib/track";
+import { JoinDetails } from "./join-details";
 
 /**
  * Acuity's own checkout, opened on one membership (a private subscription there).
@@ -16,14 +18,19 @@ import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/l
  * screen after "Add to cart", with the details and the payment. clearCart: never in the cart twice.
  */
 const ACUITY_SHOP = (product: number) => `https://app.acuityscheduling.com/catalog/3754a413/?productId=${product}&clearCart=true&showHeader=false&ref=embedded_csp`;
+/** …with the name, phone and email typed on the page: Acuity's cart opens with all three filled in (as its scheduler does on the booking page). */
+const ACUITY_SHOP_FOR = (product: number, who: Details) =>
+  `${ACUITY_SHOP(product)}&${new URLSearchParams(Object.entries({ firstName: who.firstName, lastName: who.lastName, phone: who.phone, email: who.email }).filter(([, v]) => v))}`;
 
 /** A booking whose questions aren't answered yet, as the booking page keeps it (PENDING_KEY in booking-embed.tsx). */
 const PENDING_KEY = "stretchflex-questions";
 
-const STEPS = ["Your membership", "Details and payment", "Book your sessions"];
+/** Short enough for four in a row on a small phone. */
+const STEPS = ["Membership", "Your details", "Payment", "Book sessions"];
+const NO_DETAILS: Details = { firstName: "", lastName: "", phone: "", email: "" };
 
 /** The page's own small drawings: one stroke, one size, so the facts and the checkout read as one set. */
-type Drawing = Fact["key"] | "lock" | "shield" | "pin" | "up";
+type Drawing = Fact["key"] | "lock" | "shield" | "pin";
 const DRAWINGS: Record<Drawing, ReactNode> = {
   // The same charge, again and again.
   debit: (
@@ -32,6 +39,13 @@ const DRAWINGS: Record<Drawing, ReactNode> = {
       <path d="M3.5 11.5V10a3 3 0 0 1 3-3h14" />
       <path d="M7 20.5L3.5 17 7 13.5" />
       <path d="M20.5 12.5V14a3 3 0 0 1-3 3h-14" />
+    </>
+  ),
+  // A set length of time.
+  term: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
     </>
   ),
   book: (
@@ -70,7 +84,6 @@ const DRAWINGS: Record<Drawing, ReactNode> = {
       <circle cx="12" cy="10.5" r="2.3" />
     </>
   ),
-  up: <path d="M12 19V5.5M6.5 11L12 5.5l5.5 5.5" />,
 };
 
 function Draw({ name }: { name: Drawing }) {
@@ -91,26 +104,33 @@ const sessionsOf = (plan: Plan) =>
   });
 
 /**
- * Joining a membership (/membership/join?plan=revive), on one screen:
+ * Joining a membership (/membership/join?plan=revive), a step at a time, as a session is booked
+ * (src/components/booking-embed.tsx: the site asks the details, Acuity takes the payment):
  *
- * 1. Acuity's own "Add to cart" screen for that membership, with its details as set in Acuity
- *    (price, sessions, minimum term, terms link). Above it, the member card and the box to agree:
- *    Acuity can't hold a member to the minimum term, so it is agreed to here, and the screen
- *    stays locked until the box is ticked;
- * 2. Acuity's cart with the member's details and card, in the same frame (payment stays with
- *    Acuity, the studio's choice). Acuity bills it weekly, makes the member's code and emails it;
- * 3. once paid: how to book with the code, and the member's own page.
+ * 1. the member card, how it works (the weekly charge, the lock-in, booking, the hold, cancelling)
+ *    and the box to agree: Acuity can't hold a member to the minimum term, so it is agreed to here;
+ * 2. name, phone and email, on the site (JoinDetails), saved as they are typed so the studio has
+ *    them even if the member never pays (src/lib/join-visit.ts);
+ * 3. Acuity's own "Add to cart" screen for that membership, then its cart, opened with the details
+ *    filled in, and its card form (payment stays with Acuity, the studio's choice). Acuity bills
+ *    it weekly, makes the member's code and emails it;
+ * 4. once paid: how to book with the code, and the member's own page.
  *
  * Paid is heard from our code inside Acuity's confirmation (infra/acuity-conversion-code.html)
  * and confirmed by the server, which also hears it from Acuity's webhook (api/gift/membership.ts).
  * If that message never comes, the page asks the server while the checkout is open.
- * The steps are buttons: each goes to its part of the page.
+ * The steps are buttons: each goes to its step.
  */
 export function MembershipJoin() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [ready, setReady] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [missing, setMissing] = useState(false);
+  /** The step on screen: 1 how it works and the box to agree, 2 the details, 3 Acuity's checkout. */
+  const [stage, setStage] = useState<1 | 2 | 3>(1);
+  const [details, setDetails] = useState<Details>(NO_DETAILS);
+  /** The details as they were handed to Acuity; null while they are still being asked. */
+  const [given, setGiven] = useState<Details | null>(null);
   /** Acuity's screen: its product with "Add to cart", then (after the first move it reports) the cart and payment. */
   const [inCart, setInCart] = useState(false);
   const [joined, setJoined] = useState(false);
@@ -135,6 +155,9 @@ export function MembershipJoin() {
       if (chosen?.slug !== planRef.current?.slug) setLoaded(false);
       setPlan(chosen);
       if (chosen) saveJoin(chosen.slug, JOIN_STEP.terms);
+      setDetails(chosen ? keptJoinDetails(chosen.slug) : NO_DETAILS);
+      setGiven(null);
+      setStage(1);
       setAgreed(false);
       setMissing(false);
       setInCart(false);
@@ -247,40 +270,69 @@ export function MembershipJoin() {
     setAgreed(on);
     setMissing(false);
     setHint("");
-    if (on && plan) saveJoin(plan.slug, JOIN_STEP.addToCart);
     if (on && plan && !checkout.current) {
       checkout.current = true;
       trackCheckout(saleOf(plan));
     }
   };
 
-  /** Points at the box to tick (from the locked frame, or step 2 before it's ticked). */
+  /** Points at the box to tick (from Continue, or a later step tapped before it's ticked). */
   const askToAgree = () => {
     setMissing(true);
-    scrollToEl(agree.current?.closest(".mjoin__agree") as HTMLElement | null);
+    scrollToEl(agree.current?.closest(".mjoin__agree") as HTMLElement | null, 0, true);
     window.setTimeout(() => agree.current?.focus({ preventScroll: true }), 350);
+  };
+
+  /** Moves to a step. Acuity's screen is opened afresh each time it is shown, on "Add to cart" with an empty cart. */
+  const show = (to: 1 | 2 | 3) => {
+    if (to === stage) return scrollToEl(steps.current);
+    if (to === 3 || stage === 3) {
+      setInCart(false);
+      setHeight(null);
+      setLoaded(false);
+      if (to === 3) setFrameKey((k) => k + 1);
+    }
+    setStage(to);
+  };
+
+  // A new step starts at its top.
+  const shown = useRef(stage);
+  useEffect(() => {
+    if (shown.current === stage) return;
+    shown.current = stage;
+    requestAnimationFrame(() => scrollToEl(steps.current));
+  }, [stage]);
+
+  /** From step 1: on to the details, once the box is ticked. */
+  const toDetails = () => {
+    if (!plan) return;
+    if (!agreed) return askToAgree();
+    saveJoin(plan.slug, JOIN_STEP.details);
+    show(2);
+  };
+
+  /** From step 2: on to Acuity, which opens with the details filled in. */
+  const toPay = (who: Details) => {
+    if (!plan) return;
+    setGiven(who);
+    saveJoin(plan.slug, JOIN_STEP.addToCart);
+    show(3);
+    setHint("Tap Add to cart, then Continue to payment. Your details are already filled in.");
   };
 
   const goTo = (i: number) => {
     setHint("");
-    if (i === 0) {
-      // Back from the cart to Acuity's "Add to cart" screen (a fresh one: clearCart empties the cart).
-      if (inCart && !joined) {
-        setInCart(false);
-        setHeight(null);
-        setLoaded(false);
-        setFrameKey((k) => k + 1);
-      }
-      return scrollToEl(steps.current);
+    if (joined) return scrollToEl(i === 2 ? pay.current : (done.current ?? steps.current));
+    if (i === 0) return show(1);
+    if (i === 3) return setHint("Book your sessions opens once you’ve paid.");
+    if (!agreed) {
+      if (stage !== 1) setStage(1);
+      return window.setTimeout(askToAgree, stage === 1 ? 0 : 60);
     }
-    if (i === 1) {
-      if (joined || inCart) return scrollToEl(pay.current);
-      if (!agreed) return askToAgree();
-      setHint("Tap Add to cart to go on to your details and payment.");
-      return scrollToEl(pay.current);
-    }
-    if (joined) return scrollToEl(done.current);
-    setHint("Book your sessions opens once you’ve paid.");
+    if (i === 1) return toDetails();
+    if (given) return show(3);
+    toDetails();
+    setHint("Add your details to go on to payment.");
   };
 
   // Each new page inside the frame (after the first) starts at its top, as with Acuity's embed.js.
@@ -289,7 +341,7 @@ export function MembershipJoin() {
     frame.current?.contentWindow?.postMessage("acuity:init", "*");
   };
 
-  const step = !plan ? 0 : joined ? 3 : inCart ? 2 : 1;
+  const step = !plan ? 0 : joined ? 4 : stage;
   const sessions = plan ? sessionsOf(plan) : [];
 
   return (
@@ -330,7 +382,7 @@ export function MembershipJoin() {
 
         {plan ? (
           <>
-            <ol className="bsteps bsteps--3 mjoin__steps" aria-label="Joining steps" ref={steps}>
+            <ol className="bsteps mjoin__steps" aria-label="Joining steps" ref={steps}>
               {STEPS.map((name, i) => (
                 <li key={name} className={i + 1 < step ? "is-done" : i + 1 === step ? "is-now" : undefined}>
                   <button type="button" className="mjoin__step" onClick={() => goTo(i)} aria-current={i + 1 === step ? "step" : undefined}>
@@ -378,10 +430,11 @@ export function MembershipJoin() {
                     See your sessions left this week, your bookings and your code any time on <a href={MEMBER_PAGE}>your member page</a>.
                   </p>
                 </div>
-              ) : (
-                /* The membership's details are Acuity's own, on its "Add to cart" screen under this
-                   (name, price, sessions, minimum term, terms link). Acuity has no place for a picture
-                   or a box to agree, so those two sit here, just above it. */
+              ) : stage === 2 ? (
+                <JoinDetails value={details} onChange={setDetails} onSave={(typed) => saveJoin(plan.slug, JOIN_STEP.details, typed)} onContinue={toPay} />
+              ) : stage === 1 ? (
+                /* Before any details are asked: the member card, how it works and the box to agree.
+                   Acuity's own screen (step 3) has no place for a picture or a box to agree. */
                 <div className="mjoin__start">
                   {/* The member card beside the heading on a phone; on a wider screen the card stands alone on the left. */}
                   <div className="mjoin__intro">
@@ -390,11 +443,12 @@ export function MembershipJoin() {
                     </p>
                     <div className="mjoin__lead">
                       <h2 className="mjoin__title">How it works</h2>
-                      <p className="mjoin__sub">Four things to know before you join.</p>
+                      <p className="mjoin__sub">Five things to know before you join.</p>
                     </div>
                   </div>
                   {/* What Acuity's own details don't say in so many words: the card is charged by itself each
-                      week, members book their own sessions, and how the hold and cancelling work. */}
+                      week, the lock-in and what it comes to, members book their own sessions, and how the
+                      hold and cancelling work. */}
                   <dl className="mjoin__how">
                     {factsOf(plan, true).map((fact) => (
                       <div key={fact.key}>
@@ -432,63 +486,65 @@ export function MembershipJoin() {
                       Please tick the box to agree to the membership terms.
                     </p>
                   ) : null}
+                  <button type="button" className="btn btn--lg mjoin__next" onClick={toDetails}>
+                    Continue
+                  </button>
                 </div>
-              )}
+              ) : null}
 
-              <div className={`mjoin__pay${agreed || joined ? "" : " is-locked"}`} ref={pay}>
-                <p className="mjoin__secure">
-                  <span className="mjoin__secure-name">
-                    <Draw name="lock" />
-                    Secure checkout
-                  </span>
-                  <span>Membership sign up</span>
-                </p>
-                {/* Before paying: where the card details go, and who the studio is (privacy policy, section 1; the terms' first line). */}
-                {joined ? null : (
-                  <ul className="mjoin__trust">
-                    <li>
-                      <Draw name="shield" />
-                      <span>Card details go straight to our payment provider. We never see or store them.</span>
-                    </li>
-                    <li>
-                      <Draw name="pin" />
-                      <span>
-                        StretchFLEX is operated by {COMPANY.name}, ABN {COMPANY.abn}. {ADDRESS}.
-                      </span>
-                    </li>
-                  </ul>
-                )}
-                <div className="mjoin__window">
-                  {/* Behind the frame, which is see-through until Acuity draws its screen over it. */}
-                  {loaded || joined ? null : (
-                    <p className="mjoin__wait">
+              {/* While the first two steps are read and typed, Acuity's screen is fetched out of sight, so its
+                  files are already in the browser when step 3 opens it for real (with the details). */}
+              {stage < 3 && !joined ? <iframe className="mjoin__warm" src={ACUITY_SHOP(plan.product)} title="Secure checkout, loading" aria-hidden="true" tabIndex={-1} loading="eager" /> : null}
+
+              {stage === 3 || joined ? (
+                <div className="mjoin__pay" ref={pay}>
+                  <p className="mjoin__secure">
+                    <span className="mjoin__secure-name">
                       <Draw name="lock" />
-                      Loading secure checkout…
-                    </p>
+                      Secure checkout
+                    </span>
+                    <span>Membership sign up</span>
+                  </p>
+                  {/* Before paying: where the card details go, and who the studio is (privacy policy, section 1; the terms' first line). */}
+                  {joined ? null : (
+                    <ul className="mjoin__trust">
+                      <li>
+                        <Draw name="shield" />
+                        <span>Card details go straight to our payment provider. We never see or store them.</span>
+                      </li>
+                      <li>
+                        <Draw name="pin" />
+                        <span>
+                          StretchFLEX is operated by {COMPANY.name}, ABN {COMPANY.abn}. {ADDRESS}.
+                        </span>
+                      </li>
+                    </ul>
                   )}
-                  <iframe
-                    key={frameKey}
-                    ref={frame}
-                    className="mjoin__frame"
-                    src={ACUITY_SHOP(plan.product)}
-                    title={`Secure payment for your ${plan.name} membership`}
-                    style={height ? { height } : undefined}
-                    allow="payment"
-                    loading="eager"
-                    onLoad={onLoad}
-                    tabIndex={agreed || joined ? undefined : -1}
-                    aria-hidden={agreed || joined ? undefined : true}
-                  />
-                  {!agreed && !joined ? (
-                    <button type="button" className="mjoin__lock" onClick={askToAgree}>
-                      <span className="mjoin__lock-note">
-                        <Draw name="up" />
-                        Tick the box above to continue
-                      </span>
-                    </button>
-                  ) : null}
+                  <div className="mjoin__window">
+                    {/* Behind the frame, which is see-through until Acuity draws its screen over it. */}
+                    {loaded || joined ? null : (
+                      <p className="mjoin__wait">
+                        <Draw name="lock" />
+                        Loading secure checkout…
+                      </p>
+                    )}
+                    <iframe
+                      key={frameKey}
+                      ref={frame}
+                      className="mjoin__frame"
+                      src={given ? ACUITY_SHOP_FOR(plan.product, given) : ACUITY_SHOP(plan.product)}
+                      title={`Secure payment for your ${plan.name} membership`}
+                      style={height ? { height } : undefined}
+                      allow="payment"
+                      loading="eager"
+                      onLoad={onLoad}
+                    />
+                    {/* Acuity's cart starts with its own link back to its list of products ("Products & Packages"), which
+                        leaves the membership's steps. It can't be taken out of Acuity's screen from here, so it is covered. */}
+                    {inCart ? <span className="mjoin__cover" aria-hidden="true" /> : null}
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </>
           )}
         </div>

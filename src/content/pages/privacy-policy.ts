@@ -4,6 +4,8 @@ import type { PageContent } from "./types";
  * /privacy-policy: the policy from the client's content document, word for word, but for three
  * things the website collects that it did not name, added on 24 December 2026: gender (section 1),
  * and details saved as they are typed on the booking page and a gift recipient's details (section 2).
+ * 26 December 2026: the membership sign-up page saves them the same way, and how long they are kept
+ * when someone doesn't go ahead (both pages' rows delete themselves after a year).
  */
 const html = `
 <h2>1. What we collect</h2>
@@ -18,7 +20,7 @@ const html = `
 
 <h2>2. How we collect it</h2>
 <p>We collect information directly from you when you book, complete a health questionnaire, buy a pack or membership, contact us or visit our website. We collect health information only with your consent.</p>
-<p>On our booking page, your name, phone number and email address are saved as you type them, so we can help if you do not finish booking. If someone buys you a gift certificate, they give us your name and email address so we can send it to you.</p>
+<p>On our booking page and our membership sign-up page, your name, phone number and email address are saved as you type them, so we can help if you do not finish booking or joining. If you do not go ahead, these details are deleted after 12 months. If someone buys you a gift certificate, they give us your name and email address so we can send it to you.</p>
 
 <h2>3. Why we use it</h2>
 <ul>

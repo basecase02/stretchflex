@@ -1,12 +1,8 @@
 /* ───────────────────────── Joining a membership (/membership/join) ─────────────────────────
    The page is laid out like the booking page (booking.css: the heading, the bar, the steps
-   and the white card). Inside the card: the member card and the box to agree, then Acuity's
-   own "Add to cart" screen, its cart and payment, all in one frame. */
-
-/* Three steps here, four on the booking page. */
-.bsteps--3 {
-  grid-template-columns: repeat(3, 1fr);
-}
+   and the white card). Inside the card, a step at a time: the member card, how it works and
+   the box to agree; the details (the booking page's own form, .bf); then Acuity's "Add to
+   cart" screen, its cart and payment, in one frame. */
 
 /* "See all memberships" is a link, not a button. */
 .mjoin__all {
@@ -148,7 +144,7 @@
   text-wrap: balance;
 }
 
-/* How it works, in four rows: what each is called, then what it means. */
+/* How it works, a row each: what it is called, then what it means. */
 .mjoin__how {
   display: grid;
   margin: 14px 0 0;
@@ -191,14 +187,98 @@
   margin: 10px 0 0;
 }
 
-/* Acuity's part: its "Add to cart" screen, then its cart and payment. */
-.mjoin__pay {
-  border-top: 1.5px solid var(--rule);
+/* On to the details. */
+.mjoin__next {
+  width: 100%;
+  margin-top: 14px;
 }
 
-.mjoin--done + .mjoin__pay {
-  border-top: 0;
+/* The details step (JoinDetails): the booking page's form, with the privacy notice under its boxes. */
+.mjoin__notice {
+  max-width: 62ch;
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
+
+.mjoin__notice a,
+.mjoin__more a {
+  color: var(--navy);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+.mjoin__more {
+  max-width: 62ch;
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.mjoin__more summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mjoin__more summary::-webkit-details-marker {
+  display: none;
+}
+
+.mjoin__more summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: -3px 0 0 9px;
+  border: solid currentColor;
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+
+.mjoin__more[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.mjoin__more summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.mjoin__more p {
+  margin: 0 0 8px;
+}
+
+.mjoin__details .sq__alert {
+  margin: 12px 0 0;
+}
+
+.mjoin__details .bf__pay {
+  margin-top: 14px;
+}
+
+/* Acuity's screen, fetched out of sight while the first two steps are read and typed. Fixed, so it
+   takes no room and adds no scrolling. */
+.booking__frame .mjoin__warm {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 480px;
+  opacity: 0;
+  pointer-events: none;
+  clip-path: inset(50%);
+}
+
 
 /* The bar over Acuity's window, as on a browser: that this is the secure part, and what it is for. */
 .mjoin__secure {
@@ -275,6 +355,18 @@
   border: 0;
 }
 
+/* Over the top left of Acuity's cart: its link back to its own list of products. A white patch on its
+   white row, clear of the row's heading ("Your cart") in the middle. */
+.mjoin__cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(50% - 60px);
+  /* The link is 22px tall, at the top of the screen on a computer and 16px down on a phone. */
+  height: 44px;
+  background: var(--white);
+}
+
 /* Until Acuity's screen arrives, its space says so. It sits behind the frame, which is see-through
    while empty; Acuity's own white screen then covers it, so it can never sit on top of the checkout. */
 .mjoin__wait {
@@ -298,51 +390,6 @@
   .mjoin__wait {
     animation: none;
   }
-}
-
-/* Until the box is ticked: Acuity's screen shows through, but can't be used. */
-.mjoin__lock {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 28px 16px 16px;
-  border: 0;
-  /* Solid behind the note, so it never sits on Acuity's own heading; below it Acuity's screen shows through. */
-  background: linear-gradient(rgb(255 255 255 / 0.97) 0 96px, rgb(255 255 255 / 0.72) 190px);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
-  font: inherit;
-  cursor: pointer;
-}
-
-.mjoin__lock-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: var(--navy);
-  color: var(--white);
-  font-size: 0.9rem;
-  font-weight: 700;
-  box-shadow: 0 12px 28px -16px rgb(6 49 78 / 0.7);
-}
-
-.mjoin__lock-note .mjoin__icon {
-  width: 18px;
-  height: 18px;
-}
-
-.mjoin__lock:focus-visible .mjoin__lock-note {
-  outline: 2px solid var(--blue);
-  outline-offset: 3px;
-}
-
-.mjoin__pay.is-locked .mjoin__frame {
-  filter: grayscale(0.4);
 }
 
 /* Joined: how to book, above Acuity's confirmation (which shows the code). */
@@ -511,5 +558,43 @@
 @media (max-width: 419.98px) {
   .mjoin__secure > span:last-child {
     display: none;
+  }
+}
+
+/* Five facts on a small phone: a little closer, so the step still fits the screen. */
+@media (max-width: 379.98px) {
+  .mjoin__how {
+    margin-top: 10px;
+  }
+
+  .mjoin__how > div {
+    padding: 7px 0;
+  }
+
+  .mjoin__next {
+    margin-top: 10px;
+  }
+}
+
+/* Four steps on the smallest phones: the whole width, so "Membership" fits its box. */
+@media (max-width: 359.98px) {
+  .mjoin__steps {
+    gap: 2px;
+    margin-inline: 0;
+  }
+
+  .mjoin__step {
+    padding-inline: 1px;
+  }
+}
+
+@media (max-width: 339.98px) {
+  .mjoin__steps {
+    width: auto;
+    margin-inline: -10px;
+  }
+
+  .mjoin__steps .bsteps__name {
+    font-size: 0.72rem;
   }
 }
