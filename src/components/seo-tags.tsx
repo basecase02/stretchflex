@@ -22,6 +22,8 @@ export function SeoTags({ entry, path }: { entry: SeoEntry; path: string }) {
     ["article:publisher", entry.publisher],
     ["article:published_time", entry.published],
     ["article:modified_time", entry.modified],
+    ["article:section", entry.section],
+    ...(entry.tags ?? []).map((tag): [string, string] => ["article:tag", tag]),
     ["og:image", image ? absolute(image.url) : null],
     ["og:image:width", image?.width],
     ["og:image:height", image?.height],
@@ -31,7 +33,10 @@ export function SeoTags({ entry, path }: { entry: SeoEntry; path: string }) {
     <>
       {path === "/" && entry.canonical ? <link rel="canonical" href={`${SITE_URL}/`} /> : null}
       {tags.map(([property, content]) =>
-        content == null || content === "" ? null : <meta property={property} content={String(content)} key={property} />,
+        content == null || content === "" ? null : (
+          // article:tag repeats, once per tag, so its key carries the tag.
+          <meta property={property} content={String(content)} key={property === "article:tag" ? `${property}:${content}` : property} />
+        ),
       )}
     </>
   );
