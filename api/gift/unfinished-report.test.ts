@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { isTestTag, tagFrom, tidyTag } from "../../src/lib/source-tag";
-import { bookingList, matches, NO_TAG, readAsk, sourceReport, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
+import { bookingList, bookingMatches, linkTo, matches, NO_TAG, payOf, readAsk, sourceReport, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
 import type { Arrival, Unfinished } from "./services";
 
 const NOW = Date.parse("2027-01-10T03:00:00Z");
@@ -237,4 +237,32 @@ test("bookings carry the tag of the visit they were made on; the people list fil
   assert.equal(people.filter((p) => matches(p, ask)).length, 2);
   assert.equal(readAsk(new URLSearchParams("view=sources&tag=IG")).tag, "instagram");
   assert.equal(readAsk(new URLSearchParams("view=sources")).view, "sources");
+});
+
+test("the Bookings page filters by how a booking was paid for and by whether it still stands", () => {
+  const at = new Date(NOW - 57 * MIN).toISOString();
+  const list: Appointment[] = [
+    { id: 41, firstName: "Paid", email: "a@x.com", datetimeCreated: at, paid: "yes", amountPaid: "65.00", price: "65.00" },
+    { id: 42, firstName: "Owing", email: "b@x.com", datetimeCreated: at, paid: "no", amountPaid: "0.00", price: "65.00" },
+    { id: 43, firstName: "Gone", email: "c@x.com", datetimeCreated: at, paid: "no", amountPaid: "0.00", price: "95.00", canceled: true },
+    { id: 44, firstName: "Code", email: "d@x.com", datetimeCreated: at, paid: "yes", amountPaid: "0.00", price: "65.00", certificate: "ABC" },
+    { id: 45, firstName: "Free", email: "e@x.com", datetimeCreated: at, paid: "no", amountPaid: "0.00", price: "0.00" },
+  ];
+  const b = bookingList(list, new Map(), [], NOW, 30);
+  assert.deepEqual(Object.fromEntries(b.map((x) => [x.firstName, payOf(x)])), { Paid: "paid", Owing: "unpaid", Gone: "unpaid", Code: "code", Free: "free" });
+  const ask = { ...readAsk(new URLSearchParams("view=bookings")), who: "all" as const };
+  const names = (change: Partial<typeof ask>) => b.filter((x) => bookingMatches(x, { ...ask, ...change })).map((x) => x.firstName).sort();
+  assert.deepEqual(names({}), ["Code", "Free", "Gone", "Owing", "Paid"]);
+  assert.deepEqual(names({ pay: "paid" }), ["Paid"]);
+  assert.deepEqual(names({ pay: "unpaid" }), ["Gone", "Owing"]);
+  assert.deepEqual(names({ pay: "unpaid", state: "kept" }), ["Owing"]);
+  assert.deepEqual(names({ pay: "code" }), ["Code"]);
+  assert.deepEqual(names({ state: "off" }), ["Gone"]);
+  assert.deepEqual(names({ state: "kept", q: "paid" }), ["Paid"]);
+  // The choice is kept in the address, and anything else typed there is ignored.
+  const read = readAsk(new URLSearchParams("view=bookings&pay=unpaid&state=kept"));
+  assert.deepEqual([read.pay, read.state], ["unpaid", "kept"]);
+  assert.equal(linkTo(read), "?view=bookings&days=30&pay=unpaid&state=kept");
+  assert.equal(linkTo(read, { pay: "", state: "" }), "?view=bookings&days=30");
+  assert.deepEqual([readAsk(new URLSearchParams("pay=x&state=y")).pay, readAsk(new URLSearchParams("pay=x&state=y")).state], ["", ""]);
 });
