@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 /**
  * The custom-amount dropdown: a pill button that opens a list of amounts.
  * Styled like the site's form fields. Arrow keys, Home/End, Enter and Escape
  * work as in a native select; a click outside closes it.
+ *
+ * The list opens under the button, or above it when there is no room below: on a phone the
+ * button is the last thing in the checkout card, which cuts off whatever spills past its rounded
+ * edge, so a list opened downward lost every amount after the first few (found 26 December 2026).
  */
 export function AmountSelect({ value, options, onChange, placeholder = "Choose amount" }: { value: number | null; options: number[]; onChange: (value: number) => void; placeholder?: string }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [up, setUp] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -24,6 +29,18 @@ export function AmountSelect({ value, options, onChange, placeholder = "Choose a
     document.addEventListener("pointerdown", outside);
     list.current?.focus();
     return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+
+  // Before the list is painted: is there room for it under the button, inside whatever cuts it off?
+  useLayoutEffect(() => {
+    const at = button.current?.getBoundingClientRect(), tall = (list.current?.offsetHeight ?? 0) + 12;
+    if (!open || !at || !list.current) return;
+    // The nearest box that cuts off what spills out of it; with none, the screen itself.
+    let edge = root.current?.parentElement ?? null;
+    while (edge && !/clip|hidden|auto|scroll/.test(getComputedStyle(edge).overflowY)) edge = edge.parentElement;
+    const box = edge?.getBoundingClientRect();
+    const top = Math.max(0, box?.top ?? 0), bottom = Math.min(window.innerHeight, box?.bottom ?? window.innerHeight);
+    setUp(at.bottom + tall > bottom && at.top - tall >= top);
   }, [open]);
 
   const show = () => {
@@ -59,7 +76,7 @@ export function AmountSelect({ value, options, onChange, placeholder = "Choose a
   };
 
   return (
-    <div className={`gsel${open ? " gsel--open" : ""}`} ref={root}>
+    <div className={`gsel${open ? " gsel--open" : ""}${open && up ? " gsel--up" : ""}`} ref={root}>
       <button
         type="button"
         ref={button}
