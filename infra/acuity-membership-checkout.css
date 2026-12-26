@@ -2,7 +2,9 @@
  * Acuity → Advanced CSS, BELOW the rules of infra/acuity-advanced.css (those are not
  * changed). For Acuity's cart, where memberships are paid for. In Acuity since 26 December
  * 2026: the two rules below sit at the end of the box, under one comment line that starts
- * "Membership checkout only". To undo, delete from that line to the end and save.
+ * "Membership checkout only". To undo, delete from that line to the end and save. The cart
+ * tidy at the foot of this file was added the same day, after them, under its own comment
+ * line "Membership cart only"; it can be taken out on its own the same way.
  *
  * The website's Join page asks name, phone and email first and opens Acuity with them filled
  * in (src/components/pages/membership/membership-join.tsx). The booking rules above stop
@@ -35,5 +37,23 @@
 
 /* The cart's link back to Acuity's list of packages would leave the website's Join steps. */
 #pylon:has([data-testid="chip-input-client.email"] button[aria-label="Delete"]) #pylon-nav button[aria-label^="Products"] {
+  display: none !important;
+}
+
+/*
+ * Membership cart only. A membership in the cart has a button that reads "Remove Membership:
+ * ...", and every rule here needs it, so a gift cart and the booking screens are untouched.
+ * Gone from that cart: the quantity stepper and Remove (one membership is joined at a time,
+ * and with it removed the cart is empty and the Join page's step leads nowhere), the "Add note
+ * to business" box, and the "Your cart" title (the Join page's own step says "Payment").
+ * The membership, its price, the coupon box with its own Remove, the total and "Continue to
+ * payment" stay. In Acuity the comment is one line: "Membership cart only (its item's own
+ * button reads "Remove Membership: ..."): no quantity, no Remove, no note box and no "Your
+ * cart" title. One membership is joined at a time (see infra/acuity-membership-checkout.css)".
+ */
+#pylon:has(button[aria-label^="Remove Membership"]) button[aria-label^="Remove Membership"],
+#pylon:has(button[aria-label^="Remove Membership"]) fieldset div:has(button[aria-label="increment"]):not(:has(button[aria-label^="Remove"])),
+#pylon:has(button[aria-label^="Remove Membership"]) [data-testid="form-container"] div:has(#notesToBusiness):not(:has(button[type="submit"])):not(:has(input[name="client.firstName"])),
+#pylon:has(button[aria-label^="Remove Membership"]) #pylon-nav .step-title {
   display: none !important;
 }
