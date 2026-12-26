@@ -51,7 +51,8 @@ export function SiteFooter() {
             <ul>
               {column.links.map((link) => (
                 <li key={link.href + link.label}>
-                  <Link href={link.href}>{link.label}</Link>
+                  {/* A link to another site is a plain, followed link (no rel), opened in the same tab. */}
+                  {/^https?:\/\//.test(link.href) ? <a href={link.href}>{link.label}</a> : <Link href={link.href}>{link.label}</Link>}
                 </li>
               ))}
             </ul>
