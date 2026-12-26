@@ -445,21 +445,55 @@
   font-weight: 700;
 }
 
+/* The two dropdowns of a hold. They open the phone's own picker (the wheel or sheet on an iPhone,
+   the list on Android), so here they only have to look and fit the same everywhere:
+   - 16px words: an iPhone zooms the whole page in when a smaller field is tapped;
+   - our own arrow, the same on every phone, with room kept for it so words never run under it;
+   - 48px tall for a thumb, and long days cut with "…" rather than pushing the row wider. */
 .macc__fields select {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  min-height: 44px;
-  padding: 0 12px;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 0 40px 0 14px;
   border: 1.5px solid var(--rule);
   border-radius: 12px;
-  background: #fff;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%2306314e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat right 12px center / 18px 18px;
   color: var(--navy);
   font: inherit;
+  font-size: 1rem;
   font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+/* The list itself, where a browser draws it from these (desktop, some Android browsers). */
+.macc__fields option {
+  background: #fff;
+  color: var(--navy);
+  font-weight: 400;
+}
+
+.macc__fields select:disabled {
+  opacity: 0.6;
+  cursor: default;
 }
 
 .macc__fields select:focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 2px;
+}
+
+/* On a phone each dropdown has the whole width, so "Wednesday 6 January 2027" is never cut short. */
+@media (max-width: 479.98px) {
+  .macc__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .macc__actions {
@@ -638,4 +672,64 @@
     border-top: 1.5px solid var(--rule);
     border-left: 0;
   }
+}
+
+/* ───────── Booking as a member (member-book.tsx): the time, then one button ───────── */
+
+.mbook__confirm,
+.mbook__say {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+
+.mbook__confirm .bf__chosen {
+  width: 100%;
+  margin: 0;
+}
+
+.mbook__paid,
+.mbook__say .bf__lead {
+  margin: 0;
+}
+
+.mbook__paid strong {
+  color: var(--navy);
+}
+
+.mbook__confirm .sq__alert,
+.mbook__say .sq__alert {
+  margin: 0;
+}
+
+.mbook__go {
+  margin-top: 2px;
+}
+
+/* Booked: the confirmation is the booking page's own (BookingDone). Its "Track your appointment"
+   button isn't shown to someone signed in (the user's word, 26 December 2026): their bookings are
+   on this page, one tap away (the button under it). */
+.mbook .done__actions {
+  display: none;
+}
+
+.mbook__after {
+  display: flex;
+  justify-content: center;
+  margin-top: clamp(16px, 2.6vw, 24px);
+}
+
+@media (max-width: 559.98px) {
+  .mbook__go,
+  .mbook__after .btn,
+  .mbook__say .btn {
+    width: 100%;
+  }
+}
+
+/* A link drawn as a small button ("Change or cancel"): the section's rule for links (.blk a,
+   blocks.css) keeps a link's own colour, so under the mouse it was navy words on the navy fill of
+   .booking__all:hover. The white is said again here, strongly enough to win (as on the Join page). */
+.blk.booking .macc a.booking__all:hover {
+  color: var(--white);
 }

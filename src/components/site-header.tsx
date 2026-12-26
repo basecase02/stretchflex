@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { BOOK_LABEL, BOOK_URL, NAV, PHONE, SOCIAL, TRACK_LABEL, TRACK_URL, type NavItem } from "@/content/site";
 import { images } from "@/content/images";
 import { ChevronIcon, FacebookIcon, InstagramIcon } from "./icons";
+import { MemberChip } from "./member-chip";
 
 /**
  * Sits inside the top of the first panel, then becomes a white bar once the
@@ -133,6 +134,9 @@ export function SiteHeader() {
             Book<span className="header__cta-rest"> now</span>
           </span>
         </a>
+
+        {/* Signed in on the member page: their initials, one tap from their bookings (nothing for anyone else). */}
+        <MemberChip />
 
         <button
           type="button"

@@ -1,0 +1,51 @@
+/* A member card with the member's own name on it (src/components/pages/membership/named-card.tsx).
+   The name sits where the card's picture had "MEMBER NAME": measured on the 1040 by 656 picture,
+   capitals 32px tall from 61px in, their middle 481px down. Sizes are in the card's own width
+   (cqw), so the name is right at every size the card is shown. */
+.ncard {
+  position: relative;
+  display: block;
+  container-type: inline-size;
+}
+
+.ncard img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ncard__name {
+  position: absolute;
+  left: 5.58%;
+  top: 73.4%;
+  max-width: 88%;
+  overflow: hidden;
+  transform: translateY(-50%);
+  color: var(--ncard-ink);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  /* An older phone that doesn't know the card's own width (cqw): a set size, small enough for the
+     card where it stands (--ncard-size, given where a bigger card is shown). */
+  font-size: var(--ncard-size, 5.5px);
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  /* Stamped into the metal, as the card's own lettering is: a light edge under dark ink. */
+  text-shadow: 0 0.035em 0.01em rgb(255 255 255 / 0.32);
+}
+
+/* The placeholder's size, measured in the card's own width, so it is right at every size the card
+   is shown; a long name is set smaller so it fits on the one line. Kept apart from the set size
+   above on purpose: a size written with var() is never thrown out when the page is read, so a
+   browser without cqw would end up with the page's big text on the card. */
+@supports (width: 1cqw) {
+  .ncard__name {
+    font-size: min(4.3cqw, calc(106cqw / var(--ncard-n)));
+  }
+}
+
+/* Light lettering on the dark cards: a dark edge under it instead. */
+.ncard--light .ncard__name {
+  text-shadow: 0 0.035em 0.02em rgb(0 0 0 / 0.45);
+}

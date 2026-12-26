@@ -448,62 +448,170 @@
   }
 }
 
-/* Joined: how to book, above Acuity's confirmation (which shows the code). */
+/* Joined. One navy panel says it all: their own member card (their name on it) is the picture,
+   then "You're in" and the one thing to do next. As few words as do the job, so a phone doesn't
+   read as a wall of text (the user's word, 26 December 2026). Acuity's confirmation, when there is
+   one, follows below the line. */
 .mjoin--done {
-  padding-bottom: clamp(8px, 1.6vw, 16px);
+  padding-bottom: clamp(12px, 1.8vw, 18px);
   border-bottom: 1.5px solid var(--rule);
 }
 
-/* Joined: a warm word under the tick, before how to book. The membership's own tagline, one line
-   of ours, and the studio's tagline as the sign-off. */
-.mjoin__cheer {
-  margin: 0 0 clamp(20px, 3vw, 28px);
+.mjoin__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 420px);
+  grid-template-areas:
+    "card in"
+    "card words";
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 14px clamp(24px, 3.6vw, 48px);
+  padding: clamp(24px, 3.2vw, 38px) clamp(24px, 3.6vw, 44px);
+  border-radius: 22px;
+  background: var(--navy);
+  color: var(--white);
 }
 
-.mjoin__cheer .mjoin__name {
-  margin-top: 0;
+/* "Welcome to Revive" with its tick: a small badge, not a sentence. */
+.mjoin__in {
+  grid-area: in;
+  align-self: end;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 5px 14px 5px 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.mjoin__in .sq__tick--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 0.8rem;
+}
+
+/* The card, a little tilted, as if just handed over. The glint crosses it once. */
+.mjoin__hero-card {
+  grid-area: card;
+  width: 100%;
+  border-radius: 4% / 6.35%;
+  box-shadow:
+    0 24px 34px -18px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(255 255 255 / 0.1);
+  rotate: -3deg;
+  animation: mjoin-card-in 0.7s var(--ease) both;
+  /* The name's size on a phone too old to measure the card (named-card.css). */
+  --ncard-size: 11px;
+}
+
+.mjoin__hero-card img {
+  border-radius: 4% / 6.35%;
+  box-shadow: none;
+}
+
+.mjoin__hero-card .ncard {
+  overflow: hidden;
+  border-radius: 4% / 6.35%;
+}
+
+.mjoin__hero-card .ncard::after {
+  content: "";
+  position: absolute;
+  inset: -20% auto -20% 0;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.5), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: mjoin-glint 1.1s 0.55s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes mjoin-card-in {
+  from {
+    opacity: 0;
+    rotate: -8deg;
+    translate: 0 14px;
+  }
+}
+
+@keyframes mjoin-glint {
+  to {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mjoin__hero-card {
+    animation: none;
+  }
+
+  .mjoin__hero-card .ncard::after {
+    content: none;
+  }
+}
+
+.mjoin__hero-words {
+  grid-area: words;
+  align-self: start;
+  min-width: 0;
+}
+
+.mjoin__hero .mjoin__name {
+  margin: 0 0 6px;
+  color: var(--white);
+  font-size: clamp(2rem, 3.8vw, 2.8rem);
   text-wrap: balance;
 }
 
-.mjoin__cheer-tag {
-  margin: 0 0 4px;
-  color: var(--navy);
+/* The membership's own tagline. */
+.mjoin__hero-tag {
+  margin: 0 0 clamp(16px, 2.2vw, 22px);
+  color: var(--on-dark-soft);
   font-size: 1.08rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.35;
-}
-
-.mjoin__cheer .mjoin__tag {
-  margin-bottom: 10px;
-}
-
-.mjoin__cheer-sign {
-  margin: 0;
-}
-
-/* "Book your sessions", a step down from the welcome above it. */
-.mjoin__name--next {
-  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
+  text-wrap: balance;
 }
 
 .mjoin__book {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 0 0 14px;
+  margin: 0 0 12px;
+}
+
+.mjoin__hero .mjoin__book .btn {
+  min-height: 50px;
+  padding-inline: 28px;
+  font-size: 0.76rem;
+}
+
+/* How booking goes, in one line. */
+.mjoin__hero-how {
+  margin: 0;
+  color: rgb(255 255 255 / 0.78);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+/* Under the panel: the studio's tagline as the sign-off, then where the code is. */
+.mjoin__hero-sign {
+  margin: clamp(14px, 2vw, 18px) 0 4px;
+  text-align: center;
 }
 
 .mjoin__account {
-  margin: 0 0 14px;
+  margin: 0;
   color: var(--ink-soft);
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   line-height: 1.45;
-}
-
-.mjoin__account a {
-  color: var(--navy);
-  font-weight: 700;
-  text-underline-offset: 3px;
+  text-align: center;
 }
 
 /* No membership chosen: the six, one per row. */
@@ -632,6 +740,51 @@
     text-align: center;
   }
 
+  /* Joined, on a phone: the badge, the card as the picture, then the words and the button, all centred. */
+  .mjoin--done {
+    padding: 12px 12px 12px;
+  }
+
+  .mjoin__hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "in"
+      "card"
+      "words";
+    justify-items: center;
+    gap: 0;
+    padding: 16px 16px 20px;
+    border-radius: 18px;
+    text-align: center;
+  }
+
+  .mjoin__in {
+    justify-self: center;
+  }
+
+  .mjoin__hero-card {
+    width: min(78%, 280px);
+    margin: 20px 0 22px;
+  }
+
+  .mjoin__hero .mjoin__name {
+    font-size: clamp(1.8rem, 8.6vw, 2.3rem);
+  }
+
+  .mjoin__hero-tag {
+    margin-bottom: 16px;
+    font-size: 1rem;
+  }
+
+  /* The whole width, and the session's name on one line where it fits. */
+  .mjoin__hero .mjoin__book {
+    align-self: stretch;
+  }
+
+  .mjoin__hero .mjoin__book .btn {
+    padding-inline: 14px;
+  }
+
   .mjoin__plan {
     grid-template-columns: 72px minmax(0, 1fr) auto;
     gap: 10px;
@@ -669,6 +822,12 @@
   .mjoin__steps {
     gap: 2px;
     margin-inline: 0;
+  }
+
+  /* The studio's tagline on one line. */
+  .mjoin__hero-sign {
+    font-size: 0.62rem;
+    letter-spacing: 0.07em;
   }
 
   .mjoin__step {

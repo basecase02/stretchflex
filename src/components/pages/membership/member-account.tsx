@@ -3,10 +3,12 @@
 import "@/styles/booking.css";
 import "@/styles/membership-join.css";
 import "@/styles/member-account.css";
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { EMAIL, PHONE, TRACK_LABEL, TRACK_URL } from "@/content/site";
+import { BOOKABLE, EMAIL, PHONE, TRACK_LABEL, TRACK_URL } from "@/content/site";
 import { giveBookingPageGender } from "@/lib/gender-answer";
+import { givenSignInEmail, setMark } from "@/lib/member-mark";
+import { MemberBook } from "./member-book";
+import { NamedCard } from "./named-card";
 
 /** As api/gift/membership.ts (memberView) sends it. */
 type Membership = {
@@ -36,7 +38,17 @@ type Membership = {
   sessions: { id: string; name: string; each: number; left: number | null; href: string }[];
 };
 type Booking = { id: number; when: string; at: number | null; session: string; with: string; withCode: boolean; past: boolean; manage: string };
-type Me = { email: string; firstName: string; gender?: string; acuityDown: boolean; memberships: Membership[]; bookings: Booking[] };
+type Me = { email: string; firstName: string; name?: string; initials?: string; gender?: string; acuityDown: boolean; memberships: Membership[]; bookings: Booking[] };
+
+/** ?book=<session id>: the member page opens on booking that session (after signing in, if need be). */
+const bookAsked = () => {
+  try {
+    const id = new URLSearchParams(window.location.search).get("book") ?? "";
+    return BOOKABLE.some((s) => s.id === id && s.acuityId) ? id : "";
+  } catch {
+    return "";
+  }
+};
 
 const API = "/api/gift/member";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -70,6 +82,10 @@ const UNREACHABLE = `We couldn’t reach StretchFLEX just now. Please try again,
  * with Acuity's own link to reschedule or cancel. Members also see each membership: the code,
  * sessions left this week, when the week resets, weekly payments made, the minimum term, and a
  * way to ask to cancel (the written notice the terms ask for). The studio then cancels in Acuity.
+ *
+ * A member books from here too, and is asked only the time (MemberBook, ./member-book.tsx):
+ * "Book" beside a session their membership pays for, or a link here with ?book=<session id>.
+ * While signed in, the site's header shows their initials on every page (src/lib/member-mark.ts).
  */
 export function MemberAccount() {
   const [me, setMe] = useState<Me | null>(null);
@@ -79,17 +95,27 @@ export function MemberAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  /** The session being booked ("" for none), kept in the address as ?book=, so Back closes it. */
+  const [book, setBook] = useState("");
   const codeInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
+
+  /** Signed in: shown, and the header is told (their initials there, on every page). */
+  const show = (now: Me) => {
+    setMe(now);
+    setMark({ initials: now.initials || now.firstName || now.email, name: now.firstName });
+  };
 
   const load = async () => {
     try {
       const { status, data } = await call("/me");
       if (status === 200) {
-        setMe(data as unknown as Me);
+        show(data as unknown as Me);
         setPhase("in");
         return;
       }
+      // Not signed in (any more): the header stops saying so.
+      if (status === 401) setMark(null);
       if (status === 429) setError(errorOf(data, "Too many requests. Please try again soon."));
     } catch {
       setError("We couldn’t reach StretchFLEX just now. Check your connection and try again.");
@@ -99,7 +125,28 @@ export function MemberAccount() {
 
   useEffect(() => {
     load();
+    setBook(bookAsked());
+    // Straight from the Join page: the email they joined with is already filled in.
+    const given = givenSignInEmail();
+    if (EMAIL_RE.test(given)) setEmail((typed) => typed || given);
+    const onPop = () => setBook(bookAsked());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const openBook = (id: string) => {
+    window.history.pushState(null, "", `${window.location.pathname}?book=${encodeURIComponent(id)}`);
+    setBook(id);
+  };
+  const closeBook = () => {
+    window.history.pushState(null, "", window.location.pathname);
+    setBook("");
+    requestAnimationFrame(() => document.getElementById("account")?.scrollIntoView({ block: "start" }));
+  };
+  /** The running membership that pays for the session being booked, and that session in it. */
+  const paying = book && me ? me.memberships.find((m) => isLive(m) && m.sessions.some((x) => x.id === book)) : undefined;
+  const booking = paying?.sessions.find((x) => x.id === book);
 
   // The gender answer they gave when they joined goes to the booking page, which picks their therapist
   // from it (src/lib/gender-answer.ts): a member booking from here isn't asked it again. An answer
@@ -155,6 +202,7 @@ export function MemberAccount() {
     setBusy(true);
     await call("/signout", {}).catch(() => {});
     setBusy(false);
+    setMark(null);
     setMe(null);
     setCode("");
     setError("");
@@ -168,16 +216,30 @@ export function MemberAccount() {
         <header className="booking__head">
           <div>
             <p className="booking__label">StretchFLEX</p>
-            <h1 className="booking__title">{phase !== "in" ? "Members" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
+            <h1 className="booking__title">{phase !== "in" ? "Members" : paying && booking ? "Book your session" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
           </div>
           <p className="booking__note">Your bookings, and your membership if you have one, any time.</p>
         </header>
 
-        <div className="booking__frame">
+        {/* Booking as a member: laid out as the booking page is, its bar above its own frame. */}
+        {phase === "in" && me && paying && booking ? (
+          <MemberBook
+            key={`${paying.id} ${booking.id}`}
+            sessionId={booking.id}
+            plan={paying.name}
+            left={booking.left}
+            resets={paying.status === "active" ? paying.weekEnds : ""}
+            gender={me.gender ?? ""}
+            onBooked={(now) => show(now as unknown as Me)}
+            onSignedOut={() => (setMark(null), setMe(null), setPhase("email"))}
+            onClose={closeBook}
+          />
+        ) : null}
+        <div className="booking__frame" hidden={Boolean(phase === "in" && me && paying && booking)}>
           {phase === "loading" ? (
             <div className="booking__loading" aria-hidden="true" />
-          ) : phase === "in" && me ? (
-            <Account me={me} onChange={setMe} onSignOut={signOut} busy={busy} />
+          ) : phase === "in" && me && paying && booking ? null : phase === "in" && me ? (
+            <Account me={me} onChange={show} onSignOut={signOut} onBook={openBook} busy={busy} />
           ) : (
             <form
               className="macc macc--sign"
@@ -190,8 +252,10 @@ export function MemberAccount() {
             >
               {phase === "email" ? (
                 <>
-                  <h2 className="macc__title">Member log in</h2>
-                  <p className="macc__lead">Use the email you booked or joined with. We’ll email you a 6-digit code. No password needed.</p>
+                  <h2 className="macc__title">{book ? "Sign in to book" : "Member log in"}</h2>
+                  <p className="macc__lead">
+                    {book ? "Sign in once on this device. After that, booking is just picking a time. " : ""}Use the email you booked or joined with. We’ll email you a 6-digit code. No password needed.
+                  </p>
                   <label className="bf__field">
                     <span>Email</span>
                     <input
@@ -292,7 +356,7 @@ const isLive = (m: Membership) => m.status === "active" || m.status === "cancel-
  * greeting, each membership in one card (its code and this week's sessions), the bookings as
  * date cards, then payments, pause and cancel, each in a box of its own.
  */
-function Account({ me, onChange, onSignOut, busy }: { me: Me; onChange: (me: Me) => void; onSignOut: () => void; busy: boolean }) {
+function Account({ me, onChange, onSignOut, onBook, busy }: { me: Me; onChange: (me: Me) => void; onSignOut: () => void; onBook: (session: string) => void; busy: boolean }) {
   const [older, setOlder] = useState(false);
   const upcoming = me.bookings.filter((b) => !b.past);
   const past = me.bookings.filter((b) => b.past);
@@ -323,7 +387,7 @@ function Account({ me, onChange, onSignOut, busy }: { me: Me; onChange: (me: Me)
       ) : null}
 
       {me.memberships.map((m) => (
-        <Plan key={m.id} m={m} />
+        <Plan key={m.id} m={m} name={me.name || me.firstName || ""} onBook={onBook} />
       ))}
 
       <section className="macc__sec">
@@ -414,9 +478,17 @@ function BookingCard({ b }: { b: Booking }) {
   );
 }
 
+/** A day for a dropdown, as "Wed 10 Feb 2027" (from "2027-02-10"); "" if it isn't a day. */
+const shortDay = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d).replace(/,/g, "");
+};
+
 /** One membership in a card: what it is, the code, and the sessions left this week with a way to book each. */
-function Plan({ m }: { m: Membership }) {
+function Plan({ m, name, onBook }: { m: Membership; name: string; onBook: (session: string) => void }) {
   const [copied, setCopied] = useState(false);
+  /** The code stays out of sight until it's asked for: booking from this page doesn't need it. */
+  const [shown, setShown] = useState(false);
   const live = isLive(m);
   const onHold = m.status === "active" && m.hold?.state === "on";
 
@@ -432,7 +504,8 @@ function Plan({ m }: { m: Membership }) {
     <article className="macc__card">
       <div className="macc__head">
         <p className="macc__art">
-          <Image src={`/images/membership/${m.plan}-card-front.webp`} alt="" width={1040} height={656} sizes="(min-width: 720px) 148px, 96px" />
+          {/* Their own name on their card. */}
+          <NamedCard slug={m.plan} plan={m.name} name={name} sizes="(min-width: 720px) 148px, 96px" />
         </p>
         <div>
           <h3 className="macc__name">
@@ -461,12 +534,15 @@ function Plan({ m }: { m: Membership }) {
             {m.code ? (
               <>
                 <p className="macc__code-row">
-                  <code>{m.code}</code>
+                  <code aria-label={shown ? undefined : "Hidden"}>{shown ? m.code : "•".repeat(Math.max(6, m.code.length))}</code>
+                  <button type="button" className="booking__all" onClick={() => setShown(!shown)} aria-pressed={shown}>
+                    {shown ? "Hide" : "Show"}
+                  </button>
                   <button type="button" className="booking__all" onClick={copy} aria-live="polite">
                     {copied ? "Copied" : "Copy"}
                   </button>
                 </p>
-                <p className="macc__soft">Enter it at the payment step when you book. It’s yours only: please don’t share it with anyone.</p>
+                <p className="macc__soft">You don’t need it to book here. It’s yours only: please don’t share it with anyone.</p>
               </>
             ) : (
               <p className="macc__soft">We can’t show your code right now. It’s in your welcome email. Please try again in a few minutes.</p>
@@ -484,9 +560,9 @@ function Plan({ m }: { m: Membership }) {
                       <span>{s.name}</span>
                     </span>
                     {left !== 0 ? (
-                      <a className="btn macc__book" href={s.href}>
+                      <button type="button" className="btn macc__book" onClick={() => onBook(s.id)}>
                         Book<span className="sr-only"> {s.name}</span>
-                      </a>
+                      </button>
                     ) : null}
                   </li>
                 );
@@ -658,9 +734,10 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
                     <label>
                       <span>Start on</span>
                       <select value={start.day} onChange={(e) => setHoldDay(e.target.value)} disabled={busy}>
+                        {/* Short, so the whole day fits the dropdown on the narrowest phone; it is written out in full under it. */}
                         {m.holdStarts.map((x) => (
                           <option key={x.day} value={x.day}>
-                            {x.label}
+                            {shortDay(x.day) || x.label}
                           </option>
                         ))}
                       </select>

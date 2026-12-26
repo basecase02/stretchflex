@@ -8,6 +8,9 @@
 //                                       anyone Acuity has a booking for (the page shows them their bookings)
 //   POST /api/gift/member/verify        { email, code } → signed in for 30 days (cookie)
 //   GET  /api/gift/member/me            the signed-in client's memberships (if any) and bookings, live from Acuity
+//   POST /api/gift/member/book          { session, time } → a signed-in member books a session their membership
+//                                       pays for: only the time is asked. Their details are the ones they joined
+//                                       with and the code is read from Acuity here, so neither comes from the browser
 //   POST /api/gift/member/cancel        { id } → asks the studio to cancel, after the minimum term
 //   POST /api/gift/member/signout
 //   { action: "members" }               every morning: orders the webhooks missed, and each
@@ -22,7 +25,9 @@
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
 import { BOOKABLE } from "../../src/content/site";
-import { GENDERS } from "../../src/lib/session-questions";
+import { GENDERS, STRETCH_TYPES } from "../../src/lib/session-questions";
+import { therapistFor } from "../../src/lib/therapist";
+import { saveGender } from "./answers";
 import { letter, type Letter } from "./member-emails";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
@@ -197,12 +202,13 @@ async function tellMember(to: string, subject: string, body: Omit<Letter, "for">
 async function welcome(m: Member, plan: Plan, paid: string, code: string) {
   const until = acuityTime(m.expiration);
   const each = plan.sessions.map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`).join(", ");
-  const book = BOOKABLE.find((b) => b.id === plan.sessions[0]?.id)?.bookHref ?? "/book-your-session";
+  // Booking starts on their member page: signed in, a member is asked only the time (memberBook below).
+  const book = plan.sessions[0] ? `${MEMBER_PAGE}?book=${plan.sessions[0].id}` : MEMBER_PAGE;
   await tellMember(m.email, `Welcome to StretchFLEX ${plan.name}: your membership code`, {
     title: m.firstName ? `Welcome to ${plan.name}, ${m.firstName}.` : `Welcome to ${plan.name}.`,
     big: { label: "Your membership code", value: code },
     line: "This code is yours only. Please don’t share it with anyone.",
-    intro: `Your ${plan.name} membership has started. Enter your code at the payment step each time you book, and your session is covered by your membership.`,
+    intro: `Your ${plan.name} membership has started. To book, sign in to your member page with this email and pick a time: nothing more to pay and no code to type. If you ever book from our usual booking page instead, enter your code at the payment step.`,
     rows: [
       ["Membership", `${plan.name}, ${plan.price} a week`],
       ["Each week", each],
@@ -753,7 +759,8 @@ export async function paidFor(planSlug: string, order: string, since: string, vi
 /* ───────────────────────────── the member page ───────────────────────────── */
 
 const cookieOf = (cookies: string) => cookies.split(/;\s*/).find((c) => c.startsWith(`${MEMBER_COOKIE}=`))?.slice(MEMBER_COOKIE.length + 1) ?? "";
-const sessionCookie = (value: string, age: number) => `${MEMBER_COOKIE}=${value}; Path=${COOKIE_PATH}; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
+/** Not readable by scripts, https only, and sent only with requests the site's own pages make (never from a link or a form on another site). */
+const sessionCookie = (value: string, age: number) => `${MEMBER_COOKIE}=${value}; Path=${COOKIE_PATH}; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
 
 async function signedIn(cookies: string): Promise<string | null> {
   const key = cookieOf(cookies);
@@ -830,6 +837,13 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (!email) return bad(401, "Please sign in.");
     if (!(await underLimit(o.ip, 600, "member-me"))) return bad(429, "Too many requests. Please try again soon.");
     return ok(await memberView(email));
+  }
+
+  if (method === "POST" && path === "/book") {
+    const email = await signedIn(o.cookies);
+    if (!email) return bad(401, "Please sign in.");
+    if (!(await underLimit(o.ip, 30, "member-book")) || !(await underLimit(email, 15, "member-book-email"))) return bad(429, "Too many bookings tried. Please try again in an hour, or call us on 0432 569 077.");
+    return memberBook(email, readJson(o.raw));
   }
 
   if (method === "POST" && path === "/cancel") {
@@ -1002,7 +1016,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
 
 /** Online changes close this long before a session (the studio's policy, as ./my-bookings.ts). */
 const CHANGE_CLOSES_MS = 24 * 3_600_000;
-type AcuityAppointment = { id: number; datetime: string; email?: string; type?: string; calendar?: string; canceled?: boolean; certificate?: string | null; appointmentTypeID?: number; confirmationPage?: string; firstName?: string; canClientCancel?: boolean; canClientReschedule?: boolean };
+type AcuityAppointment = { id: number; datetime: string; email?: string; type?: string; calendar?: string; canceled?: boolean; certificate?: string | null; appointmentTypeID?: number; confirmationPage?: string; firstName?: string; lastName?: string; canClientCancel?: boolean; canClientReschedule?: boolean };
 /** Acuity's email filter is exact (checked 23 December 2026), but an empty one returns everyone: only rows that carry this email are ever used. */
 const theirOwn = (email: string) => (a: { email?: string }) => Boolean(email) && lower(a.email) === email;
 
@@ -1045,9 +1059,14 @@ export async function memberView(email: string, now = Date.now()) {
   const myCodes = new Set(mine.map((m) => codeOf(found.get(m.certId))).filter(Boolean));
   // A member's name as they joined; anyone else's as Acuity has it on their bookings.
   const first = mine.find((m) => m.firstName)?.firstName ?? text(appts?.find((a) => a.firstName)?.firstName, 60);
+  const last = mine.find((m) => m.lastName)?.lastName ?? text(appts?.find((a) => a.lastName)?.lastName, 60);
   return {
     email,
     firstName: first,
+    /** As they joined: for their member card on the page. */
+    name: `${first} ${last}`.trim(),
+    /** For the "signed in" mark in the site's header: two letters, or the email's first if no name is known. */
+    initials: ([...first][0] ?? "") + ([...last][0] ?? "") || ([...email][0] ?? ""),
     /** Their answer to the gender question when they joined, for the booking page (it picks their therapist from it); "" if never asked. */
     gender: mine.find((m) => isGender(m.gender))?.gender ?? "",
     acuityDown: codes === null || appts === null,
@@ -1114,6 +1133,130 @@ export async function memberView(email: string, now = Date.now()) {
       .sort((a, b) => (a.past === b.past ? (a.past ? b.at - a.at : a.at - b.at) : a.past ? 1 : -1))
       .slice(0, 20),
   };
+}
+
+/* ───────────────────────────── a member books ───────────────────────────── */
+
+const SLOT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$/;
+/** Acuity writes times as 2027-01-05T09:00:00+0800. */
+const slotAt = (t: unknown) => Date.parse(String(t ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+const isLive = (m: Member) => m.status === "active" || m.status === "cancel-requested";
+
+/** The calendars Acuity offers each session on (kept 10 minutes). A stretch session doesn't ask: its calendar is the therapist's. */
+let offered: { read: number; by: Map<number, number[]> } | null = null;
+async function calendarsFor(typeId: number): Promise<number[]> {
+  if (!offered || Date.now() - offered.read > 600_000) {
+    const list = (await acuity("appointment-types")) as unknown as { id: number; calendarIDs?: number[] }[];
+    offered = { read: Date.now(), by: new Map((Array.isArray(list) ? list : []).map((t) => [Number(t.id), (t.calendarIDs ?? []).map(Number)])) };
+  }
+  return offered.by.get(typeId) ?? [];
+}
+
+/**
+ * A signed-in member books a session their membership pays for. The page sends the session and
+ * the time and nothing else: the name, phone and email are the ones they joined with, the
+ * therapist follows from the gender answer they gave then (the studio's rule, src/lib/therapist.ts),
+ * and the membership code is read from Acuity here and handed straight back to Acuity with the
+ * booking. So the code is never typed, never sent to the browser for this, and can't be used
+ * here by anyone who isn't signed in as its member.
+ *
+ * It is booked the way a client books (not as the studio), so Acuity itself checks the time is
+ * free and inside its notice rules, that the code pays for this session and that a session is
+ * left this week. The booking is then an ordinary one in Acuity: its webhooks tell the notify
+ * system, which sends the confirmation to the client and the studio as for any booking.
+ */
+export async function memberBook(email: string, input: Record<string, unknown>, now = Date.now()): Promise<Result> {
+  const session = BOOKABLE.find((s) => s.id === input.session && s.acuityId);
+  const time = String(input.time ?? "");
+  if (!session || !SLOT.test(time) || !(slotAt(time) > now)) return bad(400, "Choose a session and a time.");
+  const typeId = session.acuityId!;
+
+  const mine = (await Store.allMembers()).filter((m) => m.email === email && isLive(m) && planOf(m)?.sessions.some((x) => x.id === session.id));
+  if (!mine.length) return bad(422, `Your membership doesn’t include ${session.name}. You can book it on the booking page.`);
+
+  // A stretch session: the therapist follows from the gender answer. Asked once here if they were never asked (joined in Acuity itself), and kept.
+  const stretch = STRETCH_TYPES.includes(typeId);
+  let gender = mine.find((m) => isGender(m.gender))?.gender ?? "";
+  if (stretch && !gender) {
+    if (!isGender(input.gender)) return { status: 400, body: { error: "One question before your first booking.", need: "gender" } };
+    gender = input.gender;
+    await Promise.all(mine.map((m) => Store.updateRow(m.id, { gender, updatedAt: new Date(now).toISOString() }).catch((e) => console.error("member book: gender", m.id, e))));
+  }
+
+  const day = time.slice(0, 10);
+  let made: Record<string, any> | null = null;
+  try {
+    // Theirs already (a second tap, or a retry after a slow answer): the same booking, never a second one.
+    const had = (await acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${day}&maxDate=${day}&max=50&excludeForms=true`)) as unknown as AcuityAppointment[];
+    made = (Array.isArray(had) ? had : []).filter(theirOwn(email)).find((a) => !a.canceled && Number(a.appointmentTypeID) === typeId && slotAt(a.datetime) === slotAt(time)) ?? null;
+  } catch (e) {
+    console.error("member book: their bookings", e);
+    return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+  }
+
+  if (!made) {
+    // The code and the sessions left, live from Acuity: the first of their memberships that has one left.
+    let pay: { m: Member; code: string } | null = null;
+    let used = false;
+    for (const m of mine) {
+      try {
+        const c = (await acuity(`certificates/${m.certId}`)) as AcuityCode;
+        const left = c?.remainingCounts?.[String(typeId)];
+        if (typeof left === "number" && left <= 0) used = true;
+        else if (codeOf(c)) {
+          pay = { m, code: codeOf(c) };
+          break;
+        }
+      } catch (e) {
+        console.error("member book: code", m.certId, e);
+      }
+    }
+    if (!pay) return used ? bad(409, "You’ve booked all of this week’s sessions. New ones arrive with your next payment.") : bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+
+    let calendar = 0;
+    try {
+      for (const c of stretch ? [therapistFor(gender).calendar] : await calendarsFor(typeId)) {
+        const free = (await acuity(`availability/times?appointmentTypeID=${typeId}&calendarID=${c}&date=${day}&timezone=${encodeURIComponent(PERTH)}`)) as unknown as { time: string; slotsAvailable?: number }[];
+        if (Array.isArray(free) && free.some((t) => t.time === time && (t.slotsAvailable ?? 1) > 0)) {
+          calendar = c;
+          break;
+        }
+      }
+    } catch (e) {
+      console.error("member book: times", e);
+      return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+    }
+    const GONE: Result = { status: 409, body: { error: "That time has just been taken. Please choose another.", gone: true } };
+    if (!calendar) return GONE;
+
+    try {
+      made = await acuity("appointments", {
+        method: "POST",
+        body: {
+          datetime: time,
+          appointmentTypeID: typeId,
+          calendarID: calendar,
+          firstName: pay.m.firstName || "Member",
+          lastName: pay.m.lastName || "-",
+          email,
+          timezone: PERTH,
+          ...(pay.m.phone ? { phone: pay.m.phone } : {}),
+          certificate: pay.code,
+        },
+      });
+    } catch (e) {
+      const said = String((e as Error).message ?? "");
+      console.error("member book", pay.m.id, session.id, time, said.replace(pay.code, "(code)"));
+      if (/not available|no longer available|not_available/i.test(said)) return GONE;
+      if (/certificate|coupon|package/i.test(said)) return bad(409, "We couldn’t use your membership for this booking. Please call us on 0432 569 077 and we’ll book it for you.");
+      return bad(502, "We couldn’t make your booking just now. Please try again, or call us on 0432 569 077.");
+    }
+    if (!made?.id) return bad(502, "We couldn’t make your booking just now. Please try again, or call us on 0432 569 077.");
+    // As the booking page does once Acuity says a stretch booking is made: the answer goes onto the booking for the studio.
+    if (stretch) await saveGender(JSON.stringify({ appointment: String(made.id), gender })).catch((e) => console.error("member book: gender onto booking", made?.id, e));
+  }
+
+  return ok({ booked: { appointment: String(made.id), name: session.name, time: SLOT.test(String(made.datetime)) ? String(made.datetime) : time, typeId }, ...(await memberView(email)) });
 }
 
 /* ───────────────────────────── the studio's list ───────────────────────────── */

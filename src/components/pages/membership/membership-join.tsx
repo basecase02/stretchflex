@@ -8,9 +8,11 @@ import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Fact, type Plan
 import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE, TAGLINE } from "@/content/site";
 import type { Details } from "@/lib/booking-visit";
 import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin, type Joiner, joinVisitId } from "@/lib/join-visit";
+import { giveSignInEmail } from "@/lib/member-mark";
 import { ASKING_TYPES } from "@/lib/session-questions";
 import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/lib/track";
 import { JoinDetails } from "./join-details";
+import { NamedCard } from "./named-card";
 
 /**
  * Acuity's own checkout, opened on one membership (a private subscription there).
@@ -201,6 +203,9 @@ export function MembershipJoin() {
     if (welcomed.current) return;
     welcomed.current = true;
     trackPurchase({ ...saleOf(current), value: value ?? current.weekly }, order, false);
+    // "Book" on the next screen opens the member page: its sign-in starts with the email they joined with
+    // (read before the visit is closed, which forgets what was typed).
+    giveSignInEmail(keptJoinDetails(current.slug).email);
     finishJoin(current.slug, acuityOrder);
     // The line under the steps still says how to pay ("Tap Add to cart…"): it has been done.
     setHint("");
@@ -422,32 +427,39 @@ export function MembershipJoin() {
             <>
               {joined ? (
                 <div className="mjoin mjoin--done" ref={done}>
-                  <p className="sq__booked">
-                    <span className="sq__tick sq__tick--sm" aria-hidden="true">
-                      ✓
-                    </span>
-                    <span>
-                      <strong>Welcome to {plan.name}.</strong> Your membership code is in {confirmed ? "the confirmation below and in your email" : "your email"}.
-                    </span>
-                  </p>
-                  {/* A warm word first, in the studio's own lines: the membership's tagline (memberships.ts) and the studio's (site.ts). */}
-                  <div className="mjoin__cheer">
-                    <h2 className="mjoin__name">You’re in{given?.firstName.trim() ? `, ${given.firstName.trim()}` : ""}.</h2>
-                    <p className="mjoin__cheer-tag">{plan.tagline}</p>
-                    <p className="mjoin__tag">You’ve just made time for your body, every single week. That consistency is what creates results.</p>
-                    <p className="mjoin__h mjoin__cheer-sign">{TAGLINE}</p>
+                  {/* One panel says it all, and their own member card is the picture: "you're in", then the one
+                      thing to do next. Short on purpose (the user's word: a phone must not read as a wall of text). */}
+                  <div className="mjoin__hero on-dark">
+                    <p className="mjoin__in">
+                      <span className="sq__tick sq__tick--sm" aria-hidden="true">
+                        ✓
+                      </span>
+                      Welcome to {plan.name}
+                    </p>
+                    <p className="mjoin__card mjoin__hero-card">
+                      {/* Their own name on it, where the card's picture says "MEMBER NAME". */}
+                      <NamedCard slug={plan.slug} plan={plan.name} name={given ? `${given.firstName} ${given.lastName}` : ""} sizes="(min-width: 720px) 300px, 280px" />
+                    </p>
+                    <div className="mjoin__hero-words">
+                      <h2 className="mjoin__name">You’re in{given?.firstName.trim() ? `, ${given.firstName.trim()}` : ""}.</h2>
+                      {/* The membership's own tagline (memberships.ts). */}
+                      <p className="mjoin__hero-tag">{plan.tagline}</p>
+                      {/* A member books on their member page: signed in once, they are asked only the time
+                          (member-book.tsx), so no code is typed and nothing is paid. */}
+                      <p className="mjoin__book">
+                        {sessions.map((session) => (
+                          <a className="btn btn--caps btn--red" href={`${MEMBER_PAGE}?book=${session.id}`} key={session.id}>
+                            Book {session.name}
+                          </a>
+                        ))}
+                      </p>
+                      <p className="mjoin__hero-how">Sign in with your email, then pick a time. Nothing more to pay.</p>
+                    </div>
                   </div>
-                  <h3 className="mjoin__name mjoin__name--next">Book your sessions</h3>
-                  <p className="mjoin__tag">Choose your session and time, then enter your membership code at the payment step. Your sessions for the week are covered.</p>
-                  <p className="mjoin__book">
-                    {sessions.map((session) => (
-                      <a className="btn btn--caps btn--red" href={session.bookHref} key={session.id}>
-                        Book {session.name}
-                      </a>
-                    ))}
-                  </p>
+                  {/* The studio's own tagline (site.ts) as the sign-off, and where the code is. */}
+                  <p className="mjoin__h mjoin__hero-sign">{TAGLINE}</p>
                   <p className="mjoin__account">
-                    See your sessions left this week, your bookings and your code any time on <a href={MEMBER_PAGE}>your member page</a>.
+                    Your membership code is in {confirmed ? "the confirmation below and in your email" : "your email"}.
                   </p>
                 </div>
               ) : stage === 2 ? (

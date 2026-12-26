@@ -1,0 +1,58 @@
+/* The header's "signed in" mark (src/components/member-chip.tsx): the client's initials in a navy
+   circle with a green dot, the size of the buttons beside it. Navy, so it reads as neither Book
+   (blue) nor Track (white). */
+.mchip {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+
+.mchip:hover {
+  background: var(--blue);
+}
+
+/* Signed in. */
+.mchip::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--white);
+  border-radius: 50%;
+  background: #1fa35c;
+}
+
+@media (max-width: 699.98px) {
+  .mchip {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* Signed in: "Track your appointment" isn't shown (the user's word, 26 December 2026). The mark
+   opens this person's own bookings, which is what Track is for. Signed out, Track is back. */
+.header:has(.mchip) .header__track,
+.header:has(.mchip) .nav__track {
+  display: none;
+}
+
+/* Below the desktop bar, Track was what pushed the buttons to the right. */
+@media (max-width: 1179.98px) {
+  .header__bar:has(.mchip) .header__cta {
+    margin-left: auto;
+  }
+}
