@@ -183,7 +183,10 @@ export const minimumOf = (plan: Plan) =>
  * the same way wherever a member meets them: before they pay (the Join page), under the bookings
  * tracker (/my-bookings), on their member page and in their welcome email.
  * `joining`: on the Join page the first payment is today's, and the lock-in (the minimum term,
- * section 3 of the terms) has a line of its own, with what it comes to.
+ * section 3 of the terms) has a line of its own. It gives the weekly price beside the regular one and the
+ * weekly saving (the figures on /membership), not the term's total: the studio asked for that on
+ * 26 December 2026. The total is still on /membership (its note) and in Acuity's own description of
+ * each membership, which is on screen before anyone pays.
  */
 export type Fact = { key: "debit" | "term" | "book" | "pause" | "cancel"; label: string; text: string };
 export const factsOf = (plan?: Plan | null, joining = false): Fact[] => {
@@ -194,7 +197,7 @@ export const factsOf = (plan?: Plan | null, joining = false): Fact[] => {
           {
             key: "term",
             label: "Lock-in",
-            text: `A minimum term of ${plan.term}: ${plan.weeks} weekly payments of ${plan.price}, $${(plan.weeks * plan.weekly).toLocaleString("en-AU")} in total. After that it runs week to week until you cancel.`,
+            text: `A minimum term of ${plan.term} at ${plan.price} a week, not the regular ${plan.was}. You save ${plan.save} every week. After that it’s week to week.`,
           },
         ]
       : [];

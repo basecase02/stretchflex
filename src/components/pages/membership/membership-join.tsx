@@ -447,7 +447,7 @@ export function MembershipJoin() {
                     </div>
                   </div>
                   {/* What Acuity's own details don't say in so many words: the card is charged by itself each
-                      week, the lock-in and what it comes to, members book their own sessions, and how the
+                      week, the lock-in and the weekly saving, members book their own sessions, and how the
                       hold and cancelling work. */}
                   <dl className="mjoin__how">
                     {factsOf(plan, true).map((fact) => (
