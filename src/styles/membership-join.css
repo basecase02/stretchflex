@@ -268,10 +268,36 @@
 
 /* Acuity's "Add to cart" screen (about 593px tall, 865px on a phone), until it reports its own height. */
 .mjoin__frame {
+  position: relative;
   display: block;
   width: 100%;
   height: 600px;
   border: 0;
+}
+
+/* Until Acuity's screen arrives, its space says so. It sits behind the frame, which is see-through
+   while empty; Acuity's own white screen then covers it, so it can never sit on top of the checkout. */
+.mjoin__wait {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  height: min(100%, 600px);
+  margin: 0;
+  padding: 136px 16px 0;
+  background: linear-gradient(100deg, var(--white) 40%, var(--rose) 50%, var(--white) 60%) 0 0 / 200% 100%;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  font-weight: 600;
+  animation: booking-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mjoin__wait {
+    animation: none;
+  }
 }
 
 /* Until the box is ticked: Acuity's screen shows through, but can't be used. */

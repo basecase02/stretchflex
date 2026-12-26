@@ -118,6 +118,8 @@ export function MembershipJoin() {
   const [height, setHeight] = useState<number | null>(null);
   /** A new key opens Acuity afresh, back on its "Add to cart" screen. */
   const [frameKey, setFrameKey] = useState(0);
+  /** Acuity's first screen has arrived. Until then the space behind the frame says it is loading. */
+  const [loaded, setLoaded] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
   const agree = useRef<HTMLInputElement>(null);
   const pay = useRef<HTMLDivElement>(null);
@@ -130,6 +132,7 @@ export function MembershipJoin() {
   useEffect(() => {
     const read = () => {
       const chosen = planBySlug(new URLSearchParams(window.location.search).get("plan"));
+      if (chosen?.slug !== planRef.current?.slug) setLoaded(false);
       setPlan(chosen);
       if (chosen) saveJoin(chosen.slug, JOIN_STEP.terms);
       setAgreed(false);
@@ -265,6 +268,7 @@ export function MembershipJoin() {
       if (inCart && !joined) {
         setInCart(false);
         setHeight(null);
+        setLoaded(false);
         setFrameKey((k) => k + 1);
       }
       return scrollToEl(steps.current);
@@ -280,13 +284,22 @@ export function MembershipJoin() {
   };
 
   // Each new page inside the frame (after the first) starts at its top, as with Acuity's embed.js.
-  const onLoad = () => frame.current?.contentWindow?.postMessage("acuity:init", "*");
+  const onLoad = () => {
+    setLoaded(true);
+    frame.current?.contentWindow?.postMessage("acuity:init", "*");
+  };
 
   const step = !plan ? 0 : joined ? 3 : inCart ? 2 : 1;
   const sessions = plan ? sessionsOf(plan) : [];
 
   return (
     <section id="join" className="blk panel booking">
+      {/* Acuity's servers are far from Perth. Finding them, and reaching them where the browser shares the
+          connection with the frame, starts with the page's own HTML, not when the frame is made. React
+          moves these to the head. Written as tags, so they are in the exported page itself. */}
+      <link rel="preconnect" href="https://app.acuityscheduling.com" />
+      <link rel="dns-prefetch" href="https://assets.squarespace.com" />
+      <link rel="dns-prefetch" href="https://js.stripe.com" />
       <div className="wrap booking__wrap">
         <header className="booking__head">
           <div>
@@ -446,6 +459,13 @@ export function MembershipJoin() {
                   </ul>
                 )}
                 <div className="mjoin__window">
+                  {/* Behind the frame, which is see-through until Acuity draws its screen over it. */}
+                  {loaded || joined ? null : (
+                    <p className="mjoin__wait">
+                      <Draw name="lock" />
+                      Loading secure checkout…
+                    </p>
+                  )}
                   <iframe
                     key={frameKey}
                     ref={frame}
