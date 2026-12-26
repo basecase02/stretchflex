@@ -11,6 +11,13 @@
   text-decoration: none;
 }
 
+/* On the booking page this is a button; here it is a link, and the site's rule for links in a
+   section (.blk a, blocks.css) keeps a link's own colour. So under the mouse it was navy words on
+   the navy fill of .booking__all:hover: the white is said again, strongly enough to win. */
+.blk.booking a.booking__all.mjoin__all:hover {
+  color: var(--white);
+}
+
 .mjoin {
   padding: clamp(22px, 4vw, 44px);
   color: var(--navy);
@@ -320,6 +327,14 @@
   clip-path: inset(50%);
 }
 
+/* Paid, as the server heard it, while Acuity's window has not shown its confirmation (it may still
+   be on its cart): the window keeps its place in the page's width, so Acuity lays it out as it will
+   be seen, but takes no room and can't be reached. It shows once the confirmation is in it. */
+.mjoin__pay--wait {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
 
 /* The bar over Acuity's window, as on a browser: that this is the secure part, and what it is for. */
 .mjoin__secure {
@@ -437,6 +452,38 @@
 .mjoin--done {
   padding-bottom: clamp(8px, 1.6vw, 16px);
   border-bottom: 1.5px solid var(--rule);
+}
+
+/* Joined: a warm word under the tick, before how to book. The membership's own tagline, one line
+   of ours, and the studio's tagline as the sign-off. */
+.mjoin__cheer {
+  margin: 0 0 clamp(20px, 3vw, 28px);
+}
+
+.mjoin__cheer .mjoin__name {
+  margin-top: 0;
+  text-wrap: balance;
+}
+
+.mjoin__cheer-tag {
+  margin: 0 0 4px;
+  color: var(--navy);
+  font-size: 1.08rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.mjoin__cheer .mjoin__tag {
+  margin-bottom: 10px;
+}
+
+.mjoin__cheer-sign {
+  margin: 0;
+}
+
+/* "Book your sessions", a step down from the welcome above it. */
+.mjoin__name--next {
+  font-size: clamp(1.3rem, 2.4vw, 1.7rem);
 }
 
 .mjoin__book {

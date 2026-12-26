@@ -5,9 +5,9 @@ import "@/styles/membership-join.css";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Fact, type Plan } from "@/content/memberships";
-import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE } from "@/content/site";
+import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE, TAGLINE } from "@/content/site";
 import type { Details } from "@/lib/booking-visit";
-import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin, type Joiner } from "@/lib/join-visit";
+import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin, type Joiner, joinVisitId } from "@/lib/join-visit";
 import { ASKING_TYPES } from "@/lib/session-questions";
 import { isFrom, readBooked, trackCheckout, trackPurchase, type Sale } from "@/lib/track";
 import { JoinDetails } from "./join-details";
@@ -135,6 +135,8 @@ export function MembershipJoin() {
   /** Acuity's screen: its product with "Add to cart", then (after the first move it reports) the cart and payment. */
   const [inCart, setInCart] = useState(false);
   const [joined, setJoined] = useState(false);
+  /** Acuity itself said "paid", so its confirmation (with the code) is what its window shows. Not so when the server said it first. */
+  const [confirmed, setConfirmed] = useState(false);
   const [hint, setHint] = useState("");
   const [height, setHeight] = useState<number | null>(null);
   /** A new key opens Acuity afresh, back on its "Add to cart" screen. */
@@ -148,6 +150,8 @@ export function MembershipJoin() {
   const steps = useRef<HTMLOListElement>(null);
   const started = useRef(0);
   const checkout = useRef(false);
+  /** Paid has been heard once: it can be heard again (the server first, then Acuity's confirmation). */
+  const welcomed = useRef(false);
 
   // The query string is read in the browser, so this page stays static.
   useEffect(() => {
@@ -163,10 +167,12 @@ export function MembershipJoin() {
       setMissing(false);
       setInCart(false);
       setJoined(false);
+      setConfirmed(false);
       setHint("");
       setHeight(null);
       started.current = Date.now();
       checkout.current = false;
+      welcomed.current = false;
     };
     read();
     setReady(true);
@@ -190,6 +196,10 @@ export function MembershipJoin() {
   const welcome = (order: string, value?: number | null, acuityOrder = "page") => {
     const current = planRef.current;
     if (!current) return;
+    if (acuityOrder !== "page") setConfirmed(true);
+    // Heard a second time: still one sale.
+    if (welcomed.current) return;
+    welcomed.current = true;
     trackPurchase({ ...saleOf(current), value: value ?? current.weekly }, order, false);
     finishJoin(current.slug, acuityOrder);
     // The line under the steps still says how to pay ("Tap Add to cart…"): it has been done.
@@ -252,7 +262,7 @@ export function MembershipJoin() {
     const ask = async () => {
       if (stop || Date.now() - since > 45 * 60_000) return;
       try {
-        const r = await fetch(`/api/gift/membership-paid?p=${encodeURIComponent(plan.slug)}&since=${since}`, { cache: "no-store" });
+        const r = await fetch(`/api/gift/membership-paid?p=${encodeURIComponent(plan.slug)}&since=${since}&v=${encodeURIComponent(joinVisitId(plan.slug))}`, { cache: "no-store" });
         const body = (await r.json()) as { paid?: boolean };
         if (!stop && body.paid) return welcome(`membership-${plan.slug}-${since}`);
       } catch {}
@@ -417,10 +427,17 @@ export function MembershipJoin() {
                       ✓
                     </span>
                     <span>
-                      <strong>Welcome to {plan.name}.</strong> Your membership code is in the confirmation below and in your email.
+                      <strong>Welcome to {plan.name}.</strong> Your membership code is in {confirmed ? "the confirmation below and in your email" : "your email"}.
                     </span>
                   </p>
-                  <h2 className="mjoin__name">Book your sessions</h2>
+                  {/* A warm word first, in the studio's own lines: the membership's tagline (memberships.ts) and the studio's (site.ts). */}
+                  <div className="mjoin__cheer">
+                    <h2 className="mjoin__name">You’re in{given?.firstName.trim() ? `, ${given.firstName.trim()}` : ""}.</h2>
+                    <p className="mjoin__cheer-tag">{plan.tagline}</p>
+                    <p className="mjoin__tag">You’ve just made time for your body, every single week. That consistency is what creates results.</p>
+                    <p className="mjoin__h mjoin__cheer-sign">{TAGLINE}</p>
+                  </div>
+                  <h3 className="mjoin__name mjoin__name--next">Book your sessions</h3>
                   <p className="mjoin__tag">Choose your session and time, then enter your membership code at the payment step. Your sessions for the week are covered.</p>
                   <p className="mjoin__book">
                     {sessions.map((session) => (
@@ -500,7 +517,9 @@ export function MembershipJoin() {
               {stage < 3 && !joined ? <iframe className="mjoin__warm" src={ACUITY_SHOP(plan.product)} title="Secure checkout, loading" aria-hidden="true" tabIndex={-1} loading="eager" /> : null}
 
               {stage === 3 || joined ? (
-                <div className="mjoin__pay" ref={pay}>
+                /* Once paid, Acuity's window is shown only with its confirmation in it: never its cart under the welcome.
+                   It stays loaded out of sight meanwhile, so a confirmation that arrives late still shows. */
+                <div className={`mjoin__pay${joined && !confirmed ? " mjoin__pay--wait" : ""}`} ref={pay}>
                   <p className="mjoin__secure">
                     <span className="mjoin__secure-name">
                       <Draw name="lock" />
