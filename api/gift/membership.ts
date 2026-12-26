@@ -2,8 +2,8 @@
 //
 //   POST /api/gift/acuity-hook          Acuity's webhooks: a paid order (a new member) and a booking
 //                                       made or moved (a membership code used by someone else)
-//   GET  /api/gift/membership-paid      ?p=<plan>&o=<order> or &since=<ms>: has the Join page's
-//                                       membership been paid? (paid or not, and nothing else)
+//   GET  /api/gift/membership-paid      ?p=<plan>&o=<order> or &since=<ms>&v=<visit>: has the Join
+//                                       page's membership been paid? (paid or not, and nothing else)
 //   POST /api/gift/member/code          { email } → a 6-digit sign-in code, emailed to a member, or to
 //                                       anyone Acuity has a booking for (the page shows them their bookings)
 //   POST /api/gift/member/verify        { email, code } → signed in for 30 days (cookie)
@@ -721,9 +721,11 @@ let recentCheck = 0;
 /**
  * Has this visit's membership been paid? With the order number Acuity's confirmation reported
  * (the usual way): that order, saved by the webhook or looked up now. Without it (the message
- * didn't come): a member of this plan who joined since the page began, if there's exactly one.
+ * didn't come): a member of this plan who joined since the page began with the email this visit
+ * typed on the Join page (`visit`: its id, as /membership-visit saved it). Never "someone joined
+ * this plan just now": that welcomed whoever else had the same membership's cart open.
  */
-export async function paidFor(planSlug: string, order: string, since: string): Promise<Result> {
+export async function paidFor(planSlug: string, order: string, since: string, visit = ""): Promise<Result> {
   const plan = PLANS.find((p) => p.slug === planSlug);
   if (!plan) return bad(400, "no such membership");
   if (/^\d{1,12}$/.test(order)) {
@@ -732,6 +734,9 @@ export async function paidFor(planSlug: string, order: string, since: string): P
   }
   const from = Number(since);
   if (!Number.isFinite(from) || from < Date.now() - 2 * 3_600_000) return ok({ paid: false });
+  const mine = VISIT.test(visit) ? await Store.getRow(`j#${visit}`) : null;
+  const email = mine?.plan === plan.slug ? String(mine.email ?? "").trim().toLowerCase() : "";
+  if (!EMAIL.test(email)) return ok({ paid: false });
   // An order the webhook hasn't brought yet: looked for at most every 20 seconds, whoever asks.
   if (Date.now() - recentCheck > 20_000) {
     recentCheck = Date.now();
@@ -741,8 +746,8 @@ export async function paidFor(planSlug: string, order: string, since: string): P
       }
     } catch {}
   }
-  const joined = (await Store.allMembers()).filter((m) => m.plan === plan.slug && Date.parse(m.joinedAt) >= from - 60_000);
-  return ok({ paid: joined.length === 1 });
+  const joined = (await Store.allMembers()).filter((m) => m.plan === plan.slug && Date.parse(m.joinedAt) >= from - 60_000 && m.email.trim().toLowerCase() === email);
+  return ok({ paid: joined.length > 0 });
 }
 
 /* ───────────────────────────── the member page ───────────────────────────── */

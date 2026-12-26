@@ -50,6 +50,9 @@ function current(plan: string): Visit {
   return (visit = { id: crypto.randomUUID(), plan, step: 0, ...typed });
 }
 
+/** This visit's id. The Join page gives it when it asks whether its membership is paid, so only this person's own payment answers yes. */
+export const joinVisitId = (plan: string) => current(plan).id;
+
 /** What was typed before a reload. */
 export const keptJoinDetails = (plan: string): Joiner => {
   const { firstName, lastName, phone, email, gender } = current(plan);

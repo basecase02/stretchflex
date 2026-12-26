@@ -173,7 +173,7 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     if (route === "GET /api/gift/membership-paid") {
       // The Join page asks every few seconds while Acuity's checkout is open.
       if (!(await underLimit(visitorIp(event), 1500, "membership-paid"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
-      const r = await paidFor(query.get("p") ?? "", query.get("o") ?? "", query.get("since") ?? "");
+      const r = await paidFor(query.get("p") ?? "", query.get("o") ?? "", query.get("since") ?? "", query.get("v") ?? "");
       return json(r.status, r.body);
     }
     if (path.startsWith("/api/gift/member/")) {
