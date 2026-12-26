@@ -192,6 +192,8 @@ export function MembershipJoin() {
     if (!current) return;
     trackPurchase({ ...saleOf(current), value: value ?? current.weekly }, order, false);
     finishJoin(current.slug, acuityOrder);
+    // The line under the steps still says how to pay ("Tap Add to cart…"): it has been done.
+    setHint("");
     setJoined(true);
   };
 
