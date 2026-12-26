@@ -3,6 +3,7 @@
 // redirects here. Numbers: ./unfinished-report.ts. Looks: ./unfinished-view.ts.
 //
 //   GET  /api/gift/unfinished             the page, or the sign-in form (readAsk: dates, tab, filters, sorting)
+//   GET  /api/gift/unfinished?view=bookings  the bookings clients made, and how (website, Acuity's page)
 //   GET  /api/gift/unfinished/download    the people as shown, as a spreadsheet (CSV)
 //   GET  /api/gift/unfinished/members     the members, and visits to the Join page (./members-view.ts)
 //   POST /api/gift/unfinished/contacted   ticks someone off, or puts them back
@@ -16,10 +17,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import albert400 from "../../infra/gift-assets/albert-400.ttf";
 import albert600 from "../../infra/gift-assets/albert-600.ttf";
-import { acuity, allUnfinished, getUnfinished, saveUnfinished } from "./services";
+import { acuity, allUnfinished, getUnfinished, madeKnown, saveUnfinished } from "./services";
 import { choosePassword, resetPassword, sendCode, signIn, type SignIn } from "./studio-signin";
-import { linkTo, readAsk, spreadsheet, studioReport, type Appointment } from "./unfinished-report";
-import { dashboard, document, enterPage, field, hidden, note, PATH } from "./unfinished-view";
+import { bookingList, linkTo, readAsk, spreadsheet, studioReport, type Appointment, type MadeBy } from "./unfinished-report";
+import { bookingsPage, dashboard, document, enterPage, field, hidden, note, PATH } from "./unfinished-view";
 import { inTab, membersPage, membersSheet, readDays, readTab } from "./members-view";
 import { joinReport, memberSessions, studioMembers } from "./membership";
 
@@ -102,12 +103,12 @@ async function enter(result: SignIn, email: string, retry: (error: string) => Re
 /* ───────────────────────────── Acuity ───────────────────────────── */
 
 let kept: { at: number; days: number; list: Appointment[] } | null = null;
-/** Acuity's bookings from the start of the period on, kept for a minute; null if it can't be reached. */
+/** Acuity's bookings from the start of the period on, cancelled ones too, kept for a minute; null if it can't be reached. */
 async function appointments(days: number): Promise<Appointment[] | null> {
   if (kept && kept.days >= days && Date.now() - kept.at < 60_000) return kept.list;
   const from = new Date(Date.now() - days * 864e5).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
   try {
-    const list = (await acuity(`appointments?minDate=${from}&max=5000&excludeForms=true`)) as unknown;
+    const list = (await acuity(`appointments?minDate=${from}&max=5000&excludeForms=true&showall=true`)) as unknown;
     if (!Array.isArray(list)) throw new Error("Acuity sent no list");
     kept = { at: Date.now(), days, list: list as Appointment[] };
     return kept.list;
@@ -115,6 +116,42 @@ async function appointments(days: number): Promise<Appointment[] | null> {
     console.error("unfinished, Acuity", e);
     return null;
   }
+}
+
+/** At most this many bookings are looked up each time the page opens (each is one call to Acuity); the rest the next time. */
+const LOOK_UP = 40;
+const MADE_DAYS = 400;
+let apiUser: string | null = null;
+/**
+ * Who made each booking: Acuity's list leaves out scheduledBy, so each booking is looked up once
+ * and remembered (made#<id>). No scheduledBy: the client, in Acuity's scheduler (the website's or
+ * Acuity's own page). The API's user: the website's server. Anyone else: the studio, in Acuity.
+ */
+async function madeBy(list: Appointment[], since: number): Promise<MadeBy> {
+  const made = await madeKnown().catch((e) => (console.error("unfinished, made#", e), new Map<string, string>()));
+  const todo = list.filter((a) => a.id && !made.has(String(a.id)) && Date.parse(a.datetimeCreated ?? "") >= since).slice(0, LOOK_UP);
+  if (!todo.length) return made;
+  try {
+    apiUser ??= String(((await acuity("me")) as { email?: string }).email ?? "").toLowerCase();
+  } catch {
+    apiUser = null;
+  }
+  for (let i = 0; i < todo.length; i += 4) {
+    await Promise.all(
+      todo.slice(i, i + 4).map(async (a) => {
+        try {
+          const one = (await acuity(`appointments/${a.id}`)) as { scheduledBy?: string | null };
+          const by = String(one.scheduledBy ?? "").trim().toLowerCase();
+          const who = !by ? "client" : apiUser && by === apiUser ? "website" : "studio";
+          made.set(String(a.id), who);
+          await saveUnfinished(`made#${a.id}`, { by: who, expires: seconds() + MADE_DAYS * 86_400 });
+        } catch (e) {
+          console.error("unfinished, who made", a.id, e);
+        }
+      }),
+    );
+  }
+  return made;
 }
 
 /* ───────────────────────────── routes ───────────────────────────── */
@@ -149,7 +186,10 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
     if (!me) return path ? go() : signInForm("", query.has("out") ? note("You’re signed out.", "good") : "");
     const ask = readAsk(query), now = Date.now();
     const [all, booked] = await Promise.all([allUnfinished(), appointments(ask.days)]);
-    const report = studioReport(all, now, ask.days, booked ?? []);
+    const made = await madeBy(booked ?? [], now - ask.days * 864e5);
+    if (path === "" && ask.view === "bookings")
+      return html(bookingsPage(bookingList(booked ?? [], made, all, now, ask.days), ask, { email: me.email, now, acuityDown: !booked }), "Bookings");
+    const report = studioReport(all, now, ask.days, booked ?? [], made);
     if (path === "") return html(dashboard(report, ask, { email: me.email, now, done: report.people.find((p) => p.id === query.get("done")), acuityDown: !booked }));
     const day = new Date(now).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
     return {

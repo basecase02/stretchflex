@@ -3,6 +3,7 @@
 #   bash scripts/deploy.sh              build + infra + upload
 #   bash scripts/deploy.sh --preview    build the server code and show what CloudFormation would change; changes nothing
 #   bash scripts/deploy.sh --site-only  build + upload (no CloudFormation change)
+#   bash scripts/deploy.sh --api-only   server code + infra only: the site's pages are not built or uploaded
 # Settings: STACK (default raymancini-stretchflex-prod), AWS_PROFILE (default basecase02),
 # and in infra/deploy.env: DOMAIN, CERT_ARN, ZONE_ID, WEB_DOMAIN, WEB_CERT_ARN.
 # Uses the AWS CLI only (cloudformation package + deploy), as scripts/deploy-test.sh does for the test copy.
@@ -20,7 +21,7 @@ MODE="${1:-}"
 
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 
-if [ "$MODE" != "--preview" ]; then
+if [ "$MODE" != "--preview" ] && [ "$MODE" != "--api-only" ]; then
   echo "==> Building pages"
   npx next build >/dev/null
   echo "==> Resizing images"
@@ -54,6 +55,7 @@ if [ "$MODE" != "--site-only" ]; then
   fi
   echo "==> Deploying stack $STACK"
   aws cloudformation deploy "${ARGS[@]}"
+  if [ "$MODE" = "--api-only" ]; then echo "==> Server code deployed; the site's pages were not built or uploaded"; exit 0; fi
 fi
 
 BUCKET_SITE=$(out SiteBucketName); DIST=$(out DistributionId)

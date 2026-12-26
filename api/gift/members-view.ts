@@ -12,8 +12,8 @@
 // are typed only in Acuity, which shares nothing until they pay.
 import type { JoinReport, MemberSessions, StudioMember } from "./membership";
 import { acuityTime, JOIN_STEPS, longDay } from "./membership";
-import { DAYS } from "./unfinished-report";
-import { chart, ENDS, esc, figures, icon, LOGO, PATH, views } from "./unfinished-view";
+import { DAYS, VIEWS, type View } from "./unfinished-report";
+import { chart, ENDS, esc, figures, icon, LOGO, PATH } from "./unfinished-view";
 
 export const MEMBER_TABS = { active: "Active", hold: "On hold", attention: "Needs you", ended: "Ended", all: "All" } as const;
 export type MemberTab = keyof typeof MEMBER_TABS;
@@ -146,6 +146,9 @@ function asks(list: StudioMember[]) {
   return items.length ? `<div class="asks">${items.join("")}</div>` : "";
 }
 
+/** The dashboard's page switch (views in ./unfinished-view.ts), as it shows on this page: Members is the page you are on. */
+const PAGES = `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${PATH}${v === "unfinished" ? "" : `?view=${v}`}">${VIEWS[v]}</a>`).join("")}<a href="${PATH}/members" aria-current="true">Members</a></nav>`;
+
 export function membersPage(all: StudioMember[], tab: MemberTab, o: { email: string; joins: JoinReport; days: number; sessions: Sessions }) {
   const r = o.joins;
   const active = all.filter((m) => m.status === "active" || m.status === "cancel-requested");
@@ -160,8 +163,8 @@ export function membersPage(all: StudioMember[], tab: MemberTab, o: { email: str
     ended: ["No memberships have ended", "Memberships that stop or are cancelled show here."],
     all: ["No members yet", "When someone joins a membership on the website, they show here straight away, and you get an email."],
   };
-  return `<header class="top"><div>${LOGO}${views("members")}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p>${list.length ? `<a href="${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
-<main><div class="head"><div><h1>Members</h1><p>${active.length ? `<b>${active.length} active member${active.length === 1 ? "" : "s"}</b>, <b>${money(weekly)}</b> a week.` : "No active members yet."} ${r.visits ? `<b>${percent(r.joined, r.visits)}%</b> of ${r.visits} visit${r.visits === 1 ? "" : "s"} to the Join page joined.` : ""} Checked with Acuity every morning.</p></div>
+  return `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p>${list.length ? `<a href="${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
+<main>${PAGES}<div class="head"><div><h1>Members</h1><p>${active.length ? `<b>${active.length} active member${active.length === 1 ? "" : "s"}</b>, <b>${money(weekly)}</b> a week.` : "No active members yet."} ${r.visits ? `<b>${percent(r.joined, r.visits)}%</b> of ${r.visits} visit${r.visits === 1 ? "" : "s"} to the Join page joined.` : ""} Checked with Acuity every morning.</p></div>
 <nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a href="${here(tab, d)}"${d === o.days ? ' aria-current="true"' : ""}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav></div>
 ${o.sessions ? "" : `<div class="asks"><p class="note bad">${icon("alert")}<span>Acuity couldn’t be reached just now, so members’ sessions and bookings aren’t shown. Everything else is up to date. Try again in a minute.</span></p></div>`}${asks(all)}
 ${journey(r)}

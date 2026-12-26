@@ -3,7 +3,7 @@
 // typeface and logo. Every control is a link or a form that works by itself;
 // SCRIPT, the only script the page allows, makes searching, filtering and
 // sorting instant.
-import { ASKS_DETAILS, DAYS, digits, findable, isEmail, linkTo, matches, nameOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, stepOf, STEPS, TABS, type Ask, type Person, type Report, type Sort, type Tab } from "./unfinished-report";
+import { ASKS_DETAILS, TRACKS_START, DAYS, digits, findable, findBooking, isEmail, linkTo, matches, nameOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, stepOf, STEPS, TABS, VIEWS, WHO, type Ask, type Booking, type Person, type Report, type Sort, type Tab, type View, type Who } from "./unfinished-report";
 
 export const PATH = "/api/gift/unfinished";
 export const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -62,30 +62,33 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:m
 th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inherit;text-decoration:none}th a:hover{color:var(--navy)}th .i{width:15px;height:15px;opacity:0;transition:transform .2s var(--ease),opacity .18s}th a:hover .i{opacity:.5}th[aria-sort]{color:var(--navy)}th[aria-sort] .i{opacity:1}th[aria-sort=descending] .i{transform:rotate(180deg)}
 .people td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule)}.people tbody tr{transition:background .18s}.people tbody tr:hover{background:var(--tint)}.people td:last-child,.people th:last-child{padding-right:0;text-align:right}
 .who{display:flex;align-items:center;gap:12px}.who b{display:block;overflow-wrap:anywhere}.line{display:flex;align-items:center;gap:2px;min-height:32px}.line a{overflow-wrap:anywhere}.line a:first-child{display:inline-flex;align-items:center;gap:8px}.line .i{width:17px;height:17px;color:var(--soft)}.line .icon .i{color:inherit}
-.dots{display:grid;grid-template-columns:repeat(4,26px);gap:3px;margin-bottom:6px}.dots i{height:6px;border-radius:3px;background:var(--rule)}.dots .on{background:var(--blue)}.dots .at{background:var(--red)}.at-name{display:block;font-weight:600;line-height:1.3}
+.dots{display:grid;grid-template-columns:repeat(var(--n,5),22px);gap:3px;margin-bottom:6px}.dots i{height:6px;border-radius:3px;background:var(--rule)}.dots .on{background:var(--blue)}.dots .at{background:var(--red)}.at-name{display:block;font-weight:600;line-height:1.3}
 .none{padding:40px 16px;text-align:center}.none p{max-width:48ch;margin:6px auto 0;color:var(--soft)}.none .btn{margin-top:16px}
 .two{display:grid;grid-template-columns:3fr 2fr;gap:20px;align-items:start}.two .panel{min-width:0}.figures td,.figures th{padding:11px 14px 11px 0;border-bottom:1px solid var(--rule)}.figures tr:last-child td{border:0}.figures .n{text-align:right;font-variant-numeric:tabular-nums}.figures td:last-child,.figures th:last-child{padding-right:0}.share{display:flex;align-items:center;gap:10px;justify-content:flex-end}.share i{flex:0 0 90px;height:8px;border-radius:4px;background:linear-gradient(var(--blue),var(--blue)) no-repeat left/calc(var(--p)*1%) 100%,var(--ground)}.share b{min-width:3ch;font-weight:400}
 .chart{position:relative;display:flex;align-items:stretch;gap:2px;height:170px;margin-top:26px;padding-right:30px;border-bottom:1px solid #8fa9bb}.chart .line-y{position:absolute;left:0;right:0;border-top:1px solid var(--rule);font-size:.8125rem;color:var(--soft)}.chart .line-y span{position:absolute;right:0;bottom:1px}
 .day{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;min-width:0;padding:0;border:0;background:none;font:inherit;color:inherit}.day:hover{background:var(--tint)}.day i{display:block;width:min(100%,22px);background:var(--blue)}.day .r{background:#b7cddf}.day i:first-of-type{border-radius:4px 4px 0 0}
 .day span{position:absolute;z-index:2;bottom:calc(100% - 34px);left:50%;translate:-50% 0;padding:8px 12px;border-radius:10px;background:var(--navy);color:#fff;font-size:.875rem;line-height:1.4;text-align:left;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}.day:hover span,.day:focus-visible span{opacity:1}.day.near-l span{left:0;translate:0}.day.near-r span{left:auto;right:0;translate:0}.ends{display:flex;justify-content:space-between;margin-top:6px;padding-right:30px}
+.views{display:flex;gap:4px;padding:4px;margin-bottom:22px;border-radius:24px;background:#fff;width:max-content}.views a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 20px;border-radius:20px;color:var(--navy);font-weight:600;text-decoration:none;transition:background .18s}.views a:hover{background:var(--ground)}.views a[aria-current]{background:var(--blue);color:#fff}
+.bk td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule);vertical-align:top}.bk tbody tr{transition:background .18s}.bk tbody tr:hover{background:var(--tint)}.bk td:last-child,.bk th:last-child{padding-right:0}.bk tr.off .what b{text-decoration:line-through;text-decoration-thickness:1px}
+.tag{display:inline-block;padding:2px 10px;border-radius:12px;background:var(--ground);color:var(--navy);font-size:.8125rem;font-weight:600;white-space:nowrap}.tag.web{background:var(--sky);color:var(--blue-deep)}.tag.off{background:#fdeeed;color:var(--red-ink)}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
 .note{display:flex;gap:10px;margin-top:20px;padding:13px 16px;border-radius:14px;background:#fff4e0;color:#6b4300}.note.bad{background:#fdeeed;color:#8c1d12}.note.good{background:#e4f4ea;color:#14552f}
 .toast{position:fixed;z-index:9;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:8px 8px 8px 18px;border-radius:28px;background:var(--navy);color:#fff;box-shadow:0 14px 36px -8px rgb(6 49 78/.5);animation:up .3s var(--ease)}.toast .btn{min-height:40px;background:rgb(255 255 255/.16)}.toast .btn:hover{background:rgb(255 255 255/.28)}@keyframes up{from{transform:translateY(14px)}}
 .enter{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100dvh;background:#fff}.enter .pic{background:var(--navy) url(/_img/images/team/stretchflex-team-reception-tall.jpg.1440.webp) 62% 60%/cover}.enter .side{display:grid;align-content:center;padding:40px 24px}.enter .in{width:100%;max-width:400px;margin:0 auto}.enter img{display:block;width:190px;height:auto;margin-bottom:44px}.enter h1+p{margin-top:8px;color:var(--soft)}
 .enter label{display:block;margin-top:18px;font-weight:600}.enter input{margin-top:6px;min-height:50px;font-weight:400}.enter .btn:not(.icon){width:100%;min-height:50px;border-radius:25px;margin-top:24px;font-size:1rem}.secret{position:relative;display:block}.secret .icon{position:absolute;right:7px;bottom:7px}.secret input{padding-right:50px}.enter .links{margin-top:20px}
 @media(max-width:1040px){.two{grid-template-columns:1fr;gap:0}main{padding:24px 16px 88px}.top>div{padding:8px 16px}.top img{width:128px}.me summary b{display:none}.panel{padding:20px 16px;border-radius:18px}.seg{width:100%}.seg a{flex:1;padding:0 8px}h1{font-size:1.65rem}
-.trip{grid-template-columns:1fr;margin-top:12px}.trip .where{grid-column:1;margin-top:10px;border:0;padding:0 12px}.leg{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 12px}.leg .bars{grid-column:1/-1;flex-direction:row-reverse;height:14px;margin:6px 0}.leg .bars i{height:100%!important;width:var(--s)}.leg .bars .l{border-radius:0 5px 5px 0}.leg .bars .only{border-radius:0 5px 5px 0}.leg .got{order:-1}.leg .name{order:-2}.trip .w1{order:1}.trip .s1,.trip .s2{order:2}.trip .w2{order:3}.trip .s3,.trip .s4{order:4}.trip .end{order:5}
-.pick{flex:1 1 140px}.only-phone{display:block}.people thead{display:none}.people,.people tbody,.people tr,.people td{display:block}.people tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.people tbody tr:hover{background:none}.people td{padding:0;border:0}.people td+td{margin-top:10px;padding-left:48px}.people td:last-child{text-align:left}.people .seen{display:none}.dots{grid-template-columns:repeat(4,1fr);max-width:190px}
+.trip{grid-template-columns:1fr;margin-top:12px}.trip .where{grid-column:1;margin-top:10px;border:0;padding:0 12px}.leg{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:10px 12px}.leg .bars{grid-column:1/-1;flex-direction:row-reverse;height:14px;margin:6px 0}.leg .bars i{height:100%!important;width:var(--s)}.leg .bars .l{border-radius:0 5px 5px 0}.leg .bars .only{border-radius:0 5px 5px 0}.leg .got{order:-1}.leg .name{order:-2}.trip .w1{order:1}.trip .s1,.trip .s2,.trip .s3,.trip .s4{order:2}.trip .w2{order:3}.trip .s5{order:4}.trip .end{order:5}
+.pick{flex:1 1 140px}.only-phone{display:block}.people thead{display:none}.people,.people tbody,.people tr,.people td{display:block}.people tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.people tbody tr:hover{background:none}.people td{padding:0;border:0}.people td+td{margin-top:10px;padding-left:48px}.people td:last-child{text-align:left}.people .seen{display:none}.dots{grid-template-columns:repeat(var(--n,5),1fr);max-width:200px}
+.bk thead{display:none}.bk,.bk tbody,.bk tr,.bk td{display:block}.bk tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.bk tbody tr:hover{background:none}.bk td{padding:0;border:0}.bk td+td{margin-top:8px;padding-left:48px}.views{width:100%}.views a{flex:1;justify-content:center}
 .enter{grid-template-columns:1fr}.enter .pic{display:none}.enter .side{align-content:start;padding-top:48px}.share i{display:none}.day i{width:100%}}
-@media(min-width:1041px){.people{table-layout:fixed}.people th:nth-child(1){width:17%}.people th:nth-child(2){width:25%}.people th:nth-child(3){width:20%}.people th:nth-child(4){width:13%}.people th:nth-child(5){width:10%}.leg{display:grid;grid-template:auto 1fr auto auto/52px 1fr;gap:0 14px}.leg .name{grid-column:1/-1}.leg .bars{grid-row:2/5;margin-bottom:4px}.leg .got{grid-area:3/2}.leg .went{grid-area:4/2}.leg .bars i{height:var(--s)}.who .ago{display:none}}
+@media(min-width:1041px){.bk{table-layout:fixed}.bk th:nth-child(1){width:30%}.bk th:nth-child(2){width:27%}.bk th:nth-child(3){width:18%}.people{table-layout:fixed}.people th:nth-child(1){width:17%}.people th:nth-child(2){width:25%}.people th:nth-child(3){width:20%}.people th:nth-child(4){width:13%}.people th:nth-child(5){width:10%}.leg{display:grid;grid-template:auto 1fr auto auto/52px 1fr;gap:0 14px}.leg .name{grid-column:1/-1}.leg .bars{grid-row:2/5;margin-bottom:4px}.leg .got{grid-area:3/2}.leg .went{grid-area:4/2}.leg .bars i{height:var(--s)}.who .ago{display:none}}
 @media(min-width:640px) and (max-width:1040px){.people tbody tr{display:grid;grid-template-columns:1.1fr 1.2fr auto;gap:10px 20px;align-items:start}.people tbody tr[hidden]{display:none}.people td+td{margin:0;padding:0}.people td:nth-child(3){grid-area:2/1;padding-left:48px}.people td:nth-child(4){grid-area:2/2}.people td:last-child{grid-area:1/3}}
-.views{display:flex;gap:4px;margin:0 auto 0 28px}.views a{display:grid;place-items:center;min-height:40px;padding:0 14px;border-radius:20px;color:var(--soft);text-decoration:none;white-space:nowrap;transition:background .18s}.views a:hover{background:var(--ground);color:var(--navy)}.views a[aria-current]{background:var(--ground);color:var(--navy);font-weight:600}
 .roster td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule);vertical-align:top}.roster tbody tr{transition:background .18s}.roster tbody tr:hover{background:var(--tint)}.roster td:last-child,.roster th:last-child{padding-right:0}.roster .code{font-variant-numeric:tabular-nums;letter-spacing:.04em}
 .badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:12px;background:var(--ground);font-size:.8125rem;font-weight:600;white-space:nowrap}.badge.active{background:#e4f4ea;color:#14552f}.badge.cancel-requested{background:#fff4e0;color:#6b4300}.badge.stopped{background:#fdeeed;color:#8c1d12}.badge.cancelled{color:var(--soft)}
 .meter{display:block;width:120px;height:6px;margin:7px 0 5px;border-radius:3px;background:var(--rule);overflow:hidden}.meter i{display:block;height:100%;background:var(--blue)}.meter.full i{background:#1b7a43}
 .asks{display:grid;gap:10px;margin-top:20px}.asks .note{margin:0}
-@media(max-width:1040px){.views{margin-left:12px}.views a{padding:0 10px;font-size:.9rem}.roster thead{display:none}.roster,.roster tbody,.roster tr,.roster td{display:block}.roster tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.roster tbody tr[hidden]{display:none}.roster tbody tr:hover{background:none}.roster td{padding:0;border:0}.roster td+td{margin-top:8px;padding-left:48px}}
-@media(max-width:560px){.top img{width:96px}.views{margin-left:8px;gap:0}.views a{padding:0 8px;font-size:.82rem}}
-@media(max-width:420px){.top>div{padding:8px 12px}.top img{width:84px}.views{margin-left:6px}.views a{padding:0 6px;font-size:.78rem}.me summary{gap:4px;padding:4px}.me summary>.i{display:none}}
+@media(max-width:1040px){.roster thead{display:none}.roster,.roster tbody,.roster tr,.roster td{display:block}.roster tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.roster tbody tr[hidden]{display:none}.roster tbody tr:hover{background:none}.roster td{padding:0;border:0}.roster td+td{margin-top:8px;padding-left:48px}}
+@media(max-width:560px){.views{width:auto}.views a{flex:1;justify-content:center;padding:0 8px}}
+@media(max-width:420px){.views a{padding:0 6px;font-size:.9rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 /** Runs on both pages. Keeps the address, the download and the forms in step with what is shown. */
@@ -112,7 +115,7 @@ if(list){
   list.hidden=!shown;$("#none").hidden=!!shown;$("#tools").hidden=!inTab&&!a.q;
   const f=a.q||a.step||a.session;$("#clear").hidden=!f;$("#wipe").hidden=!a.q;
   $("#count").textContent=f?"Showing "+shown+" of "+inTab:inTab+(inTab===1?" person":" people");
-  if(!shown){const n=$("#none");const why=a.step===1&&!a.q?"step":f&&inTab?"filter":a.tab;$$("[data-why]",n).forEach(e=>e.hidden=e.dataset.why!==why)}
+  if(!shown){const n=$("#none");const why=a.step&&a.step<=3&&!a.q?"step":f&&inTab?"filter":a.tab;$$("[data-why]",n).forEach(e=>e.hidden=e.dataset.why!==why)}
   $$("[data-tab-link]").forEach(l=>cur(l,l.dataset.tabLink===a.tab));$$("[data-step-link]").forEach(l=>cur(l,+l.dataset.stepLink===a.step));
   $$("th[data-sort]").forEach(t=>{if(t.dataset.sort===a.sort)t.setAttribute("aria-sort",a.dir==="up"?"ascending":"descending");else t.removeAttribute("aria-sort")});
   if(by)by.value=a.sort;ses.value=a.session;const u=url();history.replaceState(null,"",u);$$("[data-sheet]").forEach(l=>l.href="${PATH}/download"+u);$$("input[name=back]").forEach(i=>i.value=u);
@@ -125,8 +128,21 @@ if(list){
  $$("[data-tab-link]").forEach(l=>l.onclick=e=>{e.preventDefault();set({tab:l.dataset.tabLink})});
  $$("[data-step-link]").forEach(l=>l.onclick=e=>{e.preventDefault();const s=+l.dataset.stepLink;set({step:a.step===s?0:s});const t=$("#people").getBoundingClientRect().top;if(a.step&&t>innerHeight-240)$("#people").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})});
  $$("th[data-sort] a").forEach(l=>l.onclick=e=>{e.preventDefault();const s=l.parentNode.dataset.sort;set({sort:s,dir:s===a.sort?(a.dir==="up"?"down":"up"):start[s]})});
- $$("[data-copy]").forEach(b=>{if(!navigator.clipboard)return;b.hidden=false;b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy)}catch{return}const was=b.innerHTML;b.innerHTML=$("#tick").innerHTML;b.classList.add("done");$("#said").textContent="Copied";setTimeout(()=>{b.innerHTML=was;b.classList.remove("done");$("#said").textContent=""},1600)}});
  const toast=$(".toast");if(toast){let t=setTimeout(()=>toast.remove(),9000);toast.onmouseenter=toast.onfocusin=()=>clearTimeout(t)}
+ draw();
+}
+$$("[data-copy]").forEach(b=>{if(!navigator.clipboard)return;b.hidden=false;b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy)}catch{return}const was=b.innerHTML;b.innerHTML=$("#tick").innerHTML;b.classList.add("done");$("#said").textContent="Copied";setTimeout(()=>{b.innerHTML=was;b.classList.remove("done");$("#said").textContent=""},1600)}});
+const bk=$(".bk");
+if(bk){
+ const rows=$$("tbody tr",bk),q=$("#q"),who=$("#who");let a=JSON.parse(bk.dataset.ask);
+ const url=()=>{const p=new URLSearchParams({view:"bookings",days:a.days});if(a.who!=="online")p.set("who",a.who);if(a.q)p.set("q",a.q);return "?"+p};
+ const draw=()=>{
+  const words=a.q.toLowerCase().split(/\\s+/);let shown=0;
+  for(const r of rows){const d=r.dataset,ok=(a.who==="all"||d.who===a.who)&&words.every(w=>d.find.includes(w));r.hidden=!ok;shown+=ok}
+  bk.hidden=!shown;$("#none").hidden=!!shown;$("#wipe").hidden=!a.q;$("#count").textContent=shown+(shown===1?" booking":" bookings");who.value=a.who;
+  const u=url();history.replaceState(null,"",u);$$(".seg a").forEach(l=>{const p=new URLSearchParams(u.slice(1));p.set("days",l.dataset.days);l.href="?"+p})};
+ q.addEventListener("input",()=>{a={...a,q:q.value.trim()};draw()});q.form.addEventListener("submit",e=>e.preventDefault());
+ $("#wipe").onclick=()=>{q.value="";a={...a,q:""};draw();q.focus()};who.onchange=()=>{a={...a,who:who.value};draw()};
  draw();
 }`;
 
@@ -134,9 +150,6 @@ export const document = (nonce: string, body: string, title = "Unfinished bookin
   `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title>${title} | StretchFLEX</title><style>${STYLE}</style></head><body>${body}<script nonce="${nonce}">${SCRIPT}</script></body></html>`;
 
 export const LOGO = `<img src="/wp-content/uploads/2025/11/StretchFlex-logo.webp" width="1223" height="260" alt="StretchFLEX">`;
-/** The two studio pages, in the top bar. */
-export const views = (on: "unfinished" | "members") =>
-  `<nav class="views" aria-label="Studio pages"><a href="${PATH}"${on === "unfinished" ? ' aria-current="page"' : ""}>Unfinished bookings</a><a href="${PATH}/members"${on === "members" ? ' aria-current="page"' : ""}>Members</a></nav>`;
 export const hidden = (name: string, value: string) => `<input type="hidden" name="${name}" value="${esc(value)}">`;
 
 /* ───────────────────────────── signing in ───────────────────────────── */
@@ -165,6 +178,16 @@ const ago = (iso: string, now: number) => {
 const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
 const current = (on: boolean) => (on ? ' aria-current="true"' : "");
 
+const topBar = (email: string, sheet: string) =>
+  `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(email)}</b></p>${sheet ? `<a data-sheet href="${PATH}/download${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>`;
+/** Unfinished bookings, or the bookings made. Each starts afresh: no search carried across. */
+const views = (a: Ask) =>
+  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}${MEMBERS_LINK}</nav>`;
+/** The Members page (./members-view.ts) is the switch's third page. It has its own address, so it is a plain link here. */
+const MEMBERS_LINK = `<a href="${PATH}/members">Members</a>`;
+const dates = (a: Ask) =>
+  `<nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav>`;
+
 function personRow(p: Person, a: Ask, now: number, back: string) {
   const name = nameOf(p), s = sessionOf(p), at = stepOf(p), phone = p.phone ?? "", email = p.email ?? "";
   const dial = phone.replace(/[^\d+]/g, "");
@@ -176,7 +199,7 @@ function personRow(p: Person, a: Ask, now: number, back: string) {
 <td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name given")}</b><span class="soft small ago">${ago(p.updatedAt, now)}</span></span></div></td>
 <td>${email ? `<div class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your StretchFLEX booking")}">${icon("mail")}${esc(email)}</a>${copy("email", email)}` : esc(email)}</div>` : ""}${phone ? `<div class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${icon("phone")}${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</div>` : ""}${!email && !phone ? '<span class="soft">Not given</span>' : ""}</td>
 <td>${s ? `<b>${esc(s.name)}</b> <span class="soft">$${s.price}</span>` : '<span class="soft">Not chosen</span>'}${p.time ? `<br><span class="soft small">${esc(perth(p.time))}${gone ? " (now past)" : ""}</span>` : ""}</td>
-<td><span class="dots" aria-hidden="true">${STEPS.map((x) => `<i${x.step < at.step ? ' class="on"' : x.step === at.step ? ' class="at"' : ""}></i>`).join("")}</span><span class="at-name">${at.name}</span><span class="soft small">${at.where === "Acuity" ? "In Acuity" : "On your website"}${STEPS.some((x) => x.step === at.step) ? `, step ${STEPS.findIndex((x) => x.step === at.step) + 1} of ${STEPS.length}` : ""}</span></td>
+<td><span class="dots" style="--n:${STEPS.length}" aria-hidden="true">${STEPS.map((x) => `<i${x.step < at.step ? ' class="on"' : x.step === at.step ? ' class="at"' : ""}></i>`).join("")}</span><span class="at-name">${at.name}</span><span class="soft small">${at.where === "Acuity" ? "In Acuity" : "On your website"}${STEPS.some((x) => x.step === at.step) ? `, step ${STEPS.findIndex((x) => x.step === at.step) + 1} of ${STEPS.length}` : ""}</span></td>
 <td class="seen"><span title="${esc(perth(p.updatedAt))}">${ago(p.updatedAt, now)}</span></td>
 <td>${p.tab === "contact" || undo ? `<form method="post" action="${PATH}/contacted">${hidden("id", p.id)}${hidden("back", back)}${undo ? hidden("undo", "1") : ""}<button class="btn quiet" aria-label="${undo ? "Put back" : "Mark as contacted"}: ${esc(name)}">${icon(undo ? "undo" : "check")}${undo ? "Put back" : "Mark contacted"}</button></form>` : ""}</td></tr>`;
 }
@@ -188,8 +211,8 @@ function journey(r: Report, a: Ask) {
     return `<a class="leg s${step}" data-step-link="${step}" href="${linkTo(a, { step: a.step === step ? 0 : step })}#people"${current(a.step === step)} title="Show who left at ${name}"><span class="name">${name}</span><span class="bars" aria-hidden="true">${left ? `<i class="l" style="--s:${part(left)}%"></i>` : ""}${on ? `<i${left ? "" : ' class="only"'} style="--s:${part(on)}%"></i>` : ""}</span><span class="got"><b>${r.reached[i]}</b> got here</span><span class="went">${left ? `${left} left here` : "Nobody left here"}</span></a>`;
   });
   return `<section class="panel" aria-labelledby="trip"><div class="row"><h2 id="trip">Where people leave</h2><p class="key"><span><i></i>Carried on</span><span><i class="l"></i>Left here</span></p></div>
-<div class="trip" style="--cols:${STEPS.length + 1}"><span class="where w1" style="--span:${STEPS.filter((s) => s.where !== "Acuity").length}">On your website</span><span class="where w2">In Acuity</span><span class="w3"></span>${legs.join("")}<div class="leg end"><span class="name">Booked</span><span class="bars" aria-hidden="true">${r.booked ? `<i class="only" style="--s:${part(r.booked)}%"></i>` : ""}</span><span class="got"><b>${r.booked}</b> booked</span><span class="went">${percent(r.booked, r.visits)}% of visits</span></div></div>
-<p class="soft small" style="margin-top:14px">Tap a step to see who left there. Acuity doesn’t tell us when someone reaches Payment, so that one is worked out from its page changing and may be off by a few.</p></section>`;
+<div class="trip" style="--cols:${STEPS.length + 1}"><span class="where w1" style="--span:${STEPS.filter((s) => s.where !== "Acuity").length}">On your website</span><span class="where w2" style="--span:${STEPS.filter((s) => s.where === "Acuity").length}">In Acuity</span><span class="w3"></span>${legs.join("")}<div class="leg end"><span class="name">Booked</span><span class="bars" aria-hidden="true">${r.booked ? `<i class="only" style="--s:${part(r.booked)}%"></i>` : ""}</span><span class="got"><b>${r.booked}</b> booked</span><span class="went">${percent(r.booked, r.visits)}% of visits</span></div></div>
+<p class="soft small" style="margin-top:14px">Tap a step to see who left there. ${TRACKS_START ? "Male or female is asked for stretch sessions only; other sessions go straight to choosing a time." : "Choosing a time includes the male or female question on stretch sessions."} Payment is everyone who went on to pay in Acuity.</p></section>`;
 }
 
 /** How the chart and the tables name the end of a visit: a booking, or (Members page) a join. */
@@ -214,21 +237,60 @@ export function chart(r: Pick<Report, "columns" | "span">, w: Ends = ENDS.bookin
 export const figures = (title: string, head: string, rows: Report["sessions"], w: Ends = ENDS.booking) =>
   `<section class="panel"><h2>${title}</h2><table class="figures" style="margin-top:10px"><thead><tr><th>${head}</th><th class="n">Visits</th><th class="n">${w.done}</th><th class="n">Share ${w.did}</th></tr></thead><tbody>${rows.map((g) => `<tr><td>${esc(g.name)}</td><td class="n">${g.visits}</td><td class="n">${g.booked}</td><td><span class="share n"><i style="--p:${percent(g.booked, g.visits)}" aria-hidden="true"></i><b>${percent(g.booked, g.visits)}%</b></span></td></tr>`).join("")}</tbody></table></section>`;
 
+/** How a booking was paid for, in a few words. The code itself isn't shown. */
+const payment = (b: Booking) => {
+  const price = Number(b.price ?? 0), paid = Number(b.amountPaid ?? 0);
+  if (b.certificate) return "Gift or package code";
+  if (String(b.paid) === "yes") return paid ? `Paid $${paid.toLocaleString("en-AU")}` : "Paid";
+  return price ? `Not paid yet, $${price.toLocaleString("en-AU")}` : "Free";
+};
+
+function bookingRow(b: Booking, a: Ask, now: number) {
+  const name = nameOf(b), phone = b.phone ?? "", email = b.email ?? "", dial = phone.replace(/[^\d+]/g, "");
+  const shows = (a.who === "all" || b.who === a.who) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w));
+  const copy = (what: string, value: string) => `<button type="button" class="icon" data-copy="${esc(value)}" hidden aria-label="Copy ${what}" title="Copy ${what}">${icon("copy")}</button>`;
+  const therapist = b.calendar && !/^stretchflex/i.test(b.calendar) ? ` with ${esc(b.calendar)}` : "";
+  const how = b.how ? `<span class="tag${b.how === "Website" ? " web" : ""}">${b.how === "Acuity page" ? "Acuity’s page" : b.how}</span>` : '<span class="tag">Checking</span>';
+  return `<tr data-who="${b.who}" data-find="${esc(findBooking(b))}"${b.canceled ? ' class="off"' : ""}${shows ? "" : " hidden"}>
+<td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name")}</b>${email ? `<span class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}">${esc(email)}</a>${copy("email", email)}` : esc(email)}</span>` : ""}${phone ? `<span class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</span>` : ""}</span></div></td>
+<td class="what"><b>${esc(b.type ?? "")}</b><br><span class="soft small">${esc(perth(b.datetime ?? ""))}${therapist}</span></td>
+<td>${payment(b)}</td>
+<td><span class="tags">${how}${b.canceled ? '<span class="tag off">Cancelled</span>' : ""}</span><span class="soft small" title="${esc(perth(b.datetimeCreated ?? ""))}">Booked ${ago(b.datetimeCreated ?? "", now)}</span></td></tr>`;
+}
+
+export function bookingsPage(list: Booking[], a: Ask, o: { email: string; now: number; acuityDown: boolean }) {
+  const online = list.filter((b) => b.who === "online" && !b.canceled);
+  const site = online.filter((b) => b.how === "Website").length, page = online.filter((b) => b.how === "Acuity page").length;
+  const studio = list.filter((b) => b.who === "studio" && !b.canceled).length;
+  const shown = list.filter((b) => (a.who === "all" || b.who === a.who) && a.q.toLowerCase().split(/\s+/).every((w) => findBooking(b).includes(w))).length;
+  const period = a.days === 365 ? "the last year" : `the last ${a.days} days`;
+  return `${topBar(o.email, "")}
+<main>${views(a)}<div class="head"><div><h1>Bookings</h1><p>${online.length ? `<b>${count(online.length, "booking")}</b> made online in ${period}: ${site} on your website, ${page} on Acuity’s own page.` : `No bookings made online in ${period}.`} ${studio ? `You made ${count(studio, "booking")} in Acuity.` : ""}</p></div>${dates(a)}</div>
+${o.acuityDown ? note("We couldn’t reach Acuity just now. Please try again in a minute.", "") : ""}
+<section class="panel"><form class="tools" role="search">${hidden("view", "bookings")}${hidden("days", String(a.days))}<div class="find">${icon("search")}<label class="sr" for="q">Search</label><input id="q" name="q" type="search" value="${esc(a.q)}" placeholder="Search name, email, phone or session" autocomplete="off"><button type="button" class="icon" id="wipe" aria-label="Clear search"${a.q ? "" : " hidden"}>${icon("x")}</button></div>
+<div class="pick"><label class="sr" for="who">Show</label><select id="who" name="who">${(Object.keys(WHO) as Who[]).map((w) => `<option value="${w}"${w === a.who ? " selected" : ""}>${WHO[w]}</option>`).join("")}</select>${icon("down")}</div></form>
+<p class="showing soft small"><span id="count" aria-live="polite">${count(shown, "booking")}</span></p>
+<table class="bk" data-ask="${esc(JSON.stringify(a))}"${shown ? "" : " hidden"}><thead><tr><th>Client</th><th>Session</th><th>Payment</th><th>Booked</th></tr></thead><tbody>${list.map((b) => bookingRow(b, a, o.now)).join("")}</tbody></table>
+<div class="none" id="none"${shown ? " hidden" : ""}><h2>No bookings to show</h2><p>Bookings show here as soon as they’re made: on your website, on Acuity’s own page, or by you in Acuity. Cancelled ones stay, marked.</p></div>
+<p class="soft small" style="margin-top:16px">Newest first, by when they were booked. Your website means the client booked through the steps on stretchflex.au; Acuity’s page means they booked on Acuity’s own scheduling page.</p></section></main>
+<span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
+}
+
 export function dashboard(r: Report, a: Ask, o: { email: string; now: number; done?: Person; acuityDown: boolean }) {
   const back = linkTo(a), contact = r.count("contact"), inTab = r.count(a.tab);
   const rows = sortPeople(r.people, a);
   const shown = rows.filter((p) => matches(p, a)).length;
   const filtered = Boolean(a.q || a.step || a.session);
-  const why = a.step === 1 && !a.q ? "step" : filtered && inTab ? "filter" : a.tab;
+  const why = a.step && a.step <= 3 && !a.q ? "step" : filtered && inTab ? "filter" : a.tab;
   const most = r.left.indexOf(Math.max(...r.left));
   const tip = r.visits >= 10 && r.left[most] ? ` Most people leave at <b>${STEPS[most].name}</b>${STEPS[most].where === "Acuity" ? " in Acuity" : ""}.` : "";
   const says = (key: string, title: string, text: string, button = "") => `<div data-why="${key}"${why === key ? "" : " hidden"}><h2>${title}</h2><p>${text}</p>${button}</div>`;
   const clear = `<a class="btn quiet" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}">Clear search and filters</a>`;
   const undone = o.done && o.done.tab !== "contacted";
 
-  return `<header class="top"><div>${LOGO}${views("unfinished")}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p><a data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a><a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
-<main><div class="head"><div><h1>Unfinished bookings</h1><p>${contact ? `<b>${count(contact, "person", "people")} to contact</b>, worth <b>$${r.worth.toLocaleString("en-AU")}</b> if they all book.` : ASKS_DETAILS ? "Nobody to contact right now." : "No new names to contact: clients give their details only in Acuity, which shares nothing until they pay."} ${r.visits ? `<b>${percent(r.booked, r.visits)}%</b> of ${count(r.visits, "visit")} booked.${tip}` : ""}</p></div>
-<nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav></div>
+  return `${topBar(o.email, back)}
+<main>${views(a)}<div class="head"><div><h1>Unfinished bookings</h1><p>${contact ? `<b>${count(contact, "person", "people")} to contact</b>, worth <b>$${r.worth.toLocaleString("en-AU")}</b> if they all book.` : ASKS_DETAILS ? "Nobody to contact right now." : "No new names to contact: clients give their details only in Acuity, which shares nothing until they pay."} ${r.visits ? `<b>${percent(r.booked, r.visits)}%</b> of ${count(r.visits, "visit")} booked.${tip}` : ""}</p></div>
+${dates(a)}</div>
 ${o.acuityDown ? note("We couldn’t check Acuity just now, so some of these people may have booked since. Check Acuity before you call.", "") : ""}
 ${journey(r, a)}
 <section class="panel" id="people" style="scroll-margin-top:80px"><div class="row"><h2>People</h2><a class="btn" data-sheet href="${PATH}/download${back}">${icon("download")}Download spreadsheet</a></div>
@@ -238,7 +300,7 @@ ${journey(r, a)}
 <div class="pick only-phone"><label class="sr" for="by">Sort by</label><select id="by" name="sort">${(Object.keys(SORTS) as Sort[]).filter((s) => s !== "email").map((s) => `<option value="${s}"${s === a.sort ? " selected" : ""}>${s === "last" ? "Newest first" : `Sort: ${SORTS[s].toLowerCase()}`}</option>`).join("")}</select>${icon("down")}</div></form>
 <p class="showing soft small"><span id="count" aria-live="polite">${filtered ? `Showing ${shown} of ${inTab}` : count(inTab, "person", "people")}</span><a id="clear" data-clear href="${linkTo(a, { q: "", step: 0, session: "" })}"${filtered ? "" : " hidden"}>Clear search and filters</a></p>
 <table class="people" data-ask="${esc(JSON.stringify(a))}" data-start="${esc(JSON.stringify(START))}"${shown ? "" : " hidden"}><thead><tr>${(["name", "email", "booking", "step", "last"] as Sort[]).map((s) => `<th data-sort="${s}"${s === "last" ? ' class="seen"' : ""}${s === a.sort ? ` aria-sort="${a.dir === "up" ? "ascending" : "descending"}"` : ""}><a href="${linkTo(a, { sort: s, dir: s === a.sort ? (a.dir === "up" ? "down" : "up") : START[s] })}#people">${SORTS[s]}${icon("sort")}</a></th>`).join("")}<th><span class="sr">Action</span></th></tr></thead><tbody>${rows.map((p) => personRow(p, a, o.now, back)).join("")}</tbody></table>
-<div class="none" id="none"${shown ? " hidden" : ""}>${says("contact", "Nobody to contact", ASKS_DETAILS ? "People show here 30 minutes after they stop without booking." : "Clients now type their name and email only in Acuity, which keeps nothing until they pay, so people who leave have no details to show. The steps above still count every visit.")}${says("contacted", "Nobody marked as contacted yet", "When you’ve called or emailed someone, mark them and they move here.")}${says("later", "Nobody yet", "Someone who books after leaving, online, by phone or with you, moves here by itself. We check Acuity each time you open this page.")}${says("nameless", "Nobody here", "People who typed only a name show here. There’s no way to reach them.")}${says("step", "Nobody to show for this step", "People who leave while choosing a time haven’t typed a name, email or phone yet, so there’s nobody to contact.", clear)}${says("filter", "No match", "Nobody here matches your search and filters.", clear)}</div></section>
+<div class="none" id="none"${shown ? " hidden" : ""}>${says("contact", "Nobody to contact", ASKS_DETAILS ? "People show here 30 minutes after they stop without booking." : "Clients now type their name and email only in Acuity, which keeps nothing until they pay, so people who leave have no details to show. The steps above still count every visit.")}${says("contacted", "Nobody marked as contacted yet", "When you’ve called or emailed someone, mark them and they move here.")}${says("later", "Nobody yet", "Someone who books after leaving, online, by phone or with you, moves here by itself. We check Acuity each time you open this page.")}${says("nameless", "Nobody here", "People who typed only a name show here. There’s no way to reach them.")}${says("step", "Nobody to show for this step", "People who leave before typing their details haven’t given a name, email or phone, so there’s nobody to contact. They’re still counted above.", clear)}${says("filter", "No match", "Nobody here matches your search and filters.", clear)}</div></section>
 ${chart(r)}<div class="two">${figures("By session", "Session", r.sessions)}${figures("By device", "Device", r.devices)}</div></main>
 ${o.done ? `<div class="toast" role="status"><span>${esc(nameOf(o.done) || "Done")} ${undone ? "is back on your list" : "marked as contacted"}</span><form method="post" action="${PATH}/contacted">${hidden("id", o.done.id)}${hidden("back", back)}${undone ? "" : hidden("undo", "1")}<button class="btn">Undo</button></form></div>` : ""}
 <span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
