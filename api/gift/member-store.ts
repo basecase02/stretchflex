@@ -7,7 +7,8 @@
 //   a#<booking id>   a booking already checked for a code used by someone else
 //   login#<email>    a sign-in code emailed to a member, for 10 minutes
 //   s#<hash>         a signed-in member, for 30 days (only the key's hash is kept)
-//   j#<visit id>     a visit to the Join page: the membership, how far it got, the device (a year)
+//   j#<visit id>     a visit to the Join page: the membership, how far it got, the device, and the
+//                    name, phone and email typed there (a year)
 //
 // Rows with `expires` (seconds) delete themselves; member rows never do.
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -141,17 +142,25 @@ async function allOf<T>(kind: string): Promise<T[]> {
 /** Every member. */
 export const allMembers = () => allOf<Member>("member");
 
-/** A visit to the Join page (src/lib/join-visit.ts). No names: those are typed only in Acuity. */
+/** A visit to the Join page (src/lib/join-visit.ts), with the name, phone and email typed on its details step. */
 export type JoinVisit = {
   id: string;
   kind: "join";
   /** The plan's slug in PLANS. */
   plan: string;
-  /** How far it got: 1 the terms, 2 Acuity's "Add to cart", 3 Acuity's cart and payment. */
+  /** How far it got: 1 the terms, 2 the details, 3 Acuity's "Add to cart", 4 Acuity's cart and payment. */
   step: number;
   device: "phone" | "computer";
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string;
+  /** The page's count of what it has sent: the latest wins. */
+  n?: number;
   /** The Acuity order that paid, or "page" when the page heard it from the server. */
   joined?: string;
+  /** When the studio ticked them off as contacted ("" once put back). */
+  contacted?: string;
   startedAt: string;
   updatedAt: string;
   expires: number;
@@ -159,19 +168,50 @@ export type JoinVisit = {
 
 export const allJoins = () => allOf<JoinVisit>("join");
 
-/** Moves a visit on, only ever forward: a late or repeated request changes nothing. */
-export async function stepJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "updatedAt" | "expires">): Promise<boolean> {
+/** Saves a visit as the page has it now. The page sends the whole visit each time, so only the latest (`n`) is kept: a late or repeated request changes nothing. */
+export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "firstName" | "lastName" | "phone" | "email" | "updatedAt" | "expires">, n: number): Promise<boolean> {
   try {
     await db.send(
       new UpdateCommand({
         TableName: TABLE(),
         Key: { id },
-        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #u = :u, #e = :e, #b = if_not_exists(#b, :u)",
-        ConditionExpression: "attribute_not_exists(#s) OR #s < :s",
-        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#u": "updatedAt", "#e": "expires", "#b": "startedAt" },
-        ExpressionAttributeValues: { ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":u": v.updatedAt, ":e": v.expires },
+        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #fn = :fn, #ln = :ln, #ph = :ph, #em = :em, #u = :u, #e = :e, #n = :n, #b = if_not_exists(#b, :u)",
+        ConditionExpression: "attribute_not_exists(#n) OR #n < :n",
+        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#fn": "firstName", "#ln": "lastName", "#ph": "phone", "#em": "email", "#u": "updatedAt", "#e": "expires", "#n": "n", "#b": "startedAt" },
+        ExpressionAttributeValues: { ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":fn": v.firstName ?? "", ":ln": v.lastName ?? "", ":ph": v.phone ?? "", ":em": v.email ?? "", ":u": v.updatedAt, ":e": v.expires, ":n": n },
       }),
     );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
+/** Ticks a visit off as contacted (`at`), or puts it back (""). Only a visit to the Join page. */
+export async function contactedJoin(id: string, at: string): Promise<boolean> {
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: TABLE(),
+        Key: { id },
+        UpdateExpression: "SET #c = :c",
+        ConditionExpression: "#k = :k",
+        ExpressionAttributeNames: { "#c": "contacted", "#k": "kind" },
+        ExpressionAttributeValues: { ":c": at, ":k": "join" },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
+
+/** Deletes a visit and the details typed in it, for good (someone asked not to be contacted, or to be removed). Only a visit to the Join page. */
+export async function removeJoin(id: string): Promise<boolean> {
+  try {
+    await db.send(new DeleteCommand({ TableName: TABLE(), Key: { id }, ConditionExpression: "#k = :k", ExpressionAttributeNames: { "#k": "kind" }, ExpressionAttributeValues: { ":k": "join" } }));
     return true;
   } catch (e) {
     if ((e as Error).name === "ConditionalCheckFailedException") return false;

@@ -6,6 +6,7 @@
 //   GET  /api/gift/unfinished?view=bookings  the bookings clients made, and how (website, Acuity's page)
 //   GET  /api/gift/unfinished/download    the people as shown, as a spreadsheet (CSV)
 //   GET  /api/gift/unfinished/members     the members, and visits to the Join page (./members-view.ts)
+//   POST /api/gift/unfinished/members/lead  someone who didn't finish joining: contacted, put back, or deleted
 //   POST /api/gift/unfinished/contacted   ticks someone off, or puts them back
 //   GET  /api/gift/unfinished/forgot      …and POST signin, choose, forgot, reset, signout
 //   GET  /api/gift/unfinished/font-400, font-600
@@ -21,8 +22,8 @@ import { acuity, allUnfinished, getUnfinished, madeKnown, saveUnfinished } from 
 import { choosePassword, resetPassword, sendCode, signIn, type SignIn } from "./studio-signin";
 import { bookingList, linkTo, readAsk, spreadsheet, studioReport, type Appointment, type MadeBy } from "./unfinished-report";
 import { bookingsPage, dashboard, document, enterPage, field, hidden, note, PATH } from "./unfinished-view";
-import { inTab, membersPage, membersSheet, readDays, readTab } from "./members-view";
-import { joinReport, memberSessions, studioMembers } from "./membership";
+import { inTab, leadsSheet, membersPage, membersQuery, membersSheet, readDays, readLead, readTab } from "./members-view";
+import { contactedLead, joinReport, memberSessions, removeLead, studioMembers } from "./membership";
 
 const COOKIE = "sf_unfinished";
 const VIEW_DAYS = 7;
@@ -165,17 +166,27 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
     if (path === "/forgot") return forgotForm(me?.email);
     if (path === "/members" || path === "/members/download") {
       if (!me) return go();
-      const tab = readTab(query);
+      const tab = readTab(query), days = readDays(query), lead = readLead(query), now = Date.now();
       const all = await studioMembers();
+      const day = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+      // The people who typed their details on the Join page and left, as a spreadsheet: only when there is someone in it.
+      if (path === "/members/download" && query.get("list") === "joining") {
+        const joins = await joinReport(days, now, all);
+        if (!joins.count(lead)) return go(`/members${membersQuery(tab, days, lead)}#joining`);
+        return {
+          statusCode: 200,
+          headers: { ...HEADERS, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="stretchflex-unfinished-joins-${day}.csv"` },
+          body: leadsSheet(joins, lead),
+        };
+      }
       // Their sessions left this week and their bookings, live from Acuity (null if it can't be reached).
       const sessions = await memberSessions(all);
       if (path === "/members") {
-        const days = readDays(query);
-        return html(membersPage(all, tab, { email: me.email, joins: await joinReport(days), days, sessions }), "Members");
+        const joins = await joinReport(days, now, all);
+        return html(membersPage(all, tab, { email: me.email, joins, days, sessions, lead, now, done: joins.people.find((p) => p.id === query.get("done")), gone: query.has("gone") }), "Members");
       }
       // A download only when there is someone in it.
       if (!all.some((m) => inTab(m, tab))) return go(`/members?tab=${tab}`);
-      const day = new Date().toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
       return {
         statusCode: 200,
         headers: { ...HEADERS, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="stretchflex-members-${day}.csv"` },
@@ -223,6 +234,13 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
   if (path === "/signout") {
     if (me) await saveUnfinished(me.row, { expires: 0 });
     return go("?out=1", [cookie("", 0)]);
+  }
+  if (path === "/members/lead") {
+    if (!me) return go();
+    const id = body.get("id") ?? "", back = new URLSearchParams(body.get("back") ?? "");
+    const remove = Boolean(body.get("remove"));
+    const ok = remove ? await removeLead(id) : await contactedLead(id, Boolean(body.get("undo")));
+    return go(`/members${membersQuery(readTab(back), readDays(back), readLead(back))}${ok ? (remove ? "&gone=1" : `&done=${encodeURIComponent(id)}`) : ""}#joining`);
   }
   if (path === "/contacted") {
     if (!me) return go();

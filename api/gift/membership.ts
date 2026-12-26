@@ -26,6 +26,7 @@ import { letter, type Letter } from "./member-emails";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
 import { acuity, param, sendMail, underLimit } from "./services";
+import { digits, isEmail, isTest } from "./unfinished-report";
 
 /** The studio's inbox (STUDIO_EMAIL: Basecase's on a test copy of the site, as ./answers.ts). */
 const STUDIO = process.env.STUDIO_EMAIL || "info@stretchflex.au";
@@ -1142,15 +1143,18 @@ export async function memberSessions(members: Member[], now = Date.now()): Promi
 /* ───────────────────────────── visits to the Join page ───────────────────────────── */
 
 /**
- * The steps of joining, numbered as src/lib/join-visit.ts. Like the booking page
- * (./unfinished-report.ts), nobody's name is known before they pay: Acuity asks it.
- * `leg` is the place each takes in the dashboard's "Where people leave" (its CSS).
+ * The steps of joining, numbered as src/lib/join-visit.ts. As on the booking page
+ * (./unfinished-report.ts), the site asks the name, phone and email before Acuity, so people
+ * who stop before paying can be contacted. `leg` is the place each takes in the dashboard's
+ * "Where people leave" (its CSS: s1 to s4 on the website, s5 in Acuity).
  */
 export const JOIN_STEPS = [
   { step: 1, name: "Membership and terms", where: "Your website", leg: "s1" },
-  { step: 2, name: "Add to cart", where: "Acuity", leg: "s3" },
-  { step: 3, name: "Details and payment", where: "Acuity", leg: "s4" },
+  { step: 2, name: "Typing their details", where: "Your website", leg: "s2" },
+  { step: 3, name: "Add to cart", where: "Acuity", leg: "s5" },
+  { step: 4, name: "Payment", where: "Acuity", leg: "s5" },
 ] as const;
+export const joinStepOf = (r: { step: number }) => JOIN_STEPS.find((s) => s.step === r.step) ?? JOIN_STEPS[0];
 const VISIT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const VISIT_DAYS = 365;
 /** Someone this recent may still be joining. */
@@ -1158,8 +1162,9 @@ const QUIET_MINUTES = 30;
 
 /**
  * POST /api/gift/membership-visit, from the Join page:
- *   { id, plan, step, device }  how far a visit got (only ever forward)
- *   { id, joined }               it was paid for: Acuity's order id, or "page"
+ *   { id, n, plan, step, device, firstName, lastName, phone, email }  the visit as it is now: how far it got and what is typed (the latest `n` wins)
+ *   { id, joined }                                                     it was paid for: Acuity's order id, or "page"
+ * Nothing is read back here: the studio sees the list on its Members page, behind its sign-in.
  */
 export async function saveJoinVisit(raw: string): Promise<Result> {
   const input = readJson(raw);
@@ -1173,36 +1178,95 @@ export async function saveJoinVisit(raw: string): Promise<Result> {
     return ok();
   }
   const plan = PLANS.find((p) => p.slug === input.plan);
-  const step = Number(input.step);
-  if (!plan || !JOIN_STEPS.some((s) => s.step === step)) return bad(400, "Bad request");
-  await Store.stepJoin(`j#${id}`, { plan: plan.slug, step, device: input.device === "phone" ? "phone" : "computer", updatedAt: now, expires: seconds() + VISIT_DAYS * 86_400 });
+  const step = Number(input.step), n = Number(input.n);
+  if (!plan || !JOIN_STEPS.some((s) => s.step === step) || !Number.isSafeInteger(n) || n < 1) return bad(400, "Bad request");
+  // Details are asked at step 2: nothing typed is kept from a visit that never got there.
+  const typed = (v: unknown, max: number) => (step >= 2 ? text(v, max) : "");
+  await Store.saveJoin(
+    `j#${id}`,
+    {
+      plan: plan.slug,
+      step,
+      device: input.device === "phone" ? "phone" : "computer",
+      firstName: typed(input.firstName, 60),
+      lastName: typed(input.lastName, 60),
+      phone: typed(input.phone, 60),
+      email: typed(input.email, 120),
+      updatedAt: now,
+      expires: seconds() + VISIT_DAYS * 86_400,
+    },
+    n,
+  );
   return ok();
 }
 
-/** The numbers for the Members page: visits, where they stopped, by membership, by device and over time (shaped as the bookings report). */
-export async function joinReport(days: number, now = Date.now()) {
+export const LEAD_TABS = { contact: "To contact", contacted: "Contacted", later: "Joined since" } as const;
+export type LeadTab = keyof typeof LEAD_TABS;
+export type Lead = Store.JoinVisit & { tab: LeadTab };
+type Reach = { email?: string; phone?: string };
+const samePerson = (a: Reach, b: Reach) =>
+  Boolean((a.email && a.email.toLowerCase() === b.email?.toLowerCase()) || (digits(a.phone).length >= 8 && digits(a.phone) === digits(b.phone)));
+const canReach = (r: Reach) => isEmail(r.email) || digits(r.phone).length >= 8;
+/** The studio's own id for a visit, as the Members page's buttons send it back. */
+export const isVisitId = (id: string) => /^j#/.test(id) && VISIT.test(id.slice(2));
+
+/** Ticks someone off as contacted, or puts them back. */
+export const contactedLead = (id: string, undo: boolean) => (isVisitId(id) ? Store.contactedJoin(id, undo ? "" : new Date().toISOString()) : Promise.resolve(false));
+/** Deletes a visit and the details typed in it, for good. */
+export const removeLead = (id: string) => (isVisitId(id) ? Store.removeJoin(id) : Promise.resolve(false));
+
+/**
+ * The numbers for the Members page: visits, where they stopped, by membership, by device and over
+ * time (shaped as the bookings report), and the people who typed their details and left
+ * (as ./unfinished-report.ts lists its people): someone who comes back has several visits and only
+ * the latest counts; not listed once a visit of theirs joined; someone who is a member now, however
+ * they joined, is under "Joined since". Tests are left out of everything, as on the bookings pages.
+ */
+export async function joinReport(days: number, now = Date.now(), members: Pick<Member, "email" | "phone" | "plan" | "status" | "joinedAt">[] = []) {
   const since = now - days * DAY;
-  const visits = (await Store.allJoins()).filter(
-    (r) => Number(r.expires) * 1000 > now && Date.parse(r.updatedAt) >= since && (r.joined || now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000),
-  );
-  const joined = visits.filter((r) => r.joined).length;
-  const reached = JOIN_STEPS.map(({ step }) => visits.filter((r) => r.joined || r.step >= step).length);
+  const rows = (await Store.allJoins()).filter((r) => Number(r.expires) * 1000 > now && !isTest(r)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const quiet = (r: Store.JoinVisit) => now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000;
+  // Joined on this visit: the page said so, or a member with their email or phone joined that membership just then (the page's message never came).
+  const done = (r: Store.JoinVisit) =>
+    Boolean(r.joined) ||
+    members.some((m) => {
+      const gap = Date.parse(m.joinedAt) - Date.parse(r.updatedAt);
+      return m.plan === r.plan && samePerson(m, r) && gap >= -10 * 60_000 && gap <= 60 * 60_000;
+    });
+  const memberNow = (r: Store.JoinVisit) => members.some((m) => (m.status === "active" || m.status === "cancel-requested") && samePerson(m, r));
+
+  const people: Lead[] = [];
+  const seen: Store.JoinVisit[] = [];
+  for (const r of rows) {
+    const known = seen.some((s) => samePerson(s, r));
+    seen.push(r);
+    if (known || done(r) || !quiet(r) || Date.parse(r.updatedAt) < since || !canReach(r)) continue;
+    people.push({ ...r, tab: memberNow(r) ? "later" : r.contacted && r.contacted >= r.updatedAt ? "contacted" : "contact" });
+  }
+
+  const visits = rows.filter((r) => Date.parse(r.updatedAt) >= since && (done(r) || quiet(r)));
+  const joined = visits.filter(done).length;
+  const reached = JOIN_STEPS.map(({ step }) => visits.filter((r) => done(r) || r.step >= step).length);
   const left = reached.map((n, i) => n - (reached[i + 1] ?? joined));
   const group = (of: (r: Store.JoinVisit) => string) =>
     [...new Set(visits.map(of))]
       .filter(Boolean)
       .map((name) => {
         const mine = visits.filter((r) => of(r) === name);
-        return { name, visits: mine.length, booked: mine.filter((r) => r.joined).length };
+        return { name, visits: mine.length, booked: mine.filter(done).length };
       })
       .sort((a, b) => b.visits - a.visits);
   const span = days > 30 ? 7 : 1;
   const columns = Array.from({ length: Math.ceil(days / span) }, (_, i) => ({ from: now - (i + 1) * span * DAY, to: now - i * span * DAY, visits: 0, booked: 0 })).reverse();
   for (const r of visits) {
     const column = columns[columns.length - 1 - Math.floor((now - Date.parse(r.updatedAt)) / (span * DAY))];
-    if (column) (column.visits++, r.joined && column.booked++);
+    if (column) (column.visits++, done(r) && column.booked++);
   }
   return {
+    people,
+    count: (tab: LeadTab) => people.filter((p) => p.tab === tab).length,
+    /** What the people still to contact would pay each week between them. */
+    worth: people.filter((p) => p.tab === "contact").reduce((sum, r) => sum + (PLANS.find((p) => p.slug === r.plan)?.weekly ?? 0), 0),
     visits: visits.length,
     joined,
     reached,
