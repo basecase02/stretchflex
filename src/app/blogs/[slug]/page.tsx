@@ -73,6 +73,12 @@ export default async function PostPage({ params }: Props) {
             </li>
             <li>{post.minutes} min read</li>
           </ul>
+          {post.author ? (
+            <p className="post-hero__by">
+              By {post.author.href ? <Link href={post.author.href}>{post.author.name}</Link> : post.author.name}
+              {post.author.role ? `, ${post.author.role}` : ""}
+            </p>
+          ) : null}
         </div>
       </section>
 

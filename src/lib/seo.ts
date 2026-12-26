@@ -5,6 +5,7 @@ import dims from "@/content/image-dims.json";
 import { DESCRIPTIONS, PAGE_META } from "@/content/meta";
 import { brand } from "@/lib/brand";
 import { seo as deCompressionStackSeo } from "@/content/posts/de-compression-recovery-stack";
+import { seo as classesVsOneOnOneSeo } from "@/content/posts/stretching-classes-perth-vs-assisted-stretching";
 import { SITE_URL, SOCIAL } from "@/content/site";
 
 /**
@@ -35,6 +36,9 @@ export type SeoEntry = {
   published: string | null;
   modified: string | null;
   author: string | null;
+  /** A post's main topic and its tags, printed as article:section and article:tag (posts written for the new site). */
+  section?: string;
+  tags?: string[];
   /** Yoast's Twitter labels, e.g. ["Est. reading time", "3 minutes"]. */
   twitter: [string, string][];
   schema: object | null;
@@ -61,6 +65,7 @@ export const ROBOTS_INDEX = TEST_SITE ? "noindex, nofollow" : "index, follow, ma
 const entries: Record<string, SeoEntry> = {
   ...(seo as unknown as Record<string, SeoEntry>),
   "/blogs/de-compression-recovery-stack-20-minutes-to-switch-off": deCompressionStackSeo,
+  "/blogs/stretching-classes-perth-vs-assisted-stretching": classesVsOneOnOneSeo,
 };
 
 /* ───────── Real photos in place of the AI images ─────────

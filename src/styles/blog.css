@@ -230,6 +230,391 @@
   color: var(--navy);
 }
 
+/* ───────── Article: what a post written for this site can hold ─────────
+   The author's line under the title and, inside the text, a quick-answer box,
+   a comparison table, a price table, a photo, an offer box, an author note and
+   small print (first used by the stretching-classes guide, 26 December 2026).
+   Posts from WordPress use none of these and look as before. */
+
+.post-hero__by {
+  margin-top: 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--navy);
+}
+
+.post-hero__by a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+
+.post-hero__by a:hover {
+  color: var(--blue);
+}
+
+/* A heading reached by a link lands clear of the floating header. */
+.prose h2[id] {
+  scroll-margin-top: calc(var(--header-h) + var(--frame) + 24px);
+}
+
+/* Numbered steps carry the site's own red numbers, so the browser's are off. */
+.article .prose ol {
+  list-style: none;
+}
+
+/* The short answer, straight after the opening paragraphs. */
+.prose .post-quick {
+  margin-block: clamp(26px, 4vh, 40px);
+  padding: clamp(22px, 3.2vw, 36px);
+  border-radius: var(--r-card);
+  background: var(--navy);
+  color: var(--on-dark-soft);
+}
+
+.post-quick__label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.post-quick__label::after {
+  content: "";
+  flex: 1;
+  height: 1.5px;
+  background: rgb(255 255 255 / 0.2);
+}
+
+.prose .post-quick ul {
+  gap: 0.75em;
+  margin-top: 16px;
+}
+
+/* The two tables are real tables on every screen: white, the site's navy
+   header, hairlines between rows. The one-on-one column is tinted. */
+.prose table.post-cmp,
+.prose table.post-prices {
+  display: table;
+  width: 100%;
+  margin-top: 1.2em;
+  overflow: visible;
+  border-collapse: separate;
+  border-spacing: 0;
+  border-radius: 18px;
+  background: var(--white);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  table-layout: fixed;
+}
+
+.post-cmp th,
+.post-cmp td,
+.post-prices th,
+.post-prices td {
+  min-width: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: break-word;
+}
+
+.post-cmp tbody tr:last-child > *,
+.post-prices tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+/* What is being compared, and each session's name: the row's own heading. */
+.post-cmp tbody th,
+.post-prices tbody th {
+  background: transparent;
+  color: var(--navy);
+  font-size: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.post-cmp thead th,
+.post-prices thead th {
+  vertical-align: bottom;
+}
+
+.post-cmp .post-cmp__corner {
+  width: 27%;
+  border-bottom: 0;
+}
+
+.post-cmp thead th:first-of-type {
+  border-top-left-radius: 14px;
+}
+
+.post-cmp thead th.post-cmp__us {
+  background: var(--blue);
+}
+
+.post-cmp td.post-cmp__us {
+  background: var(--rose);
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.post-cmp tbody tr:last-child td.post-cmp__us {
+  border-bottom-right-radius: 18px;
+}
+
+.post-prices thead th:first-child {
+  width: 30%;
+  border-top-left-radius: 18px;
+}
+
+.post-prices thead th:last-child {
+  width: 36%;
+  border-top-right-radius: 18px;
+}
+
+.post-cmp thead th:last-child {
+  border-top-right-radius: 18px;
+}
+
+.post-prices td:nth-child(3) {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+/* A photo in the text. */
+.prose .post-pic {
+  margin-block: clamp(18px, 3vh, 28px);
+}
+
+.post-pic img {
+  display: block;
+  background: var(--sky);
+}
+
+/* The offer, after the questions. */
+.prose .post-offer {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-top: clamp(36px, 6vh, 56px);
+  padding: clamp(28px, 4.4vw, 48px) clamp(22px, 4vw, 44px);
+  border-radius: var(--r-card);
+  background: var(--navy);
+  color: var(--on-dark-soft);
+  text-align: center;
+}
+
+.prose .post-offer > * {
+  margin-top: 0;
+}
+
+.post-offer__title {
+  max-width: 16em;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: clamp(1.7rem, 1.1rem + 2.4vw, 2.7rem);
+  letter-spacing: 0.005em;
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+  color: var(--white);
+}
+
+.prose .post-offer a.btn {
+  min-height: 52px;
+  padding-inline: 28px;
+  color: var(--btn-fg);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.prose .post-offer a.btn:hover {
+  color: var(--btn-fg-hover);
+}
+
+.post-offer__go {
+  margin-left: 0.6em;
+}
+
+.post-offer__small {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.prose .post-offer__small a {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.prose .post-offer__small a:hover {
+  color: var(--white);
+}
+
+/* The web address breaks only after a slash; a phone number or an email never splits. */
+.post-offer__web span,
+.post-offer__small a {
+  white-space: nowrap;
+}
+
+/* Related reading, a closing line of links. */
+.prose .post-related {
+  margin-top: clamp(22px, 3.4vh, 32px);
+}
+
+/* Who wrote it. */
+.prose .post-author {
+  margin-top: clamp(26px, 4vh, 38px);
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--white);
+}
+
+.post-author__label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--red-deep);
+}
+
+.prose .post-author__label + p {
+  margin-top: 6px;
+  font-size: 0.95em;
+}
+
+.prose .post-fine {
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+@media (max-width: 639.98px) {
+  /* Phones. The comparison keeps its two columns under the two headings; each
+     thing compared sits over its pair of answers, so nothing is squeezed into
+     a third column and nothing scrolls sideways. */
+  .prose table.post-cmp,
+  .post-cmp thead,
+  .post-cmp tbody {
+    display: block;
+  }
+
+  .post-cmp tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .post-cmp thead .post-cmp__corner {
+    display: none;
+  }
+
+  .post-cmp th,
+  .post-cmp td {
+    padding: 10px 14px 14px;
+  }
+
+  .post-cmp thead th {
+    padding-block: 12px;
+  }
+
+  .post-cmp tbody th {
+    grid-column: 1 / -1;
+    padding: 14px 14px 0;
+    border-bottom: 0;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--red-deep);
+  }
+
+  .post-cmp td {
+    font-size: 0.92rem;
+  }
+
+  .post-cmp tbody tr:last-child td:first-of-type {
+    border-bottom-left-radius: 18px;
+  }
+
+  /* The price list keeps Session, Length and Price as columns; who each
+     session is ideal for goes on its own line under them, with its heading. */
+  .prose table.post-prices,
+  .post-prices thead,
+  .post-prices tbody {
+    display: block;
+  }
+
+  .post-prices tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 1.15fr);
+  }
+
+  .post-prices th,
+  .post-prices td {
+    padding: 12px 12px;
+  }
+
+  .post-prices thead th:first-child,
+  .post-prices thead th:last-child {
+    width: auto;
+  }
+
+  .post-prices thead th:nth-child(3) {
+    border-top-right-radius: 18px;
+  }
+
+  .post-prices thead th:nth-child(4) {
+    display: none;
+  }
+
+  .post-prices tbody th,
+  .post-prices tbody td {
+    border-bottom: 0;
+    padding-bottom: 4px;
+  }
+
+  .post-prices tbody td:nth-child(4) {
+    grid-column: 1 / -1;
+    padding-top: 0;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 0.88rem;
+  }
+
+  .post-prices tbody tr:last-child td:nth-child(4) {
+    border-bottom: 0;
+  }
+
+  .post-prices tbody td:nth-child(4)::before {
+    content: attr(data-label) ": ";
+    color: var(--navy);
+    font-weight: 700;
+  }
+
+  /* The offer's button runs the box's full width; when its label needs two
+     lines they are centred and the arrow stays with the last word. */
+  .prose .post-offer a.btn {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    padding: 16px 18px;
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
+  .post-offer__go {
+    margin-left: 0.35em;
+  }
+}
+
 .article__foot {
   display: flex;
   flex-wrap: wrap;

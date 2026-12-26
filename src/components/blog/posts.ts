@@ -1,5 +1,6 @@
 import data from "@/content/wp/posts.json";
 import { post as deCompressionStack } from "@/content/posts/de-compression-recovery-stack";
+import { post as classesVsOneOnOne } from "@/content/posts/stretching-classes-perth-vs-assisted-stretching";
 import { brand } from "@/lib/brand";
 import { MOVED } from "../../../redirects.mjs";
 
@@ -13,6 +14,8 @@ export type Post = {
   excerpt: string;
   minutes: number;
   image: { src: string; alt: string } | null;
+  /** Who wrote it, shown under the title: "By Ray Mancini, Co-founder of StretchFLEX". Posts from WordPress show none. */
+  author?: { name: string; role?: string; href?: string };
   html: string;
   jsonLd: object[];
 };
@@ -46,7 +49,7 @@ const asPrinted = (post: Post): Post => ({
 });
 
 /** Posts written for the new site (not in the WordPress snapshot). */
-const NEW_POSTS: Post[] = [deCompressionStack];
+const NEW_POSTS: Post[] = [deCompressionStack, classesVsOneOnOne];
 
 /** Every post, newest first, without the ones that now redirect. */
 export const POSTS = [...(data as Post[]), ...NEW_POSTS]
