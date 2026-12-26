@@ -1,7 +1,8 @@
 /*
- * Acuity → Advanced CSS, to go BELOW the rules of infra/acuity-advanced.css (those are not
- * changed). For Acuity's cart, where memberships are paid for. It is NOT in Acuity yet: adding
- * it is a change to the studio's Acuity settings, and needs the studio's yes.
+ * Acuity → Advanced CSS, BELOW the rules of infra/acuity-advanced.css (those are not
+ * changed). For Acuity's cart, where memberships are paid for. In Acuity since 26 December
+ * 2026: the two rules below sit at the end of the box, under one comment line that starts
+ * "Membership checkout only". To undo, delete from that line to the end and save.
  *
  * The website's Join page asks name, phone and email first and opens Acuity with them filled
  * in (src/components/pages/membership/membership-join.tsx). The booking rules above stop

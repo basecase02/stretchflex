@@ -100,6 +100,7 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 @media(max-width:1040px){.roster thead{display:none}.roster,.roster tbody,.roster tr,.roster td{display:block}.roster tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.roster tbody tr[hidden]{display:none}.roster tbody tr:hover{background:none}.roster td{padding:0;border:0}.roster td+td{margin-top:8px;padding-left:48px}}
 @media(max-width:560px){.views{width:auto}.views a{flex:1;justify-content:center;padding:0 8px}}
 @media(max-width:420px){.views a{padding:0 6px;font-size:.9rem}}
+@media(max-width:352px){.views{gap:2px}.views a{padding:0 3px;font-size:.8125rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 /** Runs on both pages. Keeps the address, the download and the forms in step with what is shown. */
