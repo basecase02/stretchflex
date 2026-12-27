@@ -3,7 +3,45 @@
    Built from the shared tokens; cards follow the inner-page tiles.
    ========================================================================== */
 
+/* ───────── The list's top: a short band with the page's heading, not a whole screen ───────── */
+
+/* All four of its classes are named: the shared tablet rule for a hero (two columns, most of a screen tall)
+   is written with a :has() beside it, and that makes it outrank a shorter selector. */
+.hero.hero--page.hero--solo.blog-hero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.blog-hero.hero--solo .hero__card {
+  gap: clamp(8px, 1.4vh, 14px);
+  padding-block: clamp(26px, 4.6vh, 48px);
+}
+
+.blog-hero.hero--solo .hero__kicker {
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2.1rem);
+}
+
+.blog-hero.hero--solo .hero__title {
+  max-width: none;
+  font-size: clamp(1.7rem, 1.1rem + 2.2vw, 3rem);
+}
+
+/* One line on wide screens; on phones the last two words drop to their own line. */
+@media (min-width: 900px) {
+  .blog-hero .hero__accent {
+    display: inline;
+  }
+}
+
 /* ───────── Search ───────── */
+
+/* A page link lands here (blog-index.tsx): clear of the floating header, with a little air. */
+.blog__finder {
+  scroll-margin-top: 8px;
+}
 
 .blog__finder {
   display: grid;

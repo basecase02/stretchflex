@@ -5,7 +5,9 @@ import { useDeferredValue, useId, useState, type FormEvent } from "react";
 import { PostCard } from "./post-card";
 import type { PostCard as Card } from "./posts";
 
-const pageHref = (n: number) => (n <= 1 ? "/blog" : `/blog/page/${n}`);
+/** Where a page link lands: the search bar, so the next page of posts is on screen at once, not the page's top. */
+export const SEARCH_ID = "blog-search";
+const pageHref = (n: number) => `${n <= 1 ? "/blog" : `/blog/page/${n}`}#${SEARCH_ID}`;
 
 /**
  * One page of the blog list (the newest post large on page 1), with page
@@ -29,7 +31,7 @@ export function BlogIndex({ posts, all, page, pageCount }: { posts: Card[]; all:
 
   return (
     <div className="blog">
-      <section className="blog__finder" aria-labelledby={headingId}>
+      <section className="blog__finder" id={SEARCH_ID} aria-labelledby={headingId}>
         <h2 className="display blog__finder-title" id={headingId}>
           Search articles
         </h2>
