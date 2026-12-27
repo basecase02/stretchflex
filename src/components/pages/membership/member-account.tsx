@@ -580,7 +580,8 @@ function Plan({ m, name, onBook }: { m: Membership; name: string; onBook: (sessi
             </ul>
             {m.weekEnds ? (
               <p className="macc__soft">
-                {m.status === "cancel-requested" ? `Your last week ends ${m.weekEnds}.` : `New sessions on ${m.weekEnds}, when your next payment is taken. Unused sessions don’t carry over.`}
+                {/* Asked to cancel inside the minimum term, with payments still to come: the weeks carry on, so this is not their last. */}
+                {m.status === "cancel-requested" && !(m.cancelAt && m.paymentsLeft) ? `Your last week ends ${m.weekEnds}.` : `New sessions on ${m.weekEnds}, when your next payment is taken. Unused sessions don’t carry over.`}
               </p>
             ) : null}
           </div>
