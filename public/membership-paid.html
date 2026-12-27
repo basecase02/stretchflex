@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Confirming your payment | StretchFLEX</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 24px;
+        background: #fff;
+        color: #4b5563;
+        font: 600 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        text-align: center;
+      }
+      a {
+        color: #1d4ed8;
+      }
+    </style>
+  </head>
+  <body>
+    <p id="say">Confirming your payment…</p>
+    <script>
+      /* Square's payment page comes here once a membership is paid for (api/gift/member-square.ts: redirect_url).
+         A page of its own, with none of the site around it, because it is first shown inside the checkout
+         window on the Join page (membership-join.tsx): the Join page is told, and takes over from there.
+         Opened as a whole page instead (Square opened full size): on to the Join page, which confirms it.
+         Square may add its own values to the address; however it joins them on, the membership and the
+         visit are found by their shape, and nothing else from the address is used. */
+      (function () {
+        var plan = (/[?&]plan=([a-z]{2,20})(?![a-z])/.exec(location.search) || [])[1] || "";
+        var paid = (/[?&]paid=([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})(?![0-9a-f])/.exec(location.search) || [])[1] || "";
+        var ok = Boolean(plan && paid);
+        var join = "/membership/join" + (ok ? "?plan=" + plan + "&paid=" + paid : "");
+        if (window.parent === window) return location.replace(join);
+        // Inside the checkout window: the page around it is told. The Join page is never opened in here.
+        var way = function () {
+          var a = document.createElement("a");
+          a.href = join;
+          a.target = "_top";
+          a.textContent = "Continue to your membership";
+          var say = document.getElementById("say");
+          say.textContent = "";
+          say.appendChild(a);
+        };
+        if (!ok) return way();
+        try {
+          window.parent.postMessage({ stretchflexPaid: paid, plan: plan }, location.origin);
+        } catch (e) {}
+        // The Join page swaps this window for its own "Confirming…" at once. If it is still here, a way on.
+        setTimeout(way, 8000);
+      })();
+    </script>
+    <noscript><p><a href="/membership/join" target="_top">Continue to your membership</a></p></noscript>
+  </body>
+</html>
