@@ -727,6 +727,11 @@ export function MembershipJoin() {
                             Loading secure checkout…
                           </p>
                         )}
+                        {/* Square's page is always 13px taller than the window it is given (seen on its own page, 27 December
+                            2026), so left to itself it scrolled inside the window by those 13px: a wheel or a finger over it
+                            moved that and not our page, which felt stuck. Told not to scroll, every wheel and swipe over it
+                            moves our page. The window is tall enough for the whole of Square's page (membership-join.css).
+                            (Editors mark "scrolling" as old. It stays: nothing else stops another site's page scrolling.) */}
                         <iframe
                           ref={payFrame}
                           className="mjoin__frame mjoin__frame--sq"
@@ -734,6 +739,7 @@ export function MembershipJoin() {
                           title={`Secure payment for your ${plan.name} membership`}
                           allow="payment"
                           loading="eager"
+                          scrolling="no"
                           onLoad={() => setPayLoaded(true)}
                         />
                       </div>

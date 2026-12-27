@@ -467,9 +467,12 @@
   border: 0;
 }
 
-/* Square's payment page in the same window. Unlike Acuity's, it doesn't report its height: measured on
-   Square's own page (27 December 2026) it is 1404px to 1502px tall at every width from 300px to 960px.
-   If Square adds a line (an error under a box), its page scrolls inside the window. */
+/* Square's payment page in the same window. Unlike Acuity's, it doesn't report its height, and it is told
+   not to scroll inside the window (so a wheel or a swipe over it moves our page): the window has to be as
+   tall as Square's page gets. Measured on Square's own page (27 December 2026) at every width the window
+   has, 304px to 920px: 1404px to 1502px, and 27px more with an error line under the card. Its Pay button
+   ends by 1201px and its last words 46px above its end, so a few lines more than that only cut into the
+   empty foot of Square's page. */
 .mjoin__frame--sq {
   height: 1540px;
 }
