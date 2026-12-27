@@ -1,0 +1,95 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  StretchFLEX (prod): is the website reachable from outside? Route 53 opens the home page every
+  30 seconds from three places in the world and an alarm emails AlertEmail when it stops answering.
+  The other StretchFLEX alarms count errors in requests that arrive; this one sees the case where
+  nothing arrives (the domain, its certificate or API Gateway is broken). In us-east-1 because
+  Route 53 reports only there, so it has a topic of its own.
+
+# Deploy in two steps, as with alerts-services.yaml (no "OK" email when the alarm is created):
+#
+#   aws cloudformation deploy --region us-east-1 \
+#     --stack-name raymancini-stretchflex-prod-alerts-uptime \
+#     --template-file infra/alerts-uptime.yaml --parameter-overrides OkEmails=no
+#
+# then, once the alarm shows OK, the same command with OkEmails=yes.
+# AWS emails AlertEmail a "Subscription Confirmation" when the stack is made. Nothing is sent to
+# that address from this topic until the link in that email is clicked.
+
+Parameters:
+  AlertEmail:
+    Type: String
+    Default: info@basecasetech.com.au
+  OkEmails:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: Email again when the alarm is back to normal. "no" only while the alarm is first created.
+  SiteHost:
+    Type: String
+    Default: stretchflex.au
+  SitePath:
+    Type: String
+    Default: /
+
+Conditions:
+  SendOk: !Equals [!Ref OkEmails, "yes"]
+
+Resources:
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: raymancini-stretchflex-prod-alerts-uptime
+      DisplayName: StretchFLEX alerts
+
+  AlertSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  # Healthy = the page answers 2xx or 3xx over HTTPS within a few seconds. Three regions is the
+  # fewest Route 53 allows; it keeps the extra requests to the page server low.
+  SiteCheck:
+    Type: AWS::Route53::HealthCheck
+    Properties:
+      HealthCheckConfig:
+        Type: HTTPS
+        FullyQualifiedDomainName: !Ref SiteHost
+        Port: 443
+        ResourcePath: !Ref SitePath
+        EnableSNI: true
+        RequestInterval: 30
+        FailureThreshold: 3
+        Regions: [ap-southeast-2, ap-southeast-1, us-west-2]
+      HealthCheckTags:
+        - { Key: Name, Value: !Sub "${SiteHost} website" }
+
+  SiteDownAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: website cannot be reached"
+      AlarmDescription: !Sub |-
+        WHAT FAILED: https://${SiteHost}${SitePath} didn't answer checks made from Sydney, Singapore and the US for two minutes.
+        SERVICE AFFECTED: whatever stands between a visitor and the page: the ${SiteHost} domain in Route 53, its security certificate, the API Gateway domain, or the page server (Lambda raymancini-stretchflex-prod-web).
+        IMPACT: visitors can't open the website, so nobody can book, buy a gift certificate or join.
+        WHAT TO DO: open https://${SiteHost} yourself. If it fails, check the other StretchFLEX alarms (page server, certificate, server limit), then Route 53 > Health checks for the reason each checker gives.
+      Namespace: AWS/Route53
+      MetricName: HealthCheckStatus
+      Dimensions: [{ Name: HealthCheckId, Value: !Ref SiteCheck }]
+      Statistic: Minimum
+      Period: 60
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: missing
+      AlarmActions: [!Ref AlertTopic]
+      OKActions: !If [SendOk, [!Ref AlertTopic], !Ref "AWS::NoValue"]
+
+Outputs:
+  AlertTopicArn:
+    Value: !Ref AlertTopic
+  HealthCheckId:
+    Value: !Ref SiteCheck

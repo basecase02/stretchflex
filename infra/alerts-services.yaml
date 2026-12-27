@@ -1,0 +1,388 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  StretchFLEX (prod) alerts for the services the first alerts stack (alerts.yaml) doesn't name:
+  the daily membership check, the database tables, the scheduled jobs, the website's security
+  certificate, the AWS limit on servers running at once, sign-ins to the studio's page and the
+  booking email server's address. A stack of its own: it emails through the first stack's topic
+  and changes nothing in the stacks it watches.
+
+# Deploy in two steps, so that creating the alarms doesn't send an "OK" email for each one
+# (a new alarm moves from "no data" to OK, and that move counts as "back to normal"):
+#
+#   aws cloudformation deploy --region ap-southeast-2 \
+#     --stack-name raymancini-stretchflex-prod-alerts-services \
+#     --template-file infra/alerts-services.yaml --parameter-overrides OkEmails=no
+#
+# then, once every alarm shows OK, the same command with OkEmails=yes. Later changes to an alarm
+# that already exists keep its state, so they can go straight in with OkEmails=yes.
+#
+# The membership check alarm counts an hour with no finished run as failing. Before the first
+# deploy, give its measurement one point so it doesn't start in alarm:
+#
+#   aws cloudwatch put-metric-data --region ap-southeast-2 --namespace StretchFLEX/prod \
+#     --metric-name MembersCheckRan --value 1
+
+Parameters:
+  AlertTopicArn:
+    Type: String
+    Default: arn:aws:sns:ap-southeast-2:638593101547:raymancini-stretchflex-prod-alerts
+    Description: The topic made by alerts.yaml. Its one subscriber is the alerts mailbox.
+  OkEmails:
+    Type: String
+    Default: "yes"
+    AllowedValues: ["yes", "no"]
+    Description: Email again when an alarm is back to normal. "no" only while the alarms are first created.
+  GiftFunction:
+    Type: String
+    Default: raymancini-stretchflex-prod-gift
+  GiftTable:
+    Type: String
+    Default: raymancini-stretchflex-prod-gifts
+  UnfinishedTable:
+    Type: String
+    Default: raymancini-stretchflex-prod-unfinished
+  ContactRateTable:
+    Type: String
+    Default: raymancini-stretchflex-prod-contact-rate
+  MembersTable:
+    Type: String
+    Default: raymancini-stretchflex-prod-members
+  WebCertificateArn:
+    Type: String
+    Default: arn:aws:acm:ap-southeast-2:638593101547:certificate/987ae241-6e5b-400d-afab-cb3ab420e835
+    Description: The certificate on the API Gateway domains stretchflex.au and www.stretchflex.au.
+  ConcurrencyWarnAt:
+    Type: Number
+    Default: 36
+    Description: Servers running at once, across the account, that sets off the alarm. The account's limit is 40.
+  StudioUserPool:
+    Type: String
+    Default: ap-southeast-2_6MJVgMloK
+  StudioUserPoolClient:
+    Type: String
+    Default: 39ooig5vifq5s0fsikci3e4edp
+  NotifyFunction:
+    Type: String
+    Default: raymancini-stretchflex-test-notify
+    Description: The live booking email server. "test" is only its name.
+  NotifyApiId:
+    Type: String
+    Default: omdtxil7o7
+  NotifyTable:
+    Type: String
+    Default: raymancini-stretchflex-test-notify
+
+Conditions:
+  SendOk: !Equals [!Ref OkEmails, "yes"]
+
+Resources:
+  # ── Memberships: the 9 am check ──────────────────────────────────────────────
+  # The check ends by logging one line, "<time>\t<request id>\tINFO\tmembers {...counts...}".
+  # Its error lines start "members:" (with a colon) at level ERROR, so they don't count here.
+  MembersCheckRan:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${GiftFunction}
+      FilterPattern: "[ts, rid, level=INFO, w1=members, ...]"
+      MetricTransformations:
+        - { MetricNamespace: StretchFLEX/prod, MetricName: MembersCheckRan, MetricValue: "1" }
+
+  # 26 hourly slots, all empty: a day with no finished run, plus two hours' grace. Counting by the
+  # hour (not one 24-hour slot) keeps it from alarming in the hour before each morning's run.
+  # FILL makes an empty hour a real 0, so "26 of 26" means exactly the last 26 hours.
+  # CloudWatch reads an alarm that looks back more than a day once an hour, not once a minute,
+  # so after it is created it shows "Insufficient data" for up to an hour.
+  MembersCheckAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: daily membership check stopped"
+      AlarmDescription: |-
+        WHAT FAILED: the daily membership check (9 am Perth time) hasn't finished a run in the last 26 hours.
+        SERVICE AFFECTED: EventBridge Scheduler (raymancini-stretchflex-prod-gift-members) and Lambda raymancini-stretchflex-prod-gift.
+        IMPACT: while it is stopped, a paid join that Acuity's message and the Join page both missed isn't picked up (no welcome email, not on the Members page), and a membership whose weekly payment failed or that was cancelled in Acuity isn't noticed.
+        WHAT TO DO: check the schedule is enabled in EventBridge Scheduler, then look in the logs (/aws/lambda/raymancini-stretchflex-prod-gift) for lines starting "members". To run the check by hand, invoke the Lambda with {"action":"members"}.
+      Metrics:
+        - Id: ran
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: StretchFLEX/prod, MetricName: MembersCheckRan }
+            Period: 3600
+            Stat: Sum
+        - Id: runs
+          Label: Finished runs in the hour
+          Expression: FILL(ran, 0)
+          ReturnData: true
+      EvaluationPeriods: 26
+      DatapointsToAlarm: 26
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+  # ── Database tables ──────────────────────────────────────────────────────────
+  DatabaseAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: database refusing requests"
+      AlarmDescription: |-
+        WHAT FAILED: AWS refused (throttled) a read or a write on one of the website's database tables.
+        SERVICE AFFECTED: DynamoDB tables raymancini-stretchflex-prod-gifts, -unfinished, -contact-rate and -members.
+        IMPACT: a booking step, a gift certificate, a membership step, the contact form or the studio's page may have failed or been slow. The servers try again a few times by themselves.
+        WHAT TO DO: open DynamoDB > Tables > each table > Monitor to see which one, and check the gift server's logs (/aws/lambda/raymancini-stretchflex-prod-gift) for errors at the same time. If it keeps happening, that table is getting far more traffic than usual.
+      Metrics:
+        - Id: giftsRead
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: ReadThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref GiftTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: giftsWrite
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: WriteThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref GiftTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: unfinishedRead
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: ReadThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref UnfinishedTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: unfinishedWrite
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: WriteThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref UnfinishedTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: contactRead
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: ReadThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref ContactRateTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: contactWrite
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: WriteThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref ContactRateTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: membersRead
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: ReadThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref MembersTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: membersWrite
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: WriteThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref MembersTable }] }
+            Period: 300
+            Stat: Sum
+        - Id: refused
+          Label: Reads and writes refused
+          Expression: FILL(giftsRead, 0) + FILL(giftsWrite, 0) + FILL(unfinishedRead, 0) + FILL(unfinishedWrite, 0) + FILL(contactRead, 0) + FILL(contactWrite, 0) + FILL(membersRead, 0) + FILL(membersWrite, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+  # ── Scheduled jobs ───────────────────────────────────────────────────────────
+  # The first stack's "scheduled checks stopped running" sees the every-minute check go quiet.
+  # This one sees the scheduler itself fail to start any job, the once-a-day ones included.
+  SchedulerAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: a scheduled job could not start (whole AWS account)"
+      AlarmDescription: |-
+        WHAT FAILED: EventBridge Scheduler couldn't start a scheduled job: the server it calls answered with an error, AWS throttled the call, or it gave up after its retries.
+        SERVICE AFFECTED: EventBridge Scheduler, default group, for the whole AWS account. StretchFLEX's are raymancini-stretchflex-prod-gift-unanswered (every minute), -gift-sweep (10 minutes), -gift-midnight, -gift-members (9 am) and the three raymancini-stretchflex-test-notify schedules (the live booking emails). Tribe's three schedules are in the same group.
+        IMPACT: a check didn't run when it was due. Which one decides what is late: booking emails, held times, gift deliveries or the membership check.
+        WHAT TO DO: open EventBridge Scheduler > Schedules, check each one is enabled and that the Lambda it calls still exists. The other StretchFLEX alarms usually say which part stopped.
+      Metrics:
+        - Id: targetErrors
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Scheduler, MetricName: TargetErrorCount, Dimensions: [{ Name: ScheduleGroup, Value: default }] }
+            Period: 300
+            Stat: Sum
+        - Id: targetThrottled
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Scheduler, MetricName: TargetErrorThrottledCount, Dimensions: [{ Name: ScheduleGroup, Value: default }] }
+            Period: 300
+            Stat: Sum
+        - Id: throttled
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Scheduler, MetricName: InvocationThrottleCount, Dimensions: [{ Name: ScheduleGroup, Value: default }] }
+            Period: 300
+            Stat: Sum
+        - Id: dropped
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Scheduler, MetricName: InvocationDroppedCount, Dimensions: [{ Name: ScheduleGroup, Value: default }] }
+            Period: 300
+            Stat: Sum
+        - Id: failed
+          Label: Jobs that could not start
+          Expression: FILL(targetErrors, 0) + FILL(targetThrottled, 0) + FILL(throttled, 0) + FILL(dropped, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+  # ── The website's security certificate ───────────────────────────────────────
+  CertificateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: website security certificate close to expiry"
+      AlarmDescription: |-
+        WHAT FAILED: the security certificate for stretchflex.au and www.stretchflex.au has 30 days or less left. AWS normally renews it by itself about 60 days before it ends, so this means the renewal isn't going through.
+        SERVICE AFFECTED: AWS Certificate Manager (Sydney), the certificate on the API Gateway domains stretchflex.au and www.stretchflex.au.
+        IMPACT: if it runs out, browsers show a security warning and the whole website stops opening.
+        WHAT TO DO: open Certificate Manager in Sydney, read the certificate's renewal status, and check that its two validation CNAME records are still in the stretchflex.au zone in Route 53.
+      Namespace: AWS/CertificateManager
+      MetricName: DaysToExpiry
+      Dimensions: [{ Name: CertificateArn, Value: !Ref WebCertificateArn }]
+      Statistic: Minimum
+      Period: 86400
+      EvaluationPeriods: 1
+      Threshold: 30
+      ComparisonOperator: LessThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+  # ── The AWS limit on servers running at once ─────────────────────────────────
+  # Measured 13 to 27 Dec 2026: the account peaked at 33 of its 40, and the StretchFLEX page
+  # server alone reached 32 (one visitor's page load asks for many files at once). No request
+  # was refused in that time.
+  ConcurrencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: servers close to the AWS limit (whole AWS account)"
+      AlarmDescription: !Sub |-
+        WHAT FAILED: ${ConcurrencyWarnAt} or more servers were running at the same moment. This AWS account may run 40 at once.
+        SERVICE AFFECTED: AWS Lambda for the whole account. StretchFLEX, the Ray Mancini shop, Tribe and the others share the one limit. The StretchFLEX page server (raymancini-stretchflex-prod-web) is the busiest: several visitors loading pages together can fill it.
+        IMPACT: at 40, AWS refuses new requests until others finish: pages may not load, and bookings, gift certificates or emails may fail.
+        WHAT TO DO: ask AWS for a higher limit in Service Quotas > AWS Lambda > Concurrent executions (it is free). Lambda > each function > Monitor shows which one was busy.
+      Namespace: AWS/Lambda
+      MetricName: ConcurrentExecutions
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: !Ref ConcurrencyWarnAt
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+  # ── Sign-ins to the studio's page ────────────────────────────────────────────
+  # Cognito reports 1 for a sign-in that worked and 0 for one that didn't, so the failures are
+  # the number of tries less their sum. Measured 13 to 27 Dec 2026: at most 3 in 15 minutes.
+  StudioSignInAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: many failed sign-ins to the studio's page"
+      AlarmDescription: !Sub |-
+        WHAT FAILED: 10 or more sign-ins to the studio's page failed within 15 minutes.
+        SERVICE AFFECTED: Cognito user pool ${StudioUserPool}, the sign-in for the studio's bookings and members pages (stretchflex.au/api/gift/unfinished).
+        IMPACT: someone may be guessing the password, or the studio can't get in. Those pages show clients' names, emails and phone numbers.
+        WHAT TO DO: ask the studio whether they were locked out. If it wasn't them, change the studio user's password in Cognito > User pools > the pool > Users.
+      Metrics:
+        - Id: tries
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Cognito
+              MetricName: SignInSuccesses
+              Dimensions: [{ Name: UserPool, Value: !Ref StudioUserPool }, { Name: UserPoolClient, Value: !Ref StudioUserPoolClient }]
+            Period: 900
+            Stat: SampleCount
+        - Id: worked
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: AWS/Cognito
+              MetricName: SignInSuccesses
+              Dimensions: [{ Name: UserPool, Value: !Ref StudioUserPool }, { Name: UserPoolClient, Value: !Ref StudioUserPoolClient }]
+            Period: 900
+            Stat: Sum
+        - Id: failed
+          Label: Failed sign-ins
+          Expression: FILL(tries, 0) - FILL(worked, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+  # ── The booking email server: the parts its own alarms don't watch ───────────
+  # notify.yaml has alarms for crashes, failed and bounced emails, the 10-minute check and the
+  # Acuity webhooks. This adds its public address, AWS holding it back, and its table. Two server
+  # errors in 30 minutes, to match that stack's own "crashed" alarm; one throttle is enough.
+  BookingEmailServerAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: "StretchFLEX: booking email server refusing requests"
+      AlarmDescription: !Sub |-
+        WHAT FAILED: the booking email server's address answered with server errors (2 or more in 30 minutes), or AWS held the server or its database table back (throttled).
+        SERVICE AFFECTED: API Gateway ${NotifyApiId}, Lambda ${NotifyFunction} and DynamoDB table ${NotifyTable}. These are the live booking emails; "test" is only in the name.
+        IMPACT: Acuity's messages about new, changed or cancelled bookings may not have been taken in, so a confirmation, reminder or cancellation email may be late. That system's 10-minute check picks up what was missed.
+        WHAT TO DO: open the logs (/aws/lambda/${NotifyFunction}) and read the "StretchFLEX test - ..." alarms, which say which part failed. If the "servers close to the AWS limit" alarm is also on, that is the cause.
+      Metrics:
+        - Id: serverErrors
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/ApiGateway, MetricName: 5xx, Dimensions: [{ Name: ApiId, Value: !Ref NotifyApiId }] }
+            Period: 1800
+            Stat: Sum
+        - Id: heldBack
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/Lambda, MetricName: Throttles, Dimensions: [{ Name: FunctionName, Value: !Ref NotifyFunction }] }
+            Period: 1800
+            Stat: Sum
+        - Id: tableRead
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: ReadThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref NotifyTable }] }
+            Period: 1800
+            Stat: Sum
+        - Id: tableWrite
+          ReturnData: false
+          MetricStat:
+            Metric: { Namespace: AWS/DynamoDB, MetricName: WriteThrottleEvents, Dimensions: [{ Name: TableName, Value: !Ref NotifyTable }] }
+            Period: 1800
+            Stat: Sum
+        - Id: failed
+          Label: Server errors (2 or more), or held back
+          Expression: IF(FILL(serverErrors, 0) >= 2, 1, 0) + FILL(heldBack, 0) + FILL(tableRead, 0) + FILL(tableWrite, 0)
+          ReturnData: true
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlertTopicArn]
+      OKActions: !If [SendOk, [!Ref AlertTopicArn], !Ref "AWS::NoValue"]
+
+Outputs:
+  Alarms:
+    Value: !Join
+      - ", "
+      - - !Ref MembersCheckAlarm
+        - !Ref DatabaseAlarm
+        - !Ref SchedulerAlarm
+        - !Ref CertificateAlarm
+        - !Ref ConcurrencyAlarm
+        - !Ref StudioSignInAlarm
+        - !Ref BookingEmailServerAlarm
