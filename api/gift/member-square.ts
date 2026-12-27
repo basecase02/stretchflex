@@ -115,20 +115,31 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
 
   const location = await squareLocation();
   // Square finds or makes its customer by the phone number, and wants it as +61…; one it won't take is left for the buyer to type there.
+  // The name, phone and email go with it, so Square's page opens with them filled in and asks only for the card
+  // (seen on Square's own page, 27 December 2026: the name boxes are filled from buyer_address).
+  // Paid, Square sends its page to /membership-paid (public/membership-paid.html), which hands over to the Join page.
   const body = (withPhone: boolean) => ({
     idempotency_key: withPhone ? key : `${key}-p`,
     quick_pay: { name: `StretchFLEX ${plan.name} membership, weekly`, price_money: { amount: Math.round(plan.weekly * 100), currency: "AUD" }, location_id: location },
-    checkout_options: { subscription_plan_id: variation, redirect_url: `${M.SITE()}/membership/join?plan=${plan.slug}&paid=${visit}`, ask_for_shipping_address: false, merchant_support_email: M.STUDIO },
-    pre_populated_data: { buyer_email: email, ...(withPhone ? { buyer_phone_number: phone } : {}) },
+    checkout_options: { subscription_plan_id: variation, redirect_url: `${M.SITE()}/membership-paid?plan=${plan.slug}&paid=${visit}`, ask_for_shipping_address: false, merchant_support_email: M.STUDIO },
+    pre_populated_data: { buyer_email: email, ...(withPhone ? { buyer_phone_number: phone } : {}), buyer_address: { first_name: firstName, last_name: lastName } },
     payment_note: `StretchFLEX ${plan.name} membership`,
   });
+  // Square checks the email address itself and refuses one it can't write to (seen with a made-up domain): theirs to put right, before they pay.
+  const badEmail = (e: unknown) => /invalid email/i.test(String((e as Error)?.message));
   let link: Record<string, any> | undefined;
   try {
     link = (await square("online-checkout/payment-links", body(/^\+\d{8,15}$/.test(phone)))).payment_link;
   } catch (e) {
+    if (badEmail(e)) return M.bad(400, "Check your email address.");
     if (!/^\+\d{8,15}$/.test(phone)) throw e;
     console.warn("member square: payment page without the phone number", String((e as Error).message));
-    link = (await square("online-checkout/payment-links", body(false))).payment_link;
+    try {
+      link = (await square("online-checkout/payment-links", body(false))).payment_link;
+    } catch (again) {
+      if (badEmail(again)) return M.bad(400, "Check your email address.");
+      throw again;
+    }
   }
   if (!link?.url || !link.order_id) throw new Error("Square made no payment page");
   // The details changed since this visit's last payment page: that page is taken down so it can't be paid as
@@ -144,7 +155,9 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
     linkId: String(link.id ?? ""),
     orderId: String(link.order_id),
     ...(before ? { orders: [before.orderId, ...(before.orders ?? [])].slice(0, 5) } : {}),
-    url: String(link.url),
+    // The page itself (long_url), not the short link that hops to it: the Join page shows it in a frame, and the
+    // short link's hop says it may not be framed.
+    url: String(link.long_url || link.url),
     key,
     firstName,
     lastName,
@@ -426,7 +439,8 @@ const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  * made under the membership's weekly package, so it holds that week's sessions and runs out when the
  * package says (a week). Only its id in Acuity is kept here, never the code, as for every member.
  *
- * To prove with Acuity itself: that a code made this way gets the package's end date.
+ * Seen with Acuity itself (27 December 2026, a test code under the Revive weekly package, then deleted):
+ * a code made this way holds the package's sessions and ends 7 days on, and Acuity takes our own letters.
  */
 async function newCode(m: Member): Promise<Pick<Member, "certId" | "codeFor"> & { certIds: number[] }> {
   const plan = M.planOf(m);

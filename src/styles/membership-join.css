@@ -467,6 +467,30 @@
   border: 0;
 }
 
+/* Square's payment page in the same window. Unlike Acuity's, it doesn't report its height: measured on
+   Square's own page (27 December 2026) it is 1404px to 1502px tall at every width from 300px to 960px.
+   If Square adds a line (an error under a box), its page scrolls inside the window. */
+.mjoin__frame--sq {
+  height: 1540px;
+}
+
+/* Under the window: the same page at full size, for a browser that won't show it inside another page. */
+.mjoin__sq-other {
+  margin: 0;
+  padding: 12px 16px 16px;
+  color: var(--ink-soft);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.mjoin__sq-other a {
+  color: var(--navy);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Over the top left of Acuity's cart: its link back to its own list of products. A white patch on its
    white row, clear of the row's heading ("Your cart") in the middle. */
 .mjoin__cover {
