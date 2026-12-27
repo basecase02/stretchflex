@@ -1,0 +1,922 @@
+// Memberships whose weekly payment is taken by a Square subscription: new joins, when MEMBER_BILLING=square.
+// Until this every membership was a subscription in Acuity (./membership.ts), and Acuity has no API to
+// pause or cancel one, so the studio did both by hand. Square has. So for these members:
+//
+//   Square   takes the card on its own payment page (a payment link for the membership's weekly plan),
+//            charges it every week, and is told from here to pause (a hold) or to cancel.
+//   Acuity   is the booking system only. Each paid week the member gets a new code there, made under a
+//            package that holds that week's sessions and runs out after a week (set on the package in
+//            Acuity). No code is made for a week that isn't paid, is on hold or comes after the end, so
+//            nothing can be booked then.
+//
+//   POST /api/gift/membership-checkout   { id, plan, firstName, lastName, phone, email, gender } → { url }
+//   POST /api/gift/square-hook           Square's webhooks (signed): a weekly payment, a subscription changed
+//   the 10-minute sweep                  payment pages paid for whose buyer never came back to the Join page
+//   the morning check                    every one of these members is read from Square again (syncMember)
+//
+// Square is the only source of what was paid. A webhook only says "look at this member again": what is
+// kept comes from reading the subscription and its invoices, so a webhook sent twice, late or never
+// changes nothing (the morning check reads them all the same).
+//
+// Not yet proven against Square itself (only against a stand-in): see the notes marked "To prove".
+import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
+import { BOOKABLE } from "../../src/content/site";
+import * as M from "./membership";
+import * as Store from "./member-store";
+import type { Checkout, Member } from "./member-store";
+import { acuity, param, square, squareLocation } from "./services";
+
+type Result = M.Result;
+
+/* ───────────────────────────── settings ───────────────────────────── */
+
+const settings = (name: string): Record<string, unknown> => {
+  try {
+    const v = JSON.parse(process.env[name] || "{}");
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+/** New memberships are paid on Square. Anything else: the Join page pays in Acuity, as before. */
+export const squareOn = () => process.env.MEMBER_BILLING === "square";
+/** A membership's weekly plan in Square (SQUARE_MEMBER_PLANS: { "revive": "<plan variation id>", … }). */
+const variationOf = (plan: Plan) => String(settings("SQUARE_MEMBER_PLANS")[plan.slug] ?? "");
+/** The package in Acuity a week's code is made under (MEMBER_WEEK_PRODUCTS: { "revive": 123, … }): that week's sessions, running out after a week. */
+export const weekProductOf = (plan: Plan) => Number(settings("MEMBER_WEEK_PRODUCTS")[plan.slug]) || 0;
+/** The membership a weekly code's package belongs to. */
+export const planOfWeekProduct = (product: number) => (product > 0 ? PLANS.find((p) => weekProductOf(p) === product) : undefined);
+
+/** A hold is whole weeks here: Square pauses by billing cycles, a week each. (The terms allow up to 30 days.) */
+export const HOLD_WEEKS = [7, 14, 21, 28];
+const VISIT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const CHECKOUT_DAYS = 14;
+const MINUTE = 60_000;
+
+/* ───────────────────────────── Square, as it is read here ───────────────────────────── */
+
+type Action = { id?: string; type?: string; effective_date?: string };
+type Sub = { id: string; status?: string; customer_id?: string; plan_variation_id?: string; start_date?: string; charged_through_date?: string; canceled_date?: string; invoice_ids?: string[]; created_at?: string; actions?: Action[] };
+type Invoice = { id?: string; status?: string; subscription_id?: string; payment_requests?: { due_date?: string }[]; sale_or_service_date?: string; scheduled_at?: string; created_at?: string };
+
+const isDay = (v: unknown): v is string => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ""));
+/** Over for good in Square. */
+const ENDED = /^(CANCELED|DEACTIVATED|COMPLETED)$/;
+const readSub = async (id: string) => (await square(`subscriptions/${encodeURIComponent(id)}?include=actions`)).subscription as Sub | undefined;
+const readInvoice = async (id: string) => (await square(`invoices/${encodeURIComponent(id)}`)).invoice as Invoice | undefined;
+/** The day an invoice's payment was due (the first day of the week it pays for), as a Perth date. */
+const dueDay = (inv?: Invoice) => {
+  const due = inv?.payment_requests?.[0]?.due_date ?? inv?.sale_or_service_date;
+  if (isDay(due)) return due;
+  const at = Date.parse(String(inv?.scheduled_at ?? inv?.created_at ?? ""));
+  return Number.isFinite(at) ? M.perthDay(at) : "";
+};
+/** As ./services.ts squareOrderPaid, on an order already read. */
+const orderPaid = (order?: Record<string, any>) => Boolean(order) && (order!.tenders?.length ?? 0) > 0 && (order!.net_amount_due_money?.amount ?? 0) === 0 && order!.state !== "CANCELED";
+const iso = (ms: number) => new Date(ms).toISOString();
+const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+/** The day the week paid for ends ("" if not known): the next payment is due then, unless a hold puts it off. */
+const payDayOf = (expiration: string) => M.payDay({ expiration });
+/** The day the next payment is due: the end of the paid week, or the day payments start again after a hold over that day. */
+const nextDue = (m: Pick<Member, "expiration" | "holdFrom" | "holdResume">) => {
+  const due = payDayOf(m.expiration);
+  return due && m.holdFrom && m.holdResume && due >= m.holdFrom && due < m.holdResume ? m.holdResume : due;
+};
+
+/* ───────────────────────────── the payment page ───────────────────────────── */
+
+/**
+ * The Join page, with the details typed and the terms agreed: Square's own payment page for this
+ * membership's weekly plan. Paying there saves the card with Square, starts the subscription and takes
+ * the first week. The card never comes here. Asked again with the same details, the same page is given.
+ * Square off (or no weekly plan set for this membership): { billing: "acuity" }, and the page pays in Acuity.
+ */
+export async function startCheckout(raw: string, now = Date.now()): Promise<Result> {
+  const input = M.readJson(raw);
+  const plan = PLANS.find((p) => p.slug === input.plan);
+  const visit = String(input.id ?? "");
+  if (!plan || !VISIT.test(visit)) return M.bad(400, "Bad request");
+  const variation = variationOf(plan);
+  if (!squareOn() || !variation || !weekProductOf(plan)) return M.ok({ billing: "acuity" });
+
+  const firstName = M.text(input.firstName, 60), lastName = M.text(input.lastName, 60);
+  const email = M.lower(input.email), phone = M.text(input.phone, 30);
+  if (!firstName || !lastName) return M.bad(400, "Please add your first and last name.");
+  if (!M.EMAIL.test(email)) return M.bad(400, "Check your email address.");
+  if (phone.replace(/\D/g, "").length < 8) return M.bad(400, "Check your phone number.");
+  const gender = M.isGender(input.gender) ? input.gender : "";
+
+  const had = await Store.getRow<Checkout>(`q#${visit}`);
+  // Paid already (a second tap after coming back): nothing more to pay.
+  if (had?.member) return M.ok({ paid: true });
+  const key = hash([visit, plan.slug, variation, firstName, lastName, email, phone].join("|")).slice(0, 40);
+  if (had?.kind === "checkout" && had.key === key && had.url) return M.ok({ url: had.url });
+
+  const location = await squareLocation();
+  // Square finds or makes its customer by the phone number, and wants it as +61…; one it won't take is left for the buyer to type there.
+  const body = (withPhone: boolean) => ({
+    idempotency_key: withPhone ? key : `${key}-p`,
+    quick_pay: { name: `StretchFLEX ${plan.name} membership, weekly`, price_money: { amount: Math.round(plan.weekly * 100), currency: "AUD" }, location_id: location },
+    checkout_options: { subscription_plan_id: variation, redirect_url: `${M.SITE()}/membership/join?plan=${plan.slug}&paid=${visit}`, ask_for_shipping_address: false, merchant_support_email: M.STUDIO },
+    pre_populated_data: { buyer_email: email, ...(withPhone ? { buyer_phone_number: phone } : {}) },
+    payment_note: `StretchFLEX ${plan.name} membership`,
+  });
+  let link: Record<string, any> | undefined;
+  try {
+    link = (await square("online-checkout/payment-links", body(/^\+\d{8,15}$/.test(phone)))).payment_link;
+  } catch (e) {
+    if (!/^\+\d{8,15}$/.test(phone)) throw e;
+    console.warn("member square: payment page without the phone number", String((e as Error).message));
+    link = (await square("online-checkout/payment-links", body(false))).payment_link;
+  }
+  if (!link?.url || !link.order_id) throw new Error("Square made no payment page");
+  // The details changed since this visit's last payment page: that page is taken down so it can't be paid as
+  // well, and its order is still looked at, in case it was paid in another tab first.
+  const before = had?.kind === "checkout" && had.orderId && had.orderId !== String(link.order_id) ? had : undefined;
+  if (before?.linkId && before.linkId !== String(link.id ?? ""))
+    await square(`online-checkout/payment-links/${encodeURIComponent(before.linkId)}`, undefined, "DELETE").catch((e) => console.warn("member square: an earlier payment page wasn't taken down", String((e as Error).message)));
+  const row: Checkout = {
+    id: `q#${visit}`,
+    kind: "checkout",
+    plan: plan.slug,
+    variation,
+    linkId: String(link.id ?? ""),
+    orderId: String(link.order_id),
+    ...(before ? { orders: [before.orderId, ...(before.orders ?? [])].slice(0, 5) } : {}),
+    url: String(link.url),
+    key,
+    firstName,
+    lastName,
+    email,
+    phone,
+    ...(gender ? { gender } : {}),
+    // When the visit first went to pay: a subscription older than this is never this visit's.
+    at: before?.at ?? iso(now),
+    expires: M.seconds() + CHECKOUT_DAYS * 86_400,
+  };
+  await Store.putRow(row);
+  return M.ok({ url: row.url });
+}
+
+/**
+ * Square's customer behind a paid payment page: the one on its order or on its payment. Only if Square names
+ * none there: whoever it has under the email or the phone number typed on the Join page.
+ */
+async function customersOf(q: Checkout, order: Record<string, any>): Promise<string[]> {
+  const ids = new Set<string>();
+  const add = (v: unknown) => void (typeof v === "string" && v && ids.add(v));
+  add(order.customer_id);
+  for (const t of order.tenders ?? []) add(t.customer_id);
+  for (const t of ids.size ? [] : (order.tenders ?? [])) {
+    const id = String(t.payment_id ?? t.id ?? "");
+    if (id) add((await square(`payments/${encodeURIComponent(id)}`).catch(() => ({}) as Record<string, any>)).payment?.customer_id);
+  }
+  if (!ids.size) {
+    const by = async (filter: Record<string, unknown>) => {
+      for (const c of (await square("customers/search", { limit: 10, query: { filter } })).customers ?? []) add(c.id);
+    };
+    await by({ email_address: { exact: q.email } });
+    if (/^\+\d{8,15}$/.test(q.phone)) await by({ phone_number: { exact: q.phone } });
+  }
+  return [...ids];
+}
+
+/** 12 digits made from a Square id: a member's own id here is "m#" and digits (as an Acuity code's id is, for the others). */
+const numberOf = (id: string) => String((parseInt(hash(id).slice(0, 12), 16) % 900_000_000_000) + 100_000_000_000);
+
+type Joining = Member & { told?: boolean; welcomed?: boolean; firstPaid?: string };
+
+/**
+ * A payment page that has been paid becomes a member, once, however often it is asked: the page
+ * asking as the buyer comes back, the sweep, a webhook. Only this visit's own payment page counts, and
+ * only once Square shows it paid in full: a subscription is never matched to a visit by a name, an
+ * email or a time alone. null: not paid yet, or Square hasn't made the subscription yet (it follows
+ * the payment by a moment).
+ *
+ * To prove with Square itself: that paying shows on the page's own order (as it does for the
+ * bookings paid on the site, ./booking.ts), and that the subscription is under that order's customer.
+ */
+async function settle(q: Checkout, now = Date.now()): Promise<Joining | null> {
+  if (q.member) return Store.getRow<Joining>(q.member);
+  const plan = PLANS.find((p) => p.slug === q.plan);
+  if (!plan) return null;
+  // This visit's payment pages: the one it has now, and any it had before its details were changed.
+  const pages = [q.orderId, ...(q.orders ?? [])];
+  const everyone = await Store.allMembers();
+  let m = everyone.find((x) => x.billing === "square" && pages.includes(String(x.squareOrder))) as Joining | undefined;
+  if (!m) {
+    let order: Record<string, any> | undefined;
+    for (const id of pages) {
+      const o = (await square(`orders/${encodeURIComponent(id)}`)).order as Record<string, any> | undefined;
+      if (orderPaid(o)) {
+        order = o;
+        break;
+      }
+    }
+    if (!order) return null;
+    const paidAt = Date.parse(q.paidAt || "") || now;
+    if (!q.paidAt) await Store.updateRow(q.id, { paidAt: iso(now) });
+    const customers = await customersOf(q, order);
+    const list = customers.length ? (((await square("subscriptions/search", { query: { filter: { customer_ids: customers, location_ids: [await squareLocation()] } } })).subscriptions ?? []) as Sub[]) : [];
+    const taken = new Set(everyone.map((x) => x.subId).filter(Boolean));
+    const began = Date.parse(q.at) - 10 * MINUTE;
+    const sub = list
+      .filter((s) => s.plan_variation_id === q.variation && !ENDED.test(String(s.status ?? "")) && !taken.has(s.id) && !(Date.parse(String(s.created_at ?? "")) < began))
+      .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))[0];
+    if (!sub) {
+      // Paid, and still no subscription ten minutes on: someone has to look (said once).
+      if (!q.warned && now - paidAt > 10 * MINUTE) {
+        await Store.updateRow(q.id, { warned: true });
+        console.error("member square: a membership was paid for on Square and no subscription was found", q.id, String(order.id ?? ""));
+      }
+      return null;
+    }
+
+    const joined = Math.min(now, Date.parse(String(sub.created_at ?? "")) || now);
+    // Paid until the day the next payment is due: the day after the one Square has charged through.
+    const next = isDay(sub.charged_through_date) ? M.addDays(sub.charged_through_date, 1) : M.addDays(isDay(sub.start_date) ? sub.start_date : M.perthDay(joined), 7);
+    const total = Number(order?.total_money?.amount);
+    const row: Joining = {
+      id: `m#${numberOf(sub.id)}`,
+      kind: "member",
+      billing: "square",
+      subId: sub.id,
+      customerId: String(sub.customer_id ?? customers[0]),
+      squareOrder: String(order.id ?? q.orderId),
+      // Whatever Square has invoiced by now is the first week's payment: counted as the one made today.
+      invoices: (sub.invoice_ids ?? []).slice(0, 40),
+      certId: 0,
+      orderId: 0,
+      product: weekProductOf(plan),
+      plan: plan.slug,
+      firstName: q.firstName,
+      lastName: q.lastName,
+      email: q.email,
+      phone: q.phone,
+      ...(M.isGender(q.gender) ? { gender: q.gender } : {}),
+      joinedAt: iso(joined),
+      minimumEnd: M.perthDay(joined + plan.weeks * M.WEEK),
+      weeks: plan.weeks,
+      weeksPaid: 1,
+      expiration: `${next} 23:59`,
+      status: "active",
+      updatedAt: iso(now),
+      told: false,
+      welcomed: false,
+      firstPaid: M.money(Number.isFinite(total) && total > 0 ? total / 100 : plan.weekly),
+    };
+    const made = await Store.putNew(row);
+    m = made ? row : ((await Store.getRow<Joining>(row.id)) ?? undefined);
+    if (!m || m.subId !== sub.id) throw new Error(`member square: ${row.id} is another membership's`);
+  }
+  await Store.updateRow(q.id, { member: m.id });
+  await Store.joinedVisit(`j#${q.id.slice(2)}`, "page", iso(now)).catch(() => {});
+  // Their code and the two emails: each once. One that fails now is done by the sweep.
+  await finishJoin(m, now).catch((e) => console.error("member square: joining", m!.id, e));
+  return m;
+}
+
+/** A new member's first code, their welcome and the studio's email: each once, in that order. */
+async function finishJoin(m: Joining, now = Date.now()) {
+  const plan = M.planOf(m);
+  if (!plan) return;
+  if (!m.codeFor) {
+    try {
+      const coded = await newCode(m);
+      await Store.updateRow(m.id, coded);
+      Object.assign(m, coded);
+    } catch (e) {
+      // They have paid and are a member: the welcome still goes, and the code is made at the next look.
+      console.error("member square: code", m.id, e);
+    }
+  }
+  const hasEmail = M.EMAIL.test(m.email);
+  if (!m.welcomed) {
+    if (hasEmail) await welcome(m, plan);
+    await Store.updateRow(m.id, { welcomed: true });
+    m.welcomed = true;
+  }
+  if (!m.told) {
+    const again = (await Store.allMembers()).filter((x) => x.id !== m.id && x.email === m.email && M.isLive(x));
+    const name = M.nameOf(m);
+    await M.tellStudio(
+      `New member: ${plan.name}, ${name || m.email}`,
+      {
+        title: `New ${plan.name} member`,
+        intro: `${
+          again.length
+            ? `${name || "Someone"} has joined ${plan.name}. They are already a member (${again.map((x) => M.planOf(x)?.name ?? x.plan).join(", ")}), so check they meant to join twice.`
+            : `${name || "Someone"} has joined ${plan.name} online${m.firstPaid ? ` and paid ${m.firstPaid} today` : ""}.`
+        } ${hasEmail ? "We’ve emailed them how the membership works." : "There’s no email for them, so please tell them how to book yourself."}`,
+        rows: M.memberRows(m),
+        after: ["Square bills them every week until the membership is cancelled. Their sessions reset each week."],
+        buttons: [[`${M.SITE()}/api/gift/unfinished/members`, "See your members"]],
+      },
+      m.email,
+    );
+    await Store.updateRow(m.id, { told: true, updatedAt: iso(now) });
+    m.told = true;
+  }
+}
+
+/** The welcome: as ./membership.ts sends it, without a code to keep (these members' codes change every week, and booking on their member page needs none). */
+async function welcome(m: Joining, plan: Plan) {
+  const until = M.acuityTime(m.expiration);
+  const each = plan.sessions.map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`).join(", ");
+  const book = plan.sessions[0] ? `${MEMBER_PAGE}?book=${plan.sessions[0].id}` : MEMBER_PAGE;
+  await M.tellMember(m.email, `Welcome to StretchFLEX ${plan.name}`, {
+    title: m.firstName ? `Welcome to ${plan.name}, ${m.firstName}.` : `Welcome to ${plan.name}.`,
+    intro: `Your ${plan.name} membership has started. To book, sign in to your member page with this email and pick a time: nothing more to pay and no code to type.`,
+    rows: [
+      ["Membership", `${plan.name}, ${plan.price} a week`],
+      ["Each week", each],
+      ["Paid today", m.firstPaid ?? ""],
+      ["Next payment", Number.isFinite(until) ? M.longDay(until) : ""],
+      ["Minimum term", `${plan.term}: ${m.weeks} weekly payments`],
+    ],
+    buttons: [
+      [`${M.SITE()}${book}`, "Book a session"],
+      [`${M.SITE()}${MEMBER_PAGE}`, "Member log in"],
+    ],
+    facts: factsOf(plan),
+    after: [
+      "Your membership is for you only and can’t be shared.",
+      "The full details are in the Membership Terms and Conditions: stretchflex.au/membership-terms. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+    ],
+  });
+}
+
+const looked = new Map<string, number>();
+/**
+ * The Join page, back from Square, asking whether this visit's membership is paid. Only this visit's own
+ * payment page answers yes. Square is asked at most every few seconds for one visit.
+ */
+export async function paidOnSquare(planSlug: string, visit: string): Promise<boolean> {
+  const q = await Store.getRow<Checkout>(`q#${visit}`);
+  if (!q || q.kind !== "checkout" || q.plan !== planSlug) return false;
+  if (q.member) return true;
+  if (Date.now() - (looked.get(visit) ?? 0) < 2500) return false;
+  if (looked.size > 500) looked.clear();
+  looked.set(visit, Date.now());
+  try {
+    return Boolean(await settle(q));
+  } catch (e) {
+    console.error("member square: paid?", visit, e);
+    return false;
+  }
+}
+
+/** Whether a visit to the Join page went as far as Square's payment page (for the studio's "didn't finish joining" email). */
+export const wentToSquare = async (visit: string) => squareOn() && Boolean(await Store.getRow(`q#${visit}`).catch(() => null));
+
+/**
+ * The 10-minute sweep: payment pages that were paid for whose buyer never came back to the Join page
+ * (closed the tab on Square's "thank you"), new members whose code or emails didn't go at the time, and
+ * members whose weekly payment is due. A page opened and left is looked at every run for two hours, then
+ * hourly for two days.
+ */
+export async function settleCheckouts(now = Date.now()): Promise<{ joined: number; finished: number; read: number }> {
+  const out = { joined: 0, finished: 0, read: 0 };
+  if (!squareOn()) return out;
+  const hourly = Math.floor(now / (10 * MINUTE)) % 6 === 0;
+  for (const q of await Store.allCheckouts()) {
+    const age = now - Date.parse(q.at);
+    if (q.member || !(age < 2 * M.DAY) || (age > 2 * 60 * MINUTE && !hourly)) continue;
+    try {
+      if (await settle(q, now)) out.joined++;
+    } catch (e) {
+      console.error("member square: sweep", q.id, e);
+    }
+  }
+  const today = M.perthDay(now);
+  for (const m of (await Store.allMembers()) as Joining[]) {
+    if (m.billing !== "square" || m.status === "cancelled") continue;
+    if (!m.welcomed || !m.told) {
+      try {
+        await finishJoin(m, now);
+        out.finished++;
+      } catch (e) {
+        console.error("member square: joining", m.id, e);
+      }
+    }
+    // A payment due today, or one that wasn't made (for two weeks after): read from Square every half hour, so the
+    // week's code follows its payment even if Square's webhook never arrives. Not during a hold: nothing is due then.
+    const due = nextDue(m);
+    const recent = m.status !== "stopped" || now - Date.parse(m.stoppedAt || "") < 14 * M.DAY;
+    const dueNow = Boolean(due) && due <= today && recent && !(now - Date.parse(m.checkedAt || "") < 25 * MINUTE);
+    // A paid week whose code couldn't be made at the time (Acuity didn't answer): tried again at every run.
+    const noCode = M.isLive(m) && payDayOf(m.expiration) >= today && m.codeFor !== m.expiration;
+    if (!dueNow && !noCode) continue;
+    try {
+      await syncMember(m, now);
+      out.read++;
+    } catch (e) {
+      console.error("member square: sweep member", m.id, e);
+    }
+  }
+  return out;
+}
+
+/* ───────────────────────────── the week's code in Acuity ───────────────────────────── */
+
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/**
+ * A new code in Acuity for the week now paid for (`expiration`: the day the next payment is due). It is
+ * made under the membership's weekly package, so it holds that week's sessions and runs out when the
+ * package says (a week). Only its id in Acuity is kept here, never the code, as for every member.
+ *
+ * To prove with Acuity itself: that a code made this way gets the package's end date.
+ */
+async function newCode(m: Member): Promise<Pick<Member, "certId" | "codeFor"> & { certIds: number[] }> {
+  const plan = M.planOf(m);
+  const product = m.product || (plan ? weekProductOf(plan) : 0);
+  if (!product) throw new Error("no weekly package set in Acuity for this membership");
+  const code = "SF" + Array.from({ length: 10 }, () => LETTERS[randomInt(LETTERS.length)]).join("");
+  const made = (await acuity("certificates", { method: "POST", body: { productID: product, certificate: code, email: m.email } })) as { id?: number; expiration?: string | null };
+  if (!made?.id) throw new Error("Acuity made no code");
+  if (!made.expiration) console.warn("member square: this week's code has no end date in Acuity: its package should run out after 7 days", product);
+  // Earlier weeks' codes stay known by their ids, so a booking made with one is still seen as the member's.
+  const before = [...(m.certIds ?? []), ...(m.certId ? [m.certId] : [])].slice(-12);
+  return { certId: Number(made.id), codeFor: m.expiration, certIds: before };
+}
+
+/* ───────────────────────────── reading a member from Square ───────────────────────────── */
+
+type Counts = { renewed: number; stopped: number; ended: number; back: number; reminded: number; errors: number };
+
+/**
+ * One member, as Square has them now: weekly payments made since the last look (each paid invoice is
+ * one), a new code for a week newly paid, a payment that didn't go through, an ending, and what was
+ * promised and is now due (the cancel after the last payment of the minimum term; the note that a hold
+ * is ending). Run by the morning check for every member and by a webhook for one.
+ */
+export async function syncMember(m: Member, now = Date.now(), found?: Counts): Promise<void> {
+  if (m.billing !== "square" || !m.subId) return;
+  const sub = await readSub(m.subId);
+  if (!sub?.id) throw new Error(`Square subscription ${m.subId} not found`);
+  const today = M.perthDay(now);
+  const fields: Record<string, unknown> = { checkedAt: iso(now) };
+  const joinedDay = M.perthDay(Date.parse(m.joinedAt));
+
+  // Payments: each paid invoice not counted yet is a week. The eight newest are looked at, oldest first.
+  const seen = new Set(m.invoices ?? []);
+  let paid = 0, expiration = m.expiration, chargedOnHold = "", chargedAfter = "", newestPaid = false;
+  const newest = sub.invoice_ids?.[0];
+  for (const id of (sub.invoice_ids ?? []).slice(0, 8).reverse()) {
+    if (seen.has(id)) continue;
+    const inv = await readInvoice(id);
+    const status = String(inv?.status ?? "");
+    if (status !== "PAID") {
+      // Not paid yet: looked at again next time. Cancelled or refunded before it was ever seen: never a payment.
+      if (/^(CANCELED|REFUNDED|FAILED)$/.test(status)) seen.add(id);
+      continue;
+    }
+    seen.add(id);
+    if (id === newest) newestPaid = true;
+    const due = dueDay(inv);
+    // The first week was paid on the payment page: its invoice, if Square shows one only later, isn't a second payment.
+    if (due && due <= joinedDay) continue;
+    paid++;
+    if (due && m.holdFrom && m.holdResume && due >= m.holdFrom && due < m.holdResume) chargedOnHold = due;
+    // They asked to cancel, were told the day it ends, and a payment due on or after that day was taken.
+    if (due && m.status === "cancel-requested" && m.cancelEnds && due >= m.cancelEnds) chargedAfter = due;
+    const next = due ? M.addDays(due, 7) : "";
+    if (next && next > payDayOf(expiration)) expiration = `${next} 23:59`;
+  }
+  // Square's own word for how far it has charged, when its newest invoice is one just seen paid.
+  if (paid && newestPaid && isDay(sub.charged_through_date) && M.addDays(sub.charged_through_date, 1) > payDayOf(expiration)) expiration = `${M.addDays(sub.charged_through_date, 1)} 23:59`;
+  // Square says it has billed further than any invoice it shows (to prove with Square: that every weekly charge has one).
+  // That day is the one invoiced through, paid or not, so it is never counted as a payment by itself.
+  if (!sub.invoice_ids?.length && isDay(sub.charged_through_date) && payDayOf(m.expiration) && M.addDays(sub.charged_through_date, 1) > payDayOf(m.expiration))
+    console.warn("member square: Square has billed a week and shows no invoice for it", m.id, sub.charged_through_date);
+  const weeksPaid = m.weeksPaid + paid;
+  if (paid) {
+    fields.weeksPaid = weeksPaid;
+    fields.expiration = expiration;
+    if (found) found.renewed += paid;
+  }
+  if (seen.size !== (m.invoices ?? []).length) fields.invoices = (sub.invoice_ids ?? []).filter((id) => seen.has(id)).slice(0, 40);
+
+  const counted = { ...m, weeksPaid, expiration } as Member;
+  const over = ENDED.test(String(sub.status ?? "")) || (isDay(sub.canceled_date) && today > sub.canceled_date);
+  // The payment that was due (at the end of the paid week, or after a hold) still hasn't been made by 9 the next morning.
+  const due = nextDue(counted);
+  const late = !over && Boolean(due) && now >= M.dayStart(M.addDays(due, 1)) + 9 * 3_600_000;
+  // Notice given early, and the minimum term's payments not all made: an ending now is a stop, not the end they asked for.
+  const owing = m.status === "cancel-requested" && Boolean(m.cancelAt) && weeksPaid < m.weeks;
+  let status = m.status;
+
+  if (over) {
+    if (m.status === "cancel-requested" && !owing) {
+      status = "cancelled";
+      if (found) found.ended++;
+      await M.memberEnded(counted);
+    } else if (m.status === "active" || owing) {
+      status = "stopped";
+      if (found) found.stopped++;
+      await studioStopped(counted, "ended");
+    }
+  } else if (m.status === "stopped" && !late) {
+    // The payment has been made (or the studio started it again in Square). Notice they had given to cancel still stands.
+    status = m.cancelRequestedAt ? "cancel-requested" : "active";
+    if (found) found.back++;
+  } else if (late && (m.status === "active" || owing)) {
+    status = "stopped";
+    if (found) found.stopped++;
+    await studioStopped(counted, "unpaid");
+  }
+  if (status !== m.status) {
+    fields.status = status;
+    fields.stoppedAt = status === "active" || status === "cancel-requested" ? "" : iso(now);
+  }
+
+  // The cancel in Square that is due now: the last payment of the minimum term has been taken (notice was
+  // given early), or the call didn't go through when they asked. Square then stops at the end of the paid week.
+  if (status === "cancel-requested" && !over && !isDay(sub.canceled_date) && (!m.cancelAt || weeksPaid >= m.weeks)) {
+    try {
+      await square(`subscriptions/${encodeURIComponent(m.subId)}/cancel`, {});
+      if (found) found.reminded++;
+    } catch (e) {
+      if (found) found.errors++;
+      console.error("member square: cancel", m.id, e);
+    }
+  }
+
+  if (status === "active" && m.holdFrom && m.holdTo && m.holdResume) {
+    // Two days before it ends, the member is told when payments start again.
+    if (!m.holdEndTold && today >= M.addDays(m.holdTo, -2) && today <= m.holdTo && M.EMAIL.test(m.email)) {
+      fields.holdEndTold = true;
+      await M.memberHoldEnding(counted);
+    }
+    // Payments have started again after it: the term's end no longer needs the hold added on.
+    if (paid && today >= m.holdResume && m.holdStudio !== "moved" && m.holdStudio !== "charged") fields.holdStudio = "moved";
+    if (chargedOnHold && m.holdStudio !== "charged") {
+      fields.holdStudio = "charged";
+      if (found) found.errors++;
+      console.error("member square: charged during a hold", m.id, m.holdFrom, m.holdResume);
+      await studioChargedAgain(counted, "hold", chargedOnHold).catch((e) => console.error("member square: email", m.id, e));
+    }
+    // A hold still to come that Square no longer has booked: someone has to look (said once).
+    if (today < m.holdFrom && Array.isArray(sub.actions) && !sub.actions.some((a) => a.type === "PAUSE") && !m.holdWarned) {
+      fields.holdWarned = true;
+      if (found) found.errors++;
+      console.error("member square: a hold is booked here and not in Square", m.id, m.holdFrom);
+    }
+  }
+
+  if (chargedAfter) {
+    if (found) found.errors++;
+    console.error("member square: charged after cancelling", m.id, chargedAfter);
+    await studioChargedAgain(counted, "cancel", chargedAfter).catch((e) => console.error("member square: email", m.id, e));
+  }
+
+  // This week's code: one for each paid week, while the membership runs and the week isn't over.
+  const running = (status === "active" || status === "cancel-requested") && Boolean(payDayOf(expiration)) && payDayOf(expiration) >= today;
+  if (running && m.codeFor !== expiration) {
+    try {
+      Object.assign(fields, await newCode({ ...counted, certId: m.certId }));
+    } catch (e) {
+      if (found) found.errors++;
+      console.error("member square: code", m.id, e);
+    }
+  }
+  // The paid week is over and no new one is paid for (on hold, a payment not made, the end): its code has run out in Acuity too.
+  if (!running && m.certId) Object.assign(fields, { certId: 0, certIds: [...(m.certIds ?? []), m.certId].slice(-12) });
+  fields.updatedAt = iso(now);
+  await Store.updateRow(m.id, fields);
+}
+
+/** A payment Square took that shouldn't have been: during a hold, or after the end a cancelling member was told. Once for each. */
+async function studioChargedAgain(m: Member, why: "hold" | "cancel", due: string) {
+  const plan = M.planOf(m);
+  const name = M.nameOf(m);
+  return M.tellStudio(
+    `${why === "hold" ? "Charged during a hold" : "Charged after cancelling"}: ${plan?.name ?? "membership"}, ${name || m.email}`,
+    {
+      title: why === "hold" ? "A member on hold was charged" : "A member who cancelled was charged again",
+      intro:
+        why === "hold"
+          ? `${name || "A member"}’s ${plan?.name ?? ""} membership is on hold from ${M.holdRange(m)}, but Square took the payment due on ${M.dayText(due)}.`
+          : `${name || "A member"} asked to cancel their ${plan?.name ?? ""} membership${m.cancelRequestedAt ? ` on ${M.longDay(Date.parse(m.cancelRequestedAt))}` : ""}, but Square took another weekly payment on ${M.dayText(due)}.`,
+      rows: [...M.memberRows(m), ...((why === "hold" ? [["On hold", M.holdRange(m)], ["Payments start again", M.dayText(m.holdResume)]] : [["Weekly payments made", String(m.weeksPaid)]]) as [string, string][])],
+      after: ["Please refund that payment in Square. Your web developer has been told, and will check why it was taken."],
+    },
+    m.email,
+  );
+}
+
+async function studioStopped(m: Member, why: "unpaid" | "ended") {
+  const plan = M.planOf(m);
+  const name = M.nameOf(m) || m.email;
+  const { left, amount } = M.owed(m);
+  const until = M.acuityTime(m.expiration);
+  const due = nextDue(m);
+  const rows: [string, string][] = [
+    ...M.memberRows(m),
+    ["Weekly payments made", `${m.weeksPaid} of ${m.weeks} in the minimum term`],
+    ...(left ? ([["Still owed", `${left} weekly payment${left === 1 ? "" : "s"}, ${M.money(amount)}`]] as [string, string][]) : []),
+  ];
+  if (why === "unpaid")
+    return M.tellStudio(
+      `Payment failed: ${plan?.name ?? "membership"}, ${name}`,
+      {
+        title: "A weekly membership payment failed",
+        intro: `${M.nameOf(m) || "A member"}’s ${plan?.name ?? ""} payment${due ? ` due on ${M.dayText(due)}` : ""} didn’t go through. Square has emailed them a link to pay. Until it’s paid they have no sessions to book.`,
+        rows,
+        after: ["Their membership starts again by itself as soon as the payment is made. If it isn’t paid in a day or two, please contact them."],
+      },
+      m.email,
+    );
+  return M.tellStudio(
+    `Membership stopped: ${plan?.name ?? "membership"}, ${name}`,
+    {
+      title: `${plan?.name ?? "A"} membership stopped`,
+      intro: `${M.nameOf(m) || "A member"}’s ${plan?.name ?? ""} membership has stopped in Square${Number.isFinite(until) ? ` (paid until ${M.longDay(until)})` : ""}. It was cancelled there, or Square stopped it.`,
+      rows,
+      after: [left ? "This is before the end of their minimum term. Please contact them." : "Their minimum term was complete. If they didn’t mean to stop, they can join again from the membership page."],
+    },
+    m.email,
+  );
+}
+
+/**
+ * The morning check: a weekly membership in Square that no member here has. Someone is being charged
+ * every week and has no member page, so someone has to look. Said once for each (an alarm), and only
+ * while memberships are paid on Square.
+ */
+export async function strays(now = Date.now(), found?: Counts): Promise<number> {
+  if (!squareOn()) return 0;
+  const ours = new Set(PLANS.map(variationOf).filter(Boolean));
+  if (!ours.size) return 0;
+  const known = new Set((await Store.allMembers()).map((m) => m.subId).filter(Boolean));
+  const location = await squareLocation();
+  let cursor = "", n = 0;
+  for (let page = 0; page < 20; page++) {
+    const r = await square("subscriptions/search", { limit: 200, ...(cursor ? { cursor } : {}), query: { filter: { location_ids: [location] } } });
+    for (const sub of (r.subscriptions ?? []) as Sub[]) {
+      // Half an hour old at least: a membership just paid for is still being joined.
+      if (!ours.has(String(sub.plan_variation_id ?? "")) || known.has(sub.id) || ENDED.test(String(sub.status ?? "")) || !(Date.parse(String(sub.created_at ?? "")) < now - 30 * MINUTE)) continue;
+      if (!(await Store.putNew({ id: `stray#${numberOf(sub.id)}`, kind: "stray", at: iso(now), expires: M.seconds() + 180 * 86_400 }))) continue;
+      n++;
+      if (found) found.errors++;
+      console.error("member square: a membership in Square has no member here", sub.id);
+    }
+    cursor = String(r.cursor ?? "");
+    if (!cursor) break;
+  }
+  return n;
+}
+
+/* ───────────────────────────── Square's webhooks ───────────────────────────── */
+
+/** True if Square signed this body: base64 HMAC-SHA256 of the webhook's own address followed by the body, with its signature key. */
+export function signedBySquare(body: string, signature: string, key: string, url: string): boolean {
+  if (!signature || !key || !url) return false;
+  const want = Buffer.from(createHmac("sha256", key).update(url + body, "utf8").digest("base64"));
+  const got = Buffer.from(signature.trim());
+  return want.length === got.length && timingSafeEqual(want, got);
+}
+
+/**
+ * Square's webhook (x-square-hmacsha256-signature). Whatever it is about (a payment, an invoice, a
+ * subscription), the member it belongs to is read from Square again; a subscription that is nobody's yet
+ * may be a payment page just paid. A failure answers 500, so Square sends it again.
+ */
+export async function squareHook(raw: string, signature: string, now = Date.now()): Promise<Result> {
+  const key = await param(process.env.SQUARE_HOOK_KEY_PARAM ?? "");
+  if (!signedBySquare(raw, signature, key, process.env.SQUARE_HOOK_URL ?? "")) {
+    // A warning, not an error: this address is public, and a call Square didn't sign is refused, not a failure.
+    console.warn("square hook: a call Square didn't sign was refused");
+    return M.bad(403, "bad signature");
+  }
+  const event = M.readJson(raw) as { type?: unknown; data?: { object?: Record<string, any> } };
+  const type = String(event.type ?? "");
+  const o = event.data?.object ?? {};
+  const subId = String(o.subscription?.id ?? o.invoice?.subscription_id ?? "");
+  const customer = String(o.subscription?.customer_id ?? o.invoice?.primary_recipient?.customer_id ?? o.payment?.customer_id ?? "");
+  if (!/^(invoice|subscription|payment)\./.test(type) || (!subId && !customer)) return M.ok({ note: `ignored: ${type.slice(0, 60)}` });
+  const theirs = (await Store.allMembers()).filter((m) => m.billing === "square" && m.status !== "cancelled" && (subId ? m.subId === subId : m.customerId === customer));
+  if (!theirs.length) {
+    // Nobody's yet: the first payment of someone who hasn't come back to the Join page.
+    let joined = 0;
+    if (type.startsWith("subscription.") || type.startsWith("invoice.")) {
+      for (const q of await Store.allCheckouts()) {
+        if (q.member || !(now - Date.parse(q.at) < 2 * M.DAY)) continue;
+        if (await settle(q, now)) joined++;
+      }
+    }
+    return M.ok({ note: joined ? "member" : "no member" });
+  }
+  for (const m of theirs) await syncMember(m, now);
+  return M.ok({ note: "read again", members: theirs.length });
+}
+
+/* ───────────────────────────── a member cancels, or books a hold ───────────────────────────── */
+
+/** Takes a hold that hasn't started off Square: the pause, and the start-again that came with it. */
+async function dropPause(m: Member) {
+  let pause = m.holdAction ?? "", resume = m.holdResumeAction ?? "";
+  if (!pause) {
+    const actions = (await readSub(m.subId!))?.actions ?? [];
+    pause = actions.find((a) => a.type === "PAUSE")?.id ?? "";
+    resume = actions.find((a) => a.type === "RESUME")?.id ?? "";
+    // Square has no pause booked: there is nothing to take off.
+    if (!pause && !resume) return;
+  }
+  const drop = (id: string) => square(`subscriptions/${encodeURIComponent(m.subId!)}/actions/${encodeURIComponent(id)}`, undefined, "DELETE");
+  if (pause) await drop(pause);
+  // With the pause gone there is nothing to start again from: if this one is already gone too, that is the same result.
+  if (resume) await drop(resume).catch((e) => console.warn("member square: the start-again after a hold wasn't taken off", m.id, String((e as Error).message)));
+}
+
+/**
+ * POST /api/gift/member/cancel, for one of these members. The notice is kept first: it is theirs whatever
+ * Square answers. After the minimum term Square is told now and stops at the end of the paid week. Before
+ * it, nothing is told yet: the payments of the term are still due, and the morning check (or the webhook
+ * of the last one) tells Square once the last is taken. A call that fails is made again by the morning check.
+ */
+export async function memberCancel(m: Member, email: string, now = Date.now()): Promise<Result> {
+  const today = M.perthDay(now), at = iso(now);
+  const plan = M.planOf(m);
+  const name = M.nameOf(m);
+  const early = !M.termDone(m, now);
+  const lastPay = early ? M.cancelFrom(m) : "";
+  const left = Math.max(0, m.weeks - m.weeksPaid);
+  // On hold already: the week paid for is over, so it ends today.
+  const held = !early && Boolean(m.holdFrom && m.holdResume) && today >= m.holdFrom! && today < m.holdResume!;
+  let endDay = early ? M.addDays(lastPay, 7) : held ? today : M.payDay(m);
+  // A hold still to come is dropped: the membership ends before it would begin.
+  const dropHold = !early && Boolean(m.holdFrom) && today < m.holdFrom!;
+  await Store.updateRow(m.id, { status: "cancel-requested", cancelRequestedAt: at, cancelAt: early ? endDay : "", cancelEnds: endDay, cancelReminded: false, updatedAt: at, ...(dropHold ? { ...M.NO_HOLD, holdAction: "", holdResumeAction: "" } : {}) });
+
+  let stopped = true;
+  // Asked on the day a payment is due, after Square had begun the new week: that week is their last, and it is paid for.
+  let oneMore = false;
+  if (!early) {
+    try {
+      if (dropHold) await dropPause(m).catch((e) => console.error("member square: hold not taken off before a cancel", m.id, e));
+      const until = (await square(`subscriptions/${encodeURIComponent(m.subId!)}/cancel`, {})).subscription?.canceled_date;
+      if (!held && isDay(until) && endDay && M.addDays(until, 1) > endDay) {
+        endDay = M.addDays(until, 1);
+        oneMore = true;
+        await Store.updateRow(m.id, { cancelEnds: endDay });
+      }
+    } catch (e) {
+      stopped = false;
+      console.error("member square: cancel", m.id, e);
+    }
+  }
+  const endsText = endDay ? M.dayText(endDay) : "the end of their current week";
+
+  await M.tellStudio(
+    `Cancel membership: ${plan?.name ?? "membership"}, ${name || m.email}`,
+    early
+      ? {
+          title: "A member asked to cancel at the end of their minimum term",
+          intro: `${name || "A member"} asked to cancel their ${plan?.name ?? ""} membership from their member page. This is their written notice. Their minimum term isn’t finished: ${left} weekly payment${left === 1 ? "" : "s"} remain${left === 1 ? "s" : ""}, and the membership ends on ${endsText}.`,
+          rows: [...M.memberRows(m), ["Weekly payments made", `${m.weeksPaid} of ${m.weeks}`], ["Asked", M.longDay(now)], ["Last payment", M.dayText(lastPay)], ["Ends", endsText]],
+          after: [`Nothing for you to do: their weekly payments carry on until ${M.dayText(lastPay)} and stop by themselves after that one.`, "We’ll email them when the membership has ended."],
+        }
+      : {
+          title: "A member asked to cancel",
+          intro: `${name || "A member"} asked to cancel their ${plan?.name ?? ""} membership from their member page. This is their written notice. Their minimum term is complete.${held ? ` They are on hold until ${M.dayText(m.holdTo)}, so it ends today.` : ""}`,
+          rows: [...M.memberRows(m), ["Weekly payments made", String(m.weeksPaid)], ["Asked", M.longDay(now)], ["Ends", endsText]],
+          after: [
+            stopped
+              ? `Nothing for you to do: their payments have been stopped${oneMore ? `. The payment due on ${M.dayText(M.payDay(m))} is their last` : ", and no more are taken"}.${held ? "" : " They can use their sessions until then."}`
+              : "Their payments couldn’t be stopped in Square just now. We’ll keep trying, and your web developer has been told.",
+            ...(dropHold ? [`Their hold from ${M.holdRange(m)} no longer applies.`] : []),
+            "We’ll email them when the membership has ended.",
+          ],
+        },
+    m.email,
+  ).catch((e) => console.error("cancel email", e));
+  await M.tellMember(
+    m.email,
+    `Your StretchFLEX ${plan?.name ?? ""} cancellation`.replace(/\s+/g, " "),
+    early
+      ? {
+          title: "We’ve got your cancellation",
+          intro: `Hi ${m.firstName || "there"}, we’ve received your request to cancel your ${plan?.name ?? "StretchFLEX"} membership. It will end on ${endsText}, at the end of your minimum term.`,
+          rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Weekly payments left", `${left}, the last on ${M.dayText(lastPay)}`], ["Ends", endsText]],
+          after: [
+            "Until then your membership carries on as usual, and you can book your sessions each week. You won’t be charged after your last payment.",
+            "Changed your mind, or have a question? Call us on 0432 569 077 or email info@stretchflex.au.",
+          ],
+        }
+      : {
+          title: "We’ve got your cancellation",
+          intro: `Hi ${m.firstName || "there"}, we’ve received your request to cancel your ${plan?.name ?? "StretchFLEX"} membership.`,
+          rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Ends", endsText]],
+          after: [
+            held
+              ? "Your membership was on hold, so it ends today, and you won’t be charged again."
+              : oneMore
+                ? `Your payment due on ${M.dayText(M.payDay(m))} is your last one. Your membership ends on ${endsText}, and you can book your sessions until then.`
+                : "Your membership ends at the end of your current week, and you won’t be charged after that. You can still use any sessions left this week.",
+            "Changed your mind, or have a question? Call us on 0432 569 077 or email info@stretchflex.au.",
+          ],
+        },
+  ).catch((e) => console.error("cancel email", e));
+  return M.ok(await M.memberView(email));
+}
+
+/**
+ * POST /api/gift/member/hold, for one of these members: Square is told to pause from one of their own
+ * payment dates, for 1 to 4 weeks, and to start again after. Nothing is kept unless Square takes it.
+ *
+ * To prove with Square itself: a pause booked more than one week ahead, and that the first payment
+ * after it is taken on the day it ends.
+ */
+export async function memberHold(m: Member, email: string, b: Record<string, unknown>, now = Date.now()): Promise<Result> {
+  if (m.status !== "active") return M.bad(400, m.status === "cancel-requested" ? "This membership is being cancelled, so it can’t go on hold." : "This membership isn’t running, so it can’t go on hold.");
+  if (m.holdFrom) return M.bad(400, "Each membership includes one hold, and this one already has it.");
+  const today = M.perthDay(now);
+  const from = String(b.from ?? ""), days = Number(b.days);
+  if (!HOLD_WEEKS.includes(days)) return M.bad(400, "Choose how long your hold is: 1 to 4 weeks.");
+  const starts = M.holdStarts(M.acuityTime(m.expiration), now);
+  if (!starts.includes(from)) return M.bad(400, `Choose one of your payment dates for your hold to start on. It needs 7 days’ notice, so the earliest is ${M.dayText(starts[0]) || "not known yet: please call us on 0432 569 077"}.`);
+
+  let actions: Action[] = [];
+  try {
+    const r = await square(`subscriptions/${encodeURIComponent(m.subId!)}/pause`, { pause_effective_date: from, pause_cycle_duration: days / 7, pause_reason: "Hold booked by the member" });
+    actions = (r.actions ?? r.subscription?.actions ?? []) as Action[];
+  } catch (e) {
+    console.error("member square: pause", m.id, from, days, e);
+    return M.bad(502, "We couldn’t book your hold just now. Please try again, or call us on 0432 569 077.");
+  }
+  const hold = {
+    holdFrom: from,
+    holdTo: M.addDays(from, days - 1),
+    holdResume: M.addDays(from, days),
+    holdAskedAt: iso(now),
+    holdStudio: "" as const,
+    holdEndTold: false,
+    holdAction: actions.find((a) => a.type === "PAUSE")?.id ?? "",
+    holdResumeAction: actions.find((a) => a.type === "RESUME")?.id ?? "",
+  };
+  await Store.updateRow(m.id, { ...hold, holdWarned: false, updatedAt: hold.holdAskedAt });
+  const held = { ...m, ...hold } as Member;
+  const plan = M.planOf(m);
+  const name = M.nameOf(m);
+  const notice = Math.round((M.dayStart(from) - M.dayStart(today)) / M.DAY);
+  await M.tellStudio(
+    `Hold booked: ${plan?.name ?? "membership"}, ${name || m.email}`,
+    {
+      title: "A member booked a hold",
+      intro: `${name || "A member"} put their ${plan?.name ?? ""} membership on hold from ${M.holdRange(held)} (${days} days), from their member page. This is their written notice, ${notice} days ahead. Each membership includes one hold of up to 30 days.`,
+      rows: [...M.memberRows(held), ["On hold", M.holdRange(held)], ["Payments start again", M.dayText(hold.holdResume)]],
+      after: ["Nothing for you to do: no payment is taken during the hold, and payments start again by themselves.", "Time on hold doesn’t count towards their minimum term: “Can cancel from” above already allows for it."],
+    },
+    m.email,
+  ).catch((e) => console.error("hold email", e));
+  await M.tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} hold is booked`.replace(/\s+/g, " "), {
+    title: "Your hold is booked",
+    intro: `Hi ${m.firstName || "there"}, your ${plan?.name ?? "StretchFLEX"} membership will be on hold from ${M.holdRange(held)}. No payments are taken in that time.`,
+    rows: [
+      ["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"],
+      ["On hold", M.holdRange(held)],
+      ["Next payment after", M.dayText(hold.holdResume)],
+      ["Minimum term", M.termDone(held, now) ? "" : `Now ends ${M.dayText(M.addDays(M.cancelFrom(held), 7))}`],
+    ],
+    buttons: [[`${M.SITE()}${MEMBER_PAGE}`, "Member log in"]],
+    after: [
+      "This is the one hold included with your membership. Time on hold doesn’t count towards your minimum term.",
+      "Plans changed? You can cancel the hold from your member page until the day before it starts. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+    ],
+  }).catch((e) => console.error("hold email", e));
+  return M.ok(await M.memberView(email));
+}
+
+/** POST /api/gift/member/hold-cancel, for one of these members: the pause is taken off Square, and the hold isn't used up. */
+export async function memberHoldCancel(m: Member, email: string, now = Date.now()): Promise<Result> {
+  if (!m.holdFrom) return M.ok(await M.memberView(email));
+  if (M.perthDay(now) >= m.holdFrom) return M.bad(400, "Your hold has already started. To change it, please call us on 0432 569 077.");
+  try {
+    await dropPause(m);
+  } catch (e) {
+    console.error("member square: hold not taken off", m.id, e);
+    return M.bad(502, "We couldn’t cancel your hold just now. Please try again, or call us on 0432 569 077.");
+  }
+  await Store.updateRow(m.id, { ...M.NO_HOLD, holdAction: "", holdResumeAction: "", holdWarned: false, updatedAt: iso(now) });
+  const plan = M.planOf(m);
+  const name = M.nameOf(m);
+  await M.tellStudio(
+    `Hold cancelled: ${plan?.name ?? "membership"}, ${name || m.email}`,
+    {
+      title: "A member cancelled their hold",
+      intro: `${name || "A member"} cancelled the hold on their ${plan?.name ?? ""} membership (${M.holdRange(m)}) from their member page. Their weekly payments carry on as usual.`,
+      rows: [["Member", name || "No name given"], ["Email", m.email || "Not given"], ["Membership", plan ? `${plan.name}, ${plan.price} a week` : `Product ${m.product}`], ["Hold cancelled", M.holdRange(m)]],
+      after: ["Nothing for you to do."],
+    },
+    m.email,
+  ).catch((e) => console.error("hold email", e));
+  await M.tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} hold is cancelled`.replace(/\s+/g, " "), {
+    title: "Your hold is cancelled",
+    intro: `Hi ${m.firstName || "there"}, the hold on your ${plan?.name ?? "StretchFLEX"} membership (${M.holdRange(m)}) is cancelled. Your membership and weekly payments carry on as usual.`,
+    rows: [["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Membership"], ["Next payment", M.dayText(M.payDay(m))]],
+    after: ["Your one hold is still yours to use another time. Questions? Call us on 0432 569 077 or email info@stretchflex.au."],
+  }).catch((e) => console.error("hold email", e));
+  return M.ok(await M.memberView(email));
+}

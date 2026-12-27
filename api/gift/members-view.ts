@@ -39,14 +39,16 @@ const percent = (part: number, whole: number) => (whole ? Math.round((part / who
 const STATUS: Record<StudioMember["status"], string> = { active: "Active", "cancel-requested": "Asked to cancel", stopped: "Stopped", cancelled: "Cancelled" };
 /** A hold to come or running now (a finished one is history). */
 const holdOf = (m: StudioMember) => (m.status === "active" && m.hold && m.hold.state !== "done" ? m.hold : null);
+/** Their weekly payment is taken by Square (api/gift/member-square.ts): a hold and a cancel are made there by the site itself, with nothing for the studio to do by hand. */
+const onSquare = (m: StudioMember) => m.billing === "square";
 /** The studio has a payment date to move in Acuity for a hold (it can once the payment before has been taken), or a payment taken during one to refund. */
 const holdAsks = (m: StudioMember) => {
   const h = holdOf(m);
-  return h ? (h.charged ? "refund" : h.state === "booked" && h.toMove && h.canMove ? "move" : "") : "";
+  return h ? (h.charged ? "refund" : !onSquare(m) && h.state === "booked" && h.toMove && h.canMove ? "move" : "") : "";
 };
 /** Notice given before the minimum term was finished, with its payments still to come: nothing to do in Acuity yet. */
 const waitingToEnd = (m: StudioMember) => m.status === "cancel-requested" && Boolean(m.cancelAt) && m.weeksPaid < m.weeks;
-const needsYou = (m: StudioMember) => (m.status === "cancel-requested" && !waitingToEnd(m)) || m.status === "stopped" || Boolean(holdAsks(m));
+const needsYou = (m: StudioMember) => (m.status === "cancel-requested" && !waitingToEnd(m) && !onSquare(m)) || m.status === "stopped" || Boolean(holdAsks(m));
 export const inTab = (m: StudioMember, t: MemberTab) =>
   t === "all" ||
   (t === "active"
@@ -74,7 +76,15 @@ function holdText(m: StudioMember) {
   if (!h) return "";
   const todo = holdAsks(m);
   return `${h.state === "on" ? "On hold" : "Hold booked"} ${esc(dayOf(h.from))} to ${esc(dayOf(h.to))}. Payments start again ${esc(dayOf(h.resume))}.${
-    todo === "refund" ? " Charged during the hold: refund it in Acuity." : todo === "move" ? ` Move the next payment date to ${esc(dayOf(h.resume))} in Acuity.` : h.state === "booked" && h.toMove ? " We’ll email you when the date can be moved." : ""
+    todo === "refund"
+      ? ` Charged during the hold: refund it in ${onSquare(m) ? "Square" : "Acuity"}.`
+      : todo === "move"
+        ? ` Move the next payment date to ${esc(dayOf(h.resume))} in Acuity.`
+        : onSquare(m)
+          ? " Nothing for you to do."
+          : h.state === "booked" && h.toMove
+            ? " We’ll email you when the date can be moved."
+            : ""
   }`;
 }
 
@@ -82,7 +92,11 @@ function statusOf(m: StudioMember) {
   const hold = holdOf(m);
   const more =
     m.status === "cancel-requested"
-      ? waitingToEnd(m)
+      ? onSquare(m)
+        ? waitingToEnd(m)
+          ? `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Ends ${esc(dayOf(m.cancelAt!))}, with the minimum term: payments stop by themselves after the one on ${esc(dayOf(m.cancelFrom))}.`
+          : `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Ends ${esc(weekEnds(m) || "when the week ends")}: payments stop by themselves.`
+        : waitingToEnd(m)
         ? `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Ends ${esc(dayOf(m.cancelAt!))}, with the minimum term: cancel it in Acuity after the payment on ${esc(dayOf(m.cancelFrom))}.`
         : `Asked ${esc(day(m.cancelRequestedAt ?? ""))}. Cancel it in Acuity before ${esc(weekEnds(m) || "the week ends")}.`
       : m.status === "stopped"
@@ -126,7 +140,7 @@ function row(m: StudioMember, sessions: Sessions) {
 <td><span class="meter${share >= 100 ? " full" : ""}" aria-hidden="true"><i style="width:${share}%"></i></span><span class="small">${m.weeksPaid} of ${m.weeks} weekly payments</span><br><span class="soft small">${m.termDone ? "Minimum term complete" : `Can cancel from ${esc(dayOf(m.cancelFrom))}`}</span></td>
 <td>${sessionsOf(m, sessions)}</td>
 <td>${statusOf(m)}</td>
-<td>${code ? `<span class="line"><span class="code">${esc(code)}</span>${copy("code", code)}</span>` : `<span class="soft small">${!running ? "Not running" : sessions ? "Not in Acuity" : "Acuity couldn’t be reached"}</span>`}</td></tr>`;
+<td>${code ? `<span class="line"><span class="code">${esc(code)}</span>${copy("code", code)}</span>` : `<span class="soft small">${!running ? "Not running" : sessions ? (onSquare(m) ? "None this week" : "Not in Acuity") : "Acuity couldn’t be reached"}</span>`}</td></tr>`;
 }
 
 /** Visits to the Join page and where they stopped, in the look of the bookings page's "Where people leave". */
@@ -138,7 +152,7 @@ function journey(r: JoinReport) {
   });
   const website = JOIN_STEPS.filter((s) => s.where !== "Acuity").length;
   return `<section class="panel" aria-labelledby="trip"><div class="row"><h2 id="trip">Where people leave</h2><p class="key"><span><i></i>Carried on</span><span><i class="l"></i>Left here</span></p></div>
-<div class="trip" style="--cols:${JOIN_STEPS.length + 1}"><span class="where w1" style="--span:${website}">On your website</span><span class="where w2" style="--span:${JOIN_STEPS.length - website}">In Acuity</span><span class="w3"></span>${legs.join("")}<div class="leg end"><span class="name">Joined</span><span class="bars" aria-hidden="true">${r.joined ? `<i class="only" style="--s:${part(r.joined)}%"></i>` : ""}</span><span class="got"><b>${r.joined}</b> joined</span><span class="went">${percent(r.joined, r.visits)}% of visits</span></div></div>
+<div class="trip" style="--cols:${JOIN_STEPS.length + 1}"><span class="where w1" style="--span:${website}">On your website</span><span class="where w2" style="--span:${JOIN_STEPS.length - website}">${r.square ? "On Square" : "In Acuity"}</span><span class="w3"></span>${legs.join("")}<div class="leg end"><span class="name">Joined</span><span class="bars" aria-hidden="true">${r.joined ? `<i class="only" style="--s:${part(r.joined)}%"></i>` : ""}</span><span class="got"><b>${r.joined}</b> joined</span><span class="went">${percent(r.joined, r.visits)}% of visits</span></div></div>
 <p class="soft small" style="margin-top:14px">Every visit to the Join page, counted 30 minutes after it stops. People who typed their details and left are listed under Didn’t finish joining. Everyone who joins is listed under Memberships.</p></section>`;
 }
 
@@ -160,7 +174,7 @@ function leadRow(p: Lead, now: number, back: string) {
 <td><div class="who"><span class="face" aria-hidden="true">${esc(initials(name) || "?")}</span><span><b>${esc(name || "No name given")}</b><span class="soft small ago">${ago(p.updatedAt, now)}</span></span></div></td>
 <td>${email ? `<div class="line">${isEmail(email) ? `<a href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Your StretchFLEX membership")}">${icon("mail")}${esc(email)}</a>${copy("email", email)}` : esc(email)}</div>` : ""}${phone ? `<div class="line">${digits(phone).length >= 8 ? `<a href="tel:${esc(dial)}">${icon("phone")}${esc(phone)}</a>${copy("phone number", phone)}` : esc(phone)}</div>` : ""}${genderLine(p.gender)}</td>
 <td>${plan ? `<b>${esc(plan.name)}</b> <span class="soft">${esc(plan.price)}/week</span>` : '<span class="soft">Not chosen</span>'}</td>
-<td><span class="dots" style="--n:${JOIN_STEPS.length}" aria-hidden="true">${JOIN_STEPS.map((x) => `<i${x.step < at.step ? ' class="on"' : x.step === at.step ? ' class="at"' : ""}></i>`).join("")}</span><span class="at-name">${at.name}</span><span class="soft small">${at.where === "Acuity" ? "In Acuity" : "On your website"}, step ${at.step} of ${JOIN_STEPS.length}</span></td>
+<td><span class="dots" style="--n:${JOIN_STEPS.length}" aria-hidden="true">${JOIN_STEPS.map((x) => `<i${x.step < at.step ? ' class="on"' : x.step === at.step ? ' class="at"' : ""}></i>`).join("")}</span><span class="at-name">${at.name}</span><span class="soft small">${at.where === "Acuity" ? (p.square ? "On Square’s payment page" : "In Acuity") : "On your website"}, step ${at.step} of ${JOIN_STEPS.length}</span></td>
 <td class="seen"><span title="${esc(perth(p.updatedAt))}">${ago(p.updatedAt, now)}</span></td>
 <td><div class="acts">${p.tab === "contact" || undo ? act(undo ? hidden("undo", "1") : "", `<button class="btn quiet" aria-label="${undo ? "Put back" : "Mark as contacted"}: ${esc(name)}">${icon(undo ? "undo" : "check")}${undo ? "Put back" : "Mark contacted"}</button>`) : ""}<details class="gone"><summary class="btn quiet" aria-label="Delete the details of ${esc(name)}">Delete</summary><div class="sure"><p>Delete ${esc(name || "this person")}’s details for good?</p>${act(hidden("remove", "1"), `<button class="btn">Yes, delete</button>`)}</div></details></div></td></tr>`;
 }
@@ -184,7 +198,7 @@ ${list.length ? `<p class="showing soft small">${list.length} ${list.length === 
 export function leadsSheet(r: JoinReport, lead: LeadTab) {
   const stamp: Intl.DateTimeFormatOptions = { weekday: undefined, year: "numeric" };
   const head = ["Name", "Email", "Phone", "Gender", "Therapist", "Membership", "Weekly price", "Left at", "Where", "Last seen (Perth)", "Status"];
-  const rows = r.people.filter((p) => p.tab === lead).map((p) => [leadName(p), p.email ?? "", p.phone ?? "", p.gender ?? "", p.gender ? therapistFor(p.gender).name : "", planOf(p)?.name ?? "", planOf(p)?.price ?? "", joinStepOf(p).name, joinStepOf(p).where, perth(p.updatedAt, stamp), LEAD_TABS[p.tab]]);
+  const rows = r.people.filter((p) => p.tab === lead).map((p) => [leadName(p), p.email ?? "", p.phone ?? "", p.gender ?? "", p.gender ? therapistFor(p.gender).name : "", planOf(p)?.name ?? "", planOf(p)?.price ?? "", joinStepOf(p).name, p.square && joinStepOf(p).where === "Acuity" ? "Square" : joinStepOf(p).where, perth(p.updatedAt, stamp), LEAD_TABS[p.tab]]);
   return "\ufeff" + [head, ...rows].map((row) => row.map(sheetCell).join(",")).join("\r\n") + "\r\n";
 }
 
@@ -194,14 +208,15 @@ function asks(list: StudioMember[]) {
     const name = esc(nameOf(m) || m.email);
     const todo = holdAsks(m);
     if (todo === "refund")
-      return [`<p class="note bad">${icon("alert")}<span><b>${name}</b> was charged on ${esc(dayOf(m.hold!.from))}, during their ${esc(m.planName)} hold (${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.to))}). Refund that payment in Acuity and change the next payment date to ${esc(dayOf(m.hold!.resume))} (Subscribers, then ${name}).</span></p>`];
+      return [`<p class="note bad">${icon("alert")}<span><b>${name}</b> was charged on ${esc(dayOf(m.hold!.from))}, during their ${esc(m.planName)} hold (${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.to))}). ${onSquare(m) ? "Refund that payment in Square." : `Refund that payment in Acuity and change the next payment date to ${esc(dayOf(m.hold!.resume))} (Subscribers, then ${name}).`}</span></p>`];
     if (todo === "move")
       return [`<p class="note">${icon("alert")}<span><b>${name}</b>’s ${esc(m.planName)} membership goes on hold ${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.to))}. Change the next payment date in Acuity from ${esc(dayOf(m.hold!.from))} to ${esc(dayOf(m.hold!.resume))} (Subscribers, then ${name}, then Next payment date).</span></p>`];
     if (waitingToEnd(m)) return [];
+    if (m.status === "cancel-requested" && onSquare(m)) return [];
     if (m.status === "cancel-requested")
       return [`<p class="note">${icon("alert")}<span><b>${name}</b> asked to cancel ${esc(m.planName)} on ${esc(day(m.cancelRequestedAt ?? ""))}. Cancel the subscription in Acuity (Clients, then ${name}, then Subscriptions) before ${esc(weekEnds(m) || "their week ends")}.</span></p>`];
     if (m.status === "stopped" && m.owed.left)
-      return [`<p class="note bad">${icon("alert")}<span><b>${name}</b>’s ${esc(m.planName)} membership stopped in Acuity on ${esc(day(m.stoppedAt ?? ""))}, before the end of the minimum term: ${m.owed.left} weekly payment${m.owed.left === 1 ? "" : "s"} (${money(m.owed.amount)}) still owed. A payment may have failed: please contact them.</span></p>`];
+      return [`<p class="note bad">${icon("alert")}<span><b>${name}</b>’s ${esc(m.planName)} membership stopped${onSquare(m) ? "" : " in Acuity"} on ${esc(day(m.stoppedAt ?? ""))}, before the end of the minimum term: ${m.owed.left} weekly payment${m.owed.left === 1 ? "" : "s"} (${money(m.owed.amount)}) still owed. A payment may have failed: please contact them.</span></p>`];
     return [];
   });
   return items.length ? `<div class="asks">${items.join("")}</div>` : "";
@@ -232,7 +247,7 @@ export function membersPage(
     all: ["No members yet", "When someone joins a membership on the website, they show here straight away, and you get an email."],
   };
   return `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(o.email)}</b></p>${list.length ? `<a href="${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>
-<main>${PAGES}<div class="head"><div><h1>Members</h1><p>${active.length ? `<b>${active.length} active member${active.length === 1 ? "" : "s"}</b>, <b>${money(weekly)}</b> a week.` : "No active members yet."} ${r.visits ? `<b>${percent(r.joined, r.visits)}%</b> of ${r.visits} visit${r.visits === 1 ? "" : "s"} to the Join page joined.` : ""}${toContact ? ` <b>${toContact} ${toContact === 1 ? "person" : "people"} to contact</b> who didn’t finish joining.` : ""} Checked with Acuity every morning.</p></div>
+<main>${PAGES}<div class="head"><div><h1>Members</h1><p>${active.length ? `<b>${active.length} active member${active.length === 1 ? "" : "s"}</b>, <b>${money(weekly)}</b> a week.` : "No active members yet."} ${r.visits ? `<b>${percent(r.joined, r.visits)}%</b> of ${r.visits} visit${r.visits === 1 ? "" : "s"} to the Join page joined.` : ""}${toContact ? ` <b>${toContact} ${toContact === 1 ? "person" : "people"} to contact</b> who didn’t finish joining.` : ""} Checked with ${all.some(onSquare) ? (all.some((m) => !onSquare(m)) ? "Acuity and Square" : "Square") : "Acuity"} every morning.</p></div>
 <nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a href="${here(tab, d, lead)}"${d === o.days ? ' aria-current="true"' : ""}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav></div>
 ${o.sessions ? "" : `<div class="asks"><p class="note bad">${icon("alert")}<span>Acuity couldn’t be reached just now, so members’ sessions and bookings aren’t shown. Everything else is up to date. Try again in a minute.</span></p></div>`}${asks(all)}
 ${journey(r)}
