@@ -9,6 +9,9 @@
 //   s#<hash>         a signed-in member, for 30 days (only the key's hash is kept)
 //   j#<visit id>     a visit to the Join page: the membership, how far it got, the device, and the
 //                    name, phone and email typed there (a year)
+//   q#<visit id>     that visit's payment page on Square, when memberships are paid there
+//                    (./member-square.ts): the payment link, its order, and the details to join with (two weeks)
+//   stray#<number>   a weekly membership found in Square that no member here has: said once (180 days)
 //
 // Rows with `expires` (seconds) delete themselves; member rows never do.
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -66,6 +69,60 @@ export type Member = {
   /** Last time the daily check looked. */
   checkedAt?: string;
   updatedAt: string;
+  /**
+   * Who takes the weekly payment: nothing here means Acuity's own subscription (as every membership was
+   * until Square). "square": a Square subscription (./member-square.ts). Then `certId` is this week's code in
+   * Acuity (0 when there is none: on hold, or a payment not made), `orderId` is 0, `product` is the Acuity
+   * package the weekly codes are made under, and `expiration` is the day the next payment is due, at 23:59.
+   */
+  billing?: "square";
+  /** Square: the subscription, its customer and the order of the payment page that began it. */
+  subId?: string;
+  customerId?: string;
+  squareOrder?: string;
+  /** Square: the invoices already counted (each paid one is a weekly payment). The newest 40 are kept. */
+  invoices?: string[];
+  /** Square: the week this week's code was made for (that week's `expiration`), so each paid week gets one code. */
+  codeFor?: string;
+  /** Square: the codes of earlier weeks, by their ids in Acuity (the newest 12): a booking made with one is still the member's. */
+  certIds?: number[];
+  /** Square: the pause booked there for the hold, and its end, so both can be taken back. */
+  holdAction?: string;
+  holdResumeAction?: string;
+  /** Square: a hold booked here was found missing there, and that has been said (once). */
+  holdWarned?: boolean;
+  /** Square: the day a member who asked to cancel was told it ends. A payment due on or after it should never be taken. */
+  cancelEnds?: string;
+};
+
+/** A visit's payment page on Square (a payment link for the membership's weekly plan), and who is joining. */
+export type Checkout = {
+  id: string;
+  kind: "checkout";
+  /** The plan's slug in PLANS, and the weekly plan in Square it was opened on. */
+  plan: string;
+  variation: string;
+  linkId: string;
+  orderId: string;
+  /** The orders of this visit's earlier payment pages (its details were changed after one was made), newest first. */
+  orders?: string[];
+  url: string;
+  /** What the link was made from: asked again with the same details, the same link is given. */
+  key: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  gender?: string;
+  /** When the visit first went to pay. */
+  at: string;
+  /** When Square first showed it paid. */
+  paidAt?: string;
+  /** The member it became, once paid. */
+  member?: string;
+  /** Paid, with no subscription in Square ten minutes on: said once (an alarm), not at every look. */
+  warned?: boolean;
+  expires: number;
 };
 
 export type Row = Record<string, any> & { id: string };
@@ -172,6 +229,9 @@ export type JoinVisit = {
 };
 
 export const allJoins = () => allOf<JoinVisit>("join");
+
+/** Every payment page opened on Square that hasn't deleted itself yet. */
+export const allCheckouts = () => allOf<Checkout>("checkout");
 
 /** Saves a visit as the page has it now. The page sends the whole visit each time, so only the latest (`n`) is kept: a late or repeated request changes nothing. */
 export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "firstName" | "lastName" | "phone" | "email" | "gender" | "updatedAt" | "expires">, n: number): Promise<boolean> {

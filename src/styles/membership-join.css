@@ -402,6 +402,62 @@
   position: relative;
 }
 
+/* Paying on Square: where Acuity's window would be, the membership and its price, one line, and the
+   button to Square's own payment page. Back from it: the wait while the payment is confirmed. */
+.mjoin__sq {
+  display: grid;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: clamp(22px, 4vw, 34px) clamp(22px, 4vw, 44px) clamp(26px, 4vw, 38px);
+}
+
+.mjoin__sq-what {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--navy);
+  font-size: 1.06rem;
+  line-height: 1.35;
+}
+
+.mjoin__sq-what span {
+  color: var(--ink-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mjoin__sq-note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.mjoin__sq .mjoin__next {
+  margin-top: 4px;
+}
+
+.mjoin__sq-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 132px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.mjoin__sq-wait .mjoin__icon {
+  width: 18px;
+  height: 18px;
+  color: var(--blue);
+}
+
 /* Acuity's "Add to cart" screen (about 593px tall, 865px on a phone), until it reports its own height. */
 .mjoin__frame {
   position: relative;

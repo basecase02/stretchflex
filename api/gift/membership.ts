@@ -22,6 +22,10 @@
 // cancels a subscription when a payment fails, and sends no webhook for that, or for a
 // cancellation: a code whose expiry stops moving on is how it shows), and a member's own page.
 // Acuity has no API to cancel a subscription: a member asks here, and the studio cancels it there.
+//
+// Members whose weekly payment is taken by Square (a member row with billing "square") are in
+// ./member-square.ts: Square can be told to pause and to cancel, so for them nothing is done by hand.
+// Everything here that is about Acuity's own billing leaves those members to that file.
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
 import { BOOKABLE } from "../../src/content/site";
@@ -29,33 +33,34 @@ import { GENDERS, STRETCH_TYPES } from "../../src/lib/session-questions";
 import { therapistFor } from "../../src/lib/therapist";
 import { saveGender } from "./answers";
 import { letter, type Letter } from "./member-emails";
+import * as Sq from "./member-square";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
 import { acuity, param, sendMail, underLimit } from "./services";
 import { digits, isEmail, isTest } from "./unfinished-report";
 
 /** The studio's inbox (STUDIO_EMAIL: Basecase's on a test copy of the site, as ./answers.ts). */
-const STUDIO = process.env.STUDIO_EMAIL || "info@stretchflex.au";
-const SITE = () => process.env.SITE_ORIGIN ?? "https://stretchflex.au";
+export const STUDIO = process.env.STUDIO_EMAIL || "info@stretchflex.au";
+export const SITE = () => process.env.SITE_ORIGIN ?? "https://stretchflex.au";
 const PERTH = "Australia/Perth";
-const DAY = 86_400_000;
-const WEEK = 7 * DAY;
+export const DAY = 86_400_000;
+export const WEEK = 7 * DAY;
 const SESSION_DAYS = 30;
 const CODE_MINUTES = 10;
 const CODE_TRIES = 5;
 export const MEMBER_COOKIE = "sf_member";
 const COOKIE_PATH = "/api/gift/member";
 
-type Result = { status: number; body: Record<string, unknown>; cookies?: string[] };
-const ok = (body: Record<string, unknown> = {}): Result => ({ status: 200, body: { ok: true, ...body } });
-const bad = (status: number, error: string): Result => ({ status, body: { error } });
+export type Result = { status: number; body: Record<string, unknown>; cookies?: string[] };
+export const ok = (body: Record<string, unknown> = {}): Result => ({ status: 200, body: { ok: true, ...body } });
+export const bad = (status: number, error: string): Result => ({ status, body: { error } });
 
-const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
-const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
-const lower = (v: unknown) => text(v, 120).toLowerCase();
+export const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
+export const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+export const lower = (v: unknown) => text(v, 120).toLowerCase();
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
-const seconds = () => Math.floor(Date.now() / 1000);
-const nameOf = (m: { firstName?: string; lastName?: string }) => `${m.firstName ?? ""} ${m.lastName ?? ""}`.trim();
+export const seconds = () => Math.floor(Date.now() / 1000);
+export const nameOf = (m: { firstName?: string; lastName?: string }) => `${m.firstName ?? ""} ${m.lastName ?? ""}`.trim();
 /** Names compared as people write them: case, accents, spaces and punctuation aside. */
 const sameName = (a: string, b: string) => {
   const n = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -96,11 +101,11 @@ export function orderTime(s: unknown): number {
   return at;
 }
 /** A Perth yyyy-mm-dd as the start of that day. */
-const dayStart = (day: string) => Date.parse(`${day}T00:00:00+08:00`);
+export const dayStart = (day: string) => Date.parse(`${day}T00:00:00+08:00`);
 /** A Perth day, n days on (Perth keeps one clock all year). */
-const addDays = (day: string, n: number) => perthDay(dayStart(day) + n * DAY);
+export const addDays = (day: string, n: number) => perthDay(dayStart(day) + n * DAY);
 /** "Wednesday 30 December 2026" for a Perth yyyy-mm-dd. */
-const dayText = (day?: string) => (day ? longDay(dayStart(day)) : "");
+export const dayText = (day?: string) => (day ? longDay(dayStart(day)) : "");
 
 /* A hold (the terms, section 5): one per membership, up to 30 days, asked for at least 7 days before. */
 const HOLD_NOTICE_DAYS = 7;
@@ -108,7 +113,7 @@ const HOLD_LENGTHS = [7, 14, 21, 28, 30];
 /** How far ahead a hold can start. */
 const HOLD_AHEAD_DAYS = 90;
 /** The day a member's next payment is taken: the end of the week paid for. */
-const payDay = (m: Pick<Member, "expiration">) => {
+export const payDay = (m: Pick<Member, "expiration">) => {
   const t = acuityTime(m.expiration);
   return Number.isFinite(t) ? perthDay(t) : "";
 };
@@ -116,7 +121,7 @@ const holdDays = (m: Member) => (m.holdFrom && m.holdTo ? Math.round((dayStart(m
 /** A hold whose payment Acuity still shows on its old date (the studio moves it by hand). */
 const holdToMove = (m: Member) => Boolean(m.holdFrom && m.holdResume) && m.holdStudio !== "moved" && m.holdStudio !== "charged";
 /** The payment dates a hold can start on: the member's own, from 7 days ahead. */
-function holdStarts(paidUntil: number, now: number) {
+export function holdStarts(paidUntil: number, now: number) {
   if (!Number.isFinite(paidUntil)) return [];
   const first = addDays(perthDay(now), HOLD_NOTICE_DAYS), last = addDays(perthDay(now), HOLD_AHEAD_DAYS);
   const out: string[] = [];
@@ -128,7 +133,7 @@ function holdStarts(paidUntil: number, now: number) {
 
 /** The plan a membership row or order product belongs to. */
 const planFor = (product: unknown): Plan | undefined => PLANS.find((p) => p.product === Number(product));
-const planOf = (m: Member) => PLANS.find((p) => p.slug === m.plan) ?? planFor(m.product);
+export const planOf = (m: Member) => PLANS.find((p) => p.slug === m.plan) ?? planFor(m.product);
 
 /**
  * The day the last payment the minimum term asks for is taken: from then on a member may ask to
@@ -136,7 +141,7 @@ const planOf = (m: Member) => PLANS.find((p) => p.slug === m.plan) ?? planFor(m.
  * week before it ends), so a membership that stopped and began again isn't let out early by the
  * calendar. For one that never stopped or went on hold this is joined + (weeks - 1) weeks.
  */
-const cancelFrom = (m: Member) => {
+export const cancelFrom = (m: Member) => {
   const paidUntil = acuityTime(m.expiration);
   if (m.weeksPaid < m.weeks && Number.isFinite(paidUntil)) {
     const last = perthDay(paidUntil + (m.weeks - m.weeksPaid - 1) * WEEK);
@@ -148,11 +153,11 @@ const cancelFrom = (m: Member) => {
 /** Whether the minimum term has been paid: every weekly payment it asks for taken (or due today). */
 export const termDone = (m: Member, now = Date.now()) => m.weeksPaid >= m.weeks || perthDay(now) >= cancelFrom(m);
 /** Weekly payments still owed under the minimum term, and what they come to. */
-const owed = (m: Member) => {
+export const owed = (m: Member) => {
   const left = Math.max(0, m.weeks - m.weeksPaid);
   return { left, amount: left * (planOf(m)?.weekly ?? 0) };
 };
-const money = (n: number) => `$${n.toLocaleString("en-AU", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
+export const money = (n: number) => `$${n.toLocaleString("en-AU", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 /* ───────────────────────────── emails ───────────────────────────── */
 
@@ -170,7 +175,7 @@ const studioTo = () => {
 const copyTo = () => inboxes(process.env.COPY_TO);
 
 /** `code`: only where Acuity has just given it (a new member); it isn't kept, so the studio's other emails leave it out. */
-const memberRows = (m: Member, code = ""): [string, string][] => {
+export const memberRows = (m: Member, code = ""): [string, string][] => {
   const plan = planOf(m);
   const rows: [string, string][] = [
     ["Member", nameOf(m) || "No name given"],
@@ -184,13 +189,13 @@ const memberRows = (m: Member, code = ""): [string, string][] => {
   return code ? [...rows, ["Code", code]] : rows;
 };
 
-async function tellStudio(subject: string, body: Omit<Letter, "for">, replyTo?: string) {
+export async function tellStudio(subject: string, body: Omit<Letter, "for">, replyTo?: string) {
   const { html, text: plain } = letter({ ...body, for: "studio" });
   await sendMail({ to: studioTo(), bcc: copyTo(), subject, html, text: plain, replyTo: replyTo && EMAIL.test(replyTo) ? replyTo : undefined });
 }
 
 /** An email to a member. `copy: false` for a sign-in code, which goes to nobody but them. */
-async function tellMember(to: string, subject: string, body: Omit<Letter, "for">, copy = true) {
+export async function tellMember(to: string, subject: string, body: Omit<Letter, "for">, copy = true) {
   const { html, text: plain } = letter({ ...body, for: "member" });
   await sendMail({ to, bcc: copy ? copyTo() : [], subject, html, text: plain, replyTo: STUDIO });
 }
@@ -279,7 +284,7 @@ type AcuityCode = { id: number; certificate: string; productID: number; orderID:
 const codeOf = (c?: Pick<AcuityCode, "certificate"> | null) => String(c?.certificate ?? "").trim().toUpperCase();
 
 /** One of the studio's answers to its gender question (src/lib/session-questions.ts). */
-const isGender = (v: unknown): v is string => GENDERS.includes(v as never);
+export const isGender = (v: unknown): v is string => GENDERS.includes(v as never);
 
 /**
  * The answer to the gender question that the person behind an order gave on the Join page, from
@@ -405,8 +410,9 @@ export async function checkBooking(id: number): Promise<{ note: string }> {
   // A coupon fills "certificate" too, and is in no such list.
   const list = (await acuity(a.appointmentTypeID ? `certificates?appointmentTypeID=${Number(a.appointmentTypeID)}` : "certificates")) as AcuityCode[];
   const theirs = (Array.isArray(list) ? list : []).find((c) => codeOf(c) === code);
-  if (!theirs || !planFor(Number(theirs.productID))) return { note: "not a membership code" };
-  const m = (await Store.allMembers()).find((x) => x.certId === Number(theirs.id));
+  if (!theirs || !(planFor(Number(theirs.productID)) ?? Sq.planOfWeekProduct(Number(theirs.productID)))) return { note: "not a membership code" };
+  // (A member paying on Square has a new code each week: an earlier week's is theirs as well.)
+  const m = (await Store.allMembers()).find((x) => x.certId === Number(theirs.id) || Boolean(x.certIds?.includes(Number(theirs.id))));
   if (!m) return { note: "member not found" };
   const name = nameOf(a), email = lower(a.email);
   const nameMatches = sameName(name, nameOf(m));
@@ -467,7 +473,8 @@ export async function checkMembers(now = Date.now()) {
   if (first && !found.errors) await Store.putNew({ id: "meta#start", kind: "meta", at: new Date(now).toISOString() });
 
   const everyone = await Store.allMembers();
-  const members = everyone.filter((m) => m.status !== "cancelled");
+  // Members paying on Square have no subscription in Acuity to read: they are read from Square, below.
+  const members = everyone.filter((m) => m.status !== "cancelled" && m.billing !== "square");
   // A code that is another membership's own is never this one's (one person can hold two of the same plan).
   const taken = new Set(everyone.map((m) => m.certId));
   const codes = new Map<number, AcuityCode[]>();
@@ -592,6 +599,22 @@ export async function checkMembers(now = Date.now()) {
       console.error("members: member", m.id, e);
     }
   }
+  for (const m of everyone.filter((x) => x.billing === "square" && x.status !== "cancelled")) {
+    found.members++;
+    try {
+      await Sq.syncMember(m, now, found);
+    } catch (e) {
+      found.errors++;
+      console.error("members: square", m.id, e);
+    }
+  }
+  // (Asks Square nothing unless memberships are paid there.)
+  try {
+    await Sq.strays(now, found);
+  } catch (e) {
+    found.errors++;
+    console.error("members: square, memberships with no member", e);
+  }
   console.log("members", JSON.stringify(found));
   return found;
 }
@@ -653,8 +676,8 @@ async function studioCancelNow(m: Member, paidUntil: number) {
 }
 
 /** A member row with its hold taken off. */
-const NO_HOLD = { holdFrom: "", holdTo: "", holdResume: "", holdAskedAt: "", holdStudio: "" as const, holdEndTold: false };
-const holdRange = (m: Member) => `${dayText(m.holdFrom)} to ${dayText(m.holdTo)}`;
+export const NO_HOLD = { holdFrom: "", holdTo: "", holdResume: "", holdAskedAt: "", holdStudio: "" as const, holdEndTold: false };
+export const holdRange = (m: Member) => `${dayText(m.holdFrom)} to ${dayText(m.holdTo)}`;
 /** Where the studio changes a subscription's next payment date. */
 const IN_ACUITY = "In Acuity: Subscribers, then the member, then Next payment date.";
 
@@ -697,7 +720,7 @@ async function studioChargedOnHold(m: Member) {
   );
 }
 
-async function memberHoldEnding(m: Member) {
+export async function memberHoldEnding(m: Member) {
   const plan = planOf(m);
   await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} hold ends soon`.replace(/\s+/g, " "), {
     title: "Your hold is ending",
@@ -712,7 +735,7 @@ async function memberHoldEnding(m: Member) {
   });
 }
 
-async function memberEnded(m: Member) {
+export async function memberEnded(m: Member) {
   if (!EMAIL.test(m.email)) return;
   const plan = planOf(m);
   await tellMember(m.email, `Your StretchFLEX ${plan?.name ?? ""} membership has ended`.replace(/\s+/g, " "), {
@@ -733,9 +756,11 @@ let recentCheck = 0;
  * typed on the Join page (`visit`: its id, as /membership-visit saved it). Never "someone joined
  * this plan just now": that welcomed whoever else had the same membership's cart open.
  */
-export async function paidFor(planSlug: string, order: string, since: string, visit = ""): Promise<Result> {
+export async function paidFor(planSlug: string, order: string, since: string, visit = "", onSquare = false): Promise<Result> {
   const plan = PLANS.find((p) => p.slug === planSlug);
   if (!plan) return bad(400, "no such membership");
+  // Back from Square's payment page (./member-square.ts): only this visit's own page answers.
+  if (onSquare) return ok({ paid: VISIT.test(visit) && (await Sq.paidOnSquare(plan.slug, visit)) });
   if (/^\d{1,12}$/.test(order)) {
     const r = await handleOrder(Number(order), "page").catch((e) => (console.error("paid?", order, e), { note: "error", plans: [] as string[] }));
     return ok({ paid: (r.plans ?? []).includes(plan.slug) });
@@ -771,7 +796,7 @@ async function signedIn(cookies: string): Promise<string | null> {
   return row && Number(row.expires) > seconds() ? String(row.email) : null;
 }
 
-const readJson = (raw: string): Record<string, unknown> => {
+export const readJson = (raw: string): Record<string, unknown> => {
   try {
     const j = JSON.parse(raw || "{}");
     return j && typeof j === "object" ? j : {};
@@ -858,6 +883,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
     if (m.status === "cancel-requested") return ok(await memberView(email));
     if (m.status !== "active") return bad(400, "This membership has already ended.");
+    if (m.billing === "square") return Sq.memberCancel(m, email);
     const now = Date.now(), today = perthDay(now);
     const at = new Date(now).toISOString();
     const plan = planOf(m);
@@ -936,6 +962,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     const id = String(b.id ?? "");
     const m = /^m#\d{1,12}$/.test(id) ? await Store.getRow<Member>(id) : null;
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
+    if (m.billing === "square") return Sq.memberHold(m, email, b);
     if (m.status !== "active") return bad(400, m.status === "cancel-requested" ? "This membership is being cancelled, so it can’t go on hold." : "This membership isn’t running, so it can’t go on hold.");
     if (m.holdFrom) return bad(400, "Each membership includes one hold, and this one already has it.");
     const now = Date.now(), today = perthDay(now);
@@ -990,6 +1017,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     const m = /^m#\d{1,12}$/.test(id) ? await Store.getRow<Member>(id) : null;
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
     if (!m.holdFrom) return ok(await memberView(email));
+    if (m.billing === "square") return Sq.memberHoldCancel(m, email);
     const now = Date.now();
     if (perthDay(now) >= m.holdFrom) return bad(400, "Your hold has already started. To change it, please call us on 0432 569 077.");
     const plan = planOf(m);
@@ -1047,7 +1075,7 @@ export async function memberView(email: string, now = Date.now()) {
   if (codes) {
     await Promise.all(
       mine
-        .filter((m) => !found.has(m.certId) && (m.status === "active" || m.status === "cancel-requested"))
+        .filter((m) => m.certId > 0 && !found.has(m.certId) && (m.status === "active" || m.status === "cancel-requested"))
         .map(async (m) => {
           try {
             const c = (await acuity(`certificates/${m.certId}`)) as AcuityCode;
@@ -1058,7 +1086,8 @@ export async function memberView(email: string, now = Date.now()) {
         }),
     );
   }
-  const myCodes = new Set(mine.map((m) => codeOf(found.get(m.certId))).filter(Boolean));
+  // (A member paying on Square has a new code each week: bookings made with an earlier week's are theirs too.)
+  const myCodes = new Set(mine.flatMap((m) => [m.certId, ...(m.certIds ?? [])]).map((id) => codeOf(found.get(id))).filter(Boolean));
   // A member's name as they joined; anyone else's as Acuity has it on their bookings.
   const first = mine.find((m) => m.firstName)?.firstName ?? text(appts?.find((a) => a.firstName)?.firstName, 60);
   const last = mine.find((m) => m.lastName)?.lastName ?? text(appts?.find((a) => a.lastName)?.lastName, 60);
@@ -1075,7 +1104,8 @@ export async function memberView(email: string, now = Date.now()) {
     memberships: mine.map((m) => {
       const plan = planOf(m);
       const live = found.get(m.certId);
-      const until = acuityTime(live?.expiration ?? m.expiration);
+      // Paid on Square: the week is Square's (the day the next payment is due), not the end date of the week's code.
+      const until = acuityTime(m.billing === "square" ? m.expiration : (live?.expiration ?? m.expiration));
       const done = termDone(m, now);
       return {
         id: m.id,
@@ -1086,6 +1116,8 @@ export async function memberView(email: string, now = Date.now()) {
         status: m.status,
         /** Read from Acuity just now; "" if it couldn't be (the member has it in their welcome email). */
         code: codeOf(live),
+        /** Paid on Square: the code is a new one each paid week, and there is none in a week that isn't paid or is on hold. */
+        weeklyCode: m.billing === "square",
         joined: longDay(Date.parse(m.joinedAt)),
         weeks: m.weeks,
         weeksPaid: m.weeksPaid,
@@ -1108,7 +1140,7 @@ export async function memberView(email: string, now = Date.now()) {
             ? { from: dayText(m.holdFrom), to: dayText(m.holdTo), resume: dayText(m.holdResume), state: perthDay(now) < m.holdFrom ? "booked" : perthDay(now) < m.holdResume ? "on" : "done", canCancel: m.status === "active" && perthDay(now) < m.holdFrom }
             : null,
         /** The payment dates a hold can start on (none: one is booked or used, or the membership isn't running). */
-        holdStarts: m.status === "active" && !m.holdFrom ? holdStarts(acuityTime(m.expiration), now).map((d) => ({ day: d, label: dayText(d), ends: HOLD_LENGTHS.map((n) => ({ days: n, to: dayText(addDays(d, n - 1)), resume: dayText(addDays(d, n)) })) })) : [],
+        holdStarts: m.status === "active" && !m.holdFrom ? holdStarts(acuityTime(m.expiration), now).map((d) => ({ day: d, label: dayText(d), ends: (m.billing === "square" ? Sq.HOLD_WEEKS : HOLD_LENGTHS).map((n) => ({ days: n, to: dayText(addDays(d, n - 1)), resume: dayText(addDays(d, n)) })) })) : [],
         sessions: (plan?.sessions ?? []).map((s) => {
           const session = BOOKABLE.find((b) => b.id === s.id);
           const left = session?.acuityId && live?.remainingCounts ? live.remainingCounts[String(session.acuityId)] : undefined;
@@ -1142,7 +1174,7 @@ export async function memberView(email: string, now = Date.now()) {
 const SLOT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{4}$/;
 /** Acuity writes times as 2027-01-05T09:00:00+0800. */
 const slotAt = (t: unknown) => Date.parse(String(t ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-const isLive = (m: Member) => m.status === "active" || m.status === "cancel-requested";
+export const isLive = (m: Member) => m.status === "active" || m.status === "cancel-requested";
 
 /** The calendars Acuity offers each session on (kept 10 minutes). A stretch session doesn't ask: its calendar is the therapist's. */
 let offered: { read: number; by: Map<number, number[]> } | null = null;
@@ -1199,8 +1231,13 @@ export async function memberBook(email: string, input: Record<string, unknown>, 
   if (!made) {
     // The code and the sessions left, live from Acuity: the first of their memberships that has one left.
     let pay: { m: Member; code: string } | null = null;
-    let used = false;
+    let used = false, none = false;
     for (const m of mine) {
+      // Paid on Square, and no code this week: on hold, or a weekly payment that hasn't been made.
+      if (!m.certId) {
+        none = true;
+        continue;
+      }
       try {
         const c = (await acuity(`certificates/${m.certId}`)) as AcuityCode;
         const left = c?.remainingCounts?.[String(typeId)];
@@ -1213,7 +1250,12 @@ export async function memberBook(email: string, input: Record<string, unknown>, 
         console.error("member book: code", m.certId, e);
       }
     }
-    if (!pay) return used ? bad(409, "You’ve booked all of this week’s sessions. New ones arrive with your next payment.") : bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+    if (!pay)
+      return used
+        ? bad(409, "You’ve booked all of this week’s sessions. New ones arrive with your next payment.")
+        : none
+          ? bad(409, "Your membership has no sessions to book right now. Questions? Call us on 0432 569 077.")
+          : bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
 
     let calendar = 0;
     try {
@@ -1405,7 +1447,7 @@ export async function saveJoinVisit(raw: string): Promise<Result> {
 
 export const LEAD_TABS = { contact: "To contact", contacted: "Contacted", later: "Joined since" } as const;
 export type LeadTab = keyof typeof LEAD_TABS;
-export type Lead = Store.JoinVisit & { tab: LeadTab };
+export type Lead = Store.JoinVisit & { tab: LeadTab; /** Went as far as Square's payment page (memberships paid on Square). */ square?: boolean };
 type Reach = { email?: string; phone?: string };
 const samePerson = (a: Reach, b: Reach) =>
   Boolean((a.email && a.email.toLowerCase() === b.email?.toLowerCase()) || (digits(a.phone).length >= 8 && digits(a.phone) === digits(b.phone)));
@@ -1441,13 +1483,15 @@ export async function joinReport(days: number, now = Date.now(), members: Pick<M
     });
   const memberNow = (r: Store.JoinVisit) => members.some((m) => (m.status === "active" || m.status === "cancel-requested") && samePerson(m, r));
 
+  // Memberships paid on Square: the visits that went as far as Square's payment page (read only when that is on).
+  const atSquare = Sq.squareOn() ? new Set((await Store.allCheckouts()).map((q) => q.id.slice(2))) : null;
   const people: Lead[] = [];
   const seen: Store.JoinVisit[] = [];
   for (const r of rows) {
     const known = seen.some((s) => samePerson(s, r));
     seen.push(r);
     if (known || done(r) || !quiet(r) || Date.parse(r.updatedAt) < since || !canReach(r)) continue;
-    people.push({ ...r, tab: memberNow(r) ? "later" : r.contacted && r.contacted >= r.updatedAt ? "contacted" : "contact" });
+    people.push({ ...r, tab: memberNow(r) ? "later" : r.contacted && r.contacted >= r.updatedAt ? "contacted" : "contact", ...(atSquare?.has(r.id.slice(2)) ? { square: true } : {}) });
   }
 
   const visits = rows.filter((r) => Date.parse(r.updatedAt) >= since && (done(r) || quiet(r)));
@@ -1470,6 +1514,8 @@ export async function joinReport(days: number, now = Date.now(), members: Pick<M
   }
   return {
     people,
+    /** The card is taken on Square's payment page, not in Acuity. */
+    square: Boolean(atSquare),
     count: (tab: LeadTab) => people.filter((p) => p.tab === tab).length,
     /** What the people still to contact would pay each week between them. */
     worth: people.filter((p) => p.tab === "contact").reduce((sum, r) => sum + (PLANS.find((p) => p.slug === r.plan)?.weekly ?? 0), 0),
@@ -1504,6 +1550,7 @@ export async function alertJoins(now = Date.now(), withTests = false): Promise<{
     if (!(await Store.alertedJoin(p.id, new Date(now).toISOString()))) continue;
     try {
       const plan = PLANS.find((x) => x.slug === p.plan), at = joinStepOf(p), name = nameOf(p);
+      const where = at.where !== "Acuity" ? "on your website" : (await Sq.wentToSquare(p.id.slice(2))) ? "on Square’s payment page" : "in Acuity";
       await tellStudio(
         `Didn’t finish joining: ${plan?.name ?? "a membership"}, ${name || p.email || p.phone}`,
         {
@@ -1514,7 +1561,7 @@ export async function alertJoins(now = Date.now(), withTests = false): Promise<{
             ["Email", p.email || "Not given"],
             ["Phone", p.phone || "Not given"],
             ["Membership", plan ? `${plan.name}, ${plan.price} a week` : "Not chosen"],
-            ["Got as far as", `${at.name} (${at.where === "Acuity" ? "in Acuity" : "on your website"}, step ${at.step} of ${JOIN_STEPS.length})`],
+            ["Got as far as", `${at.name} (${where}, step ${at.step} of ${JOIN_STEPS.length})`],
             ["Last seen", new Date(Date.parse(p.updatedAt)).toLocaleString("en-AU", { timeZone: PERTH, weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })],
           ],
           buttons: [[`${SITE()}/api/gift/unfinished/members#joining`, "See who didn’t finish joining"]],

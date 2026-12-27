@@ -12,6 +12,7 @@
 //   GET  /api/gift/book-days, book-times, book-check, book-status and POST book-start: sessions booked and paid for on the site (./booking.ts)
 //   POST /api/gift/acuity-hook, POST /api/gift/membership-visit, GET /api/gift/membership-paid,
 //   /api/gift/member/*: memberships (./membership.ts)
+//   POST /api/gift/membership-checkout, POST /api/gift/square-hook: memberships paid on Square (./member-square.ts)
 //   GET  /api/gift/email/logo.png   the logo in the membership emails (the booking emails' own picture)
 //
 // Direct invokes: { action: "sweep" } (at midnight Perth time, and every 10
@@ -47,6 +48,7 @@ import { saveDetails } from "./unfinished";
 import { unfinishedRoute } from "./unfinished-page";
 import { LOGO_PNG } from "../notify/logo";
 import { acuityHook, alertJoins, checkMembers, memberRoute, paidFor, saveJoinVisit } from "./membership";
+import { settleCheckouts, squareHook, startCheckout } from "./member-square";
 import { bookCheck, bookDays, bookTimes, bookingStatus, sessionPrices, startBooking, sweepBookings } from "./booking";
 import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
@@ -173,7 +175,16 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     if (route === "GET /api/gift/membership-paid") {
       // The Join page asks every few seconds while Acuity's checkout is open.
       if (!(await underLimit(visitorIp(event), 1500, "membership-paid"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
-      const r = await paidFor(query.get("p") ?? "", query.get("o") ?? "", query.get("since") ?? "", query.get("v") ?? "");
+      const r = await paidFor(query.get("p") ?? "", query.get("o") ?? "", query.get("since") ?? "", query.get("v") ?? "", query.get("sq") === "1");
+      return json(r.status, r.body);
+    }
+    if (route === "POST /api/gift/membership-checkout") {
+      if (!(await underLimit(visitorIp(event), 20, "member-checkout"))) return json(429, { error: "Too many attempts. Please try again in an hour, or call us on 0432 569 077." });
+      const r = await startCheckout(raw);
+      return json(r.status, r.body);
+    }
+    if (route === "POST /api/gift/square-hook") {
+      const r = await squareHook(raw, event.headers?.["x-square-hmacsha256-signature"] ?? "");
       return json(r.status, r.body);
     }
     if (path.startsWith("/api/gift/member/")) {
@@ -583,7 +594,14 @@ async function direct(event: HttpEvent, timeLeft: () => number) {
     } catch (e) {
       console.error("sweep joins", e);
     }
-    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings, joins };
+    // Memberships paid for on Square whose buyer never came back to the Join page (nothing is asked of Square unless that is on).
+    let paidOnSquare: unknown = null;
+    try {
+      paidOnSquare = await settleCheckouts();
+    } catch (e) {
+      console.error("sweep square", e);
+    }
+    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings, joins, paidOnSquare };
   }
   if (event.action === "unanswered") return await sweepUnanswered();
   if (event.action === "check") {

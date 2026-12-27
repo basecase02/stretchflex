@@ -19,6 +19,8 @@ type Membership = {
   price: string;
   status: "active" | "cancel-requested" | "stopped" | "cancelled";
   code: string;
+  /** Paid on Square: the code is a new one each paid week (none in a week on hold or not paid). */
+  weeklyCode?: boolean;
   joined: string;
   weeks: number;
   weeksPaid: number;
@@ -536,7 +538,7 @@ function Plan({ m, name, onBook }: { m: Membership; name: string; onBook: (sessi
       {live ? (
         <div className="macc__split">
           <div>
-            <h4 className="macc__label">Your membership code</h4>
+            <h4 className="macc__label">{m.weeklyCode ? "This week’s code" : "Your membership code"}</h4>
             {m.code ? (
               <>
                 <p className="macc__code-row">
@@ -551,7 +553,9 @@ function Plan({ m, name, onBook }: { m: Membership; name: string; onBook: (sessi
                 <p className="macc__soft">You don’t need it to book here. It’s yours only: please don’t share it with anyone.</p>
               </>
             ) : (
-              <p className="macc__soft">We can’t show your code right now. It’s in your welcome email. Please try again in a few minutes.</p>
+              <p className="macc__soft">
+                {m.weeklyCode ? "No code right now. A new one arrives with each weekly payment." : "We can’t show your code right now. It’s in your welcome email. Please try again in a few minutes."}
+              </p>
             )}
           </div>
           <div>

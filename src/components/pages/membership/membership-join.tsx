@@ -24,6 +24,17 @@ const ACUITY_SHOP = (product: number) => `https://app.acuityscheduling.com/catal
 const ACUITY_SHOP_FOR = (product: number, who: Details) =>
   `${ACUITY_SHOP(product)}&${new URLSearchParams(Object.entries({ firstName: who.firstName, lastName: who.lastName, phone: who.phone, email: who.email }).filter(([, v]) => v))}`;
 
+/**
+ * Where the card is taken. Acuity's own checkout, in a frame on this page (the way it has been), or
+ * Square's own payment page (api/gift/member-square.ts), which is what lets a member's pause and cancel
+ * be made by the site itself. Square is used when the site is built for it (NEXT_PUBLIC_MEMBER_BILLING=square),
+ * or, to try it before then, when the address ends in &pay=square. The server has the last word: if
+ * Square isn't on there, the page pays in Acuity all the same.
+ */
+const SQUARE_BUILD = process.env.NEXT_PUBLIC_MEMBER_BILLING === "square";
+/** A visit's id (src/lib/join-visit.ts), as it comes back in the address from Square's payment page. */
+const VISIT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 /** A booking whose questions aren't answered yet, as the booking page keeps it (PENDING_KEY in booking-embed.tsx). */
 const PENDING_KEY = "stretchflex-questions";
 
@@ -123,6 +134,10 @@ const sessionsOf = (plan: Plan) =>
  * and confirmed by the server, which also hears it from Acuity's webhook (api/gift/membership.ts).
  * If that message never comes, the page asks the server while the checkout is open.
  * The steps are buttons: each goes to its step.
+ *
+ * Paying on Square (SQUARE_BUILD above), step 3 is one button: the server makes Square's payment page
+ * for this membership and these details, and the browser goes there. Square sends it back here with
+ * the visit's id in the address (&paid=…), and the page asks the server until it says "paid".
  */
 export function MembershipJoin() {
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -145,6 +160,15 @@ export function MembershipJoin() {
   const [frameKey, setFrameKey] = useState(0);
   /** Acuity's first screen has arrived. Until then the space behind the frame says it is loading. */
   const [loaded, setLoaded] = useState(false);
+  /** The card is taken on Square's payment page, not in Acuity's frame. */
+  const [square, setSquare] = useState(SQUARE_BUILD);
+  /** Back from Square's payment page: the visit it was for. The server is asked whether it is paid. */
+  const [returned, setReturned] = useState("");
+  /** Asked for a while, and not paid yet: the way back to the payment page is offered. */
+  const [slow, setSlow] = useState(false);
+  /** Square's payment page is being made and opened. */
+  const [opening, setOpening] = useState(false);
+  const [payError, setPayError] = useState("");
   const frame = useRef<HTMLIFrameElement>(null);
   const agree = useRef<HTMLInputElement>(null);
   const pay = useRef<HTMLDivElement>(null);
@@ -158,14 +182,23 @@ export function MembershipJoin() {
   // The query string is read in the browser, so this page stays static.
   useEffect(() => {
     const read = () => {
-      const chosen = planBySlug(new URLSearchParams(window.location.search).get("plan"));
+      const query = new URLSearchParams(window.location.search);
+      const chosen = planBySlug(query.get("plan"));
+      // Back from Square's payment page: the terms were agreed and the details given before going there.
+      const back = chosen && VISIT.test(query.get("paid") ?? "") ? (query.get("paid") as string) : "";
+      const kept = chosen ? keptJoinDetails(chosen.slug) : NO_DETAILS;
       if (chosen?.slug !== planRef.current?.slug) setLoaded(false);
       setPlan(chosen);
       if (chosen) saveJoin(chosen.slug, JOIN_STEP.terms);
-      setDetails(chosen ? keptJoinDetails(chosen.slug) : NO_DETAILS);
-      setGiven(null);
-      setStage(1);
-      setAgreed(false);
+      setDetails(kept);
+      setSquare(SQUARE_BUILD || query.get("pay") === "square" || Boolean(back));
+      setReturned(back);
+      setSlow(false);
+      setOpening(false);
+      setPayError("");
+      setGiven(back && kept.firstName ? kept : null);
+      setStage(back ? 3 : 1);
+      setAgreed(Boolean(back));
       setMissing(false);
       setInCart(false);
       setJoined(false);
@@ -179,7 +212,15 @@ export function MembershipJoin() {
     read();
     setReady(true);
     window.addEventListener("popstate", read);
-    return () => window.removeEventListener("popstate", read);
+    // Back from Square with the browser's own Back button, the page can come back just as it was left: mid "Opening…".
+    const shown = (event: PageTransitionEvent) => {
+      if (event.persisted) setOpening(false);
+    };
+    window.addEventListener("pageshow", shown);
+    return () => {
+      window.removeEventListener("popstate", read);
+      window.removeEventListener("pageshow", shown);
+    };
   }, []);
 
   const planRef = useRef(plan);
@@ -280,6 +321,34 @@ export function MembershipJoin() {
     };
   }, [plan, inCart, joined]);
 
+  // Back from Square's payment page: ask the server until it says this visit's membership is paid.
+  useEffect(() => {
+    if (!plan || !returned || joined) return;
+    let stop = false;
+    const began = Date.now();
+    const ask = async () => {
+      if (stop) return;
+      try {
+        const r = await fetch(`/api/gift/membership-paid?p=${encodeURIComponent(plan.slug)}&v=${encodeURIComponent(returned)}&sq=1`, { cache: "no-store" });
+        const body = (await r.json()) as { paid?: boolean };
+        if (!stop && body.paid) {
+          // The visit's id has done its work: out of the address, so a reload starts clean.
+          window.history.replaceState(null, "", `${window.location.pathname}?plan=${encodeURIComponent(plan.slug)}`);
+          return welcome(`membership-${plan.slug}-${returned}`);
+        }
+      } catch {}
+      if (stop) return;
+      const waited = Date.now() - began;
+      if (waited > 20_000) setSlow(true);
+      if (waited < 30 * 60_000) timer = window.setTimeout(ask, waited < 60_000 ? 3000 : 8000);
+    };
+    let timer = window.setTimeout(ask, 200);
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+  }, [plan, returned, joined]);
+
   useEffect(() => {
     if (joined) requestAnimationFrame(() => scrollToEl(done.current ?? steps.current));
   }, [joined]);
@@ -329,10 +398,39 @@ export function MembershipJoin() {
     show(2);
   };
 
-  /** From step 2: on to Acuity, which opens with the details filled in. */
+  /** Square's payment page for this membership and these details, made by the server; the browser goes there. */
+  const goToSquare = async (who: Joiner) => {
+    if (!plan || opening) return;
+    setOpening(true);
+    setPayError("");
+    try {
+      const r = await fetch("/api/gift/membership-checkout", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: joinVisitId(plan.slug), plan: plan.slug, ...who }) });
+      const body = (await r.json().catch(() => ({}))) as { url?: string; paid?: boolean; billing?: string; error?: string };
+      // The button stays "Opening…" while the browser leaves for Square.
+      if (r.ok && body.url) return void (window.location.href = body.url);
+      if (r.ok && body.paid) setReturned(joinVisitId(plan.slug));
+      else if (r.ok && body.billing === "acuity") {
+        // Square isn't on at the server: pay in Acuity, as before.
+        setSquare(false);
+        saveJoin(plan.slug, JOIN_STEP.addToCart);
+        setFrameKey((k) => k + 1);
+        setHint("Tap Add to cart, then Continue to payment. Your details are already filled in.");
+      } else setPayError(body.error ?? `We couldn’t open the payment page. Please try again, or call us on ${PHONE.label}.`);
+    } catch {
+      setPayError(`We couldn’t reach StretchFLEX just now. Please try again, or call us on ${PHONE.label}.`);
+    }
+    setOpening(false);
+  };
+
+  /** From step 2: on to Acuity, which opens with the details filled in. (On Square: straight to its payment page.) */
   const toPay = (who: Joiner) => {
     if (!plan) return;
     setGiven(who);
+    if (square) {
+      saveJoin(plan.slug, JOIN_STEP.cart);
+      show(3);
+      return void goToSquare(who);
+    }
     saveJoin(plan.slug, JOIN_STEP.addToCart);
     show(3);
     setHint("Tap Add to cart, then Continue to payment. Your details are already filled in.");
@@ -459,7 +557,7 @@ export function MembershipJoin() {
                   {/* The studio's own tagline (site.ts) as the sign-off, and where the code is. */}
                   <p className="mjoin__h mjoin__hero-sign">{TAGLINE}</p>
                   <p className="mjoin__account">
-                    Your membership code is in {confirmed ? "the confirmation below and in your email" : "your email"}.
+                    {square ? "Your welcome email is on its way." : `Your membership code is in ${confirmed ? "the confirmation below and in your email" : "your email"}.`}
                   </p>
                 </div>
               ) : stage === 2 ? (
@@ -526,9 +624,60 @@ export function MembershipJoin() {
 
               {/* While the first two steps are read and typed, Acuity's screen is fetched out of sight, so its
                   files are already in the browser when step 3 opens it for real (with the details). */}
-              {stage < 3 && !joined ? <iframe className="mjoin__warm" src={ACUITY_SHOP(plan.product)} title="Secure checkout, loading" aria-hidden="true" tabIndex={-1} loading="eager" /> : null}
+              {stage < 3 && !joined && !square ? <iframe className="mjoin__warm" src={ACUITY_SHOP(plan.product)} title="Secure checkout, loading" aria-hidden="true" tabIndex={-1} loading="eager" /> : null}
 
-              {stage === 3 || joined ? (
+              {square && stage === 3 && !joined ? (
+                /* Paying on Square: one button to its payment page; back from it, the wait while the payment is confirmed. */
+                <div className="mjoin__pay" ref={pay}>
+                  <p className="mjoin__secure">
+                    <span className="mjoin__secure-name">
+                      <Draw name="lock" />
+                      Secure checkout
+                    </span>
+                    <span>Membership sign up</span>
+                  </p>
+                  <ul className="mjoin__trust">
+                    <li>
+                      <Draw name="shield" />
+                      <span>Card details go straight to our payment provider. We never see or store them.</span>
+                    </li>
+                    <li>
+                      <Draw name="pin" />
+                      <span>
+                        StretchFLEX is operated by {COMPANY.name}, ABN {COMPANY.abn}. {ADDRESS}.
+                      </span>
+                    </li>
+                  </ul>
+                  <div className="mjoin__sq" aria-live="polite">
+                    {returned && !slow ? (
+                      <p className="mjoin__sq-wait">
+                        <Draw name="lock" />
+                        Confirming your payment…
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mjoin__sq-what">
+                          <strong>{plan.name} membership</strong>
+                          <span>{plan.price} a week</span>
+                        </p>
+                        <p className="mjoin__sq-note">
+                          {returned ? "We haven’t seen a payment yet. If you paid, stay here: this page updates by itself." : "You pay on Square’s secure page, then come straight back here."}
+                        </p>
+                        {payError ? (
+                          <p className="sq__alert" role="alert">
+                            {payError}
+                          </p>
+                        ) : null}
+                        <button type="button" className="btn btn--lg mjoin__next" onClick={() => (given ? goToSquare(given) : show(2))} disabled={opening}>
+                          {opening ? "Opening secure payment…" : returned ? "Go to payment again" : "Continue to secure payment"}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+
+              {!square && (stage === 3 || joined) ? (
                 /* Once paid, Acuity's window is shown only with its confirmation in it: never its cart under the welcome.
                    It stays loaded out of sight meanwhile, so a confirmation that arrives late still shows. */
                 <div className={`mjoin__pay${joined && !confirmed ? " mjoin__pay--wait" : ""}`} ref={pay}>
