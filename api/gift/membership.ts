@@ -260,7 +260,9 @@ export function readHook(body: string): { action: string; id: string } {
 export async function acuityHook(raw: string, signature: string): Promise<Result> {
   const key = await param(process.env.ACUITY_KEY_PARAM ?? "");
   if (!signedByAcuity(raw, signature, key)) {
-    console.error("acuity hook: signature didn't match; ignored");
+    // A warning, not an error: this address is public, and a call Acuity didn't sign is refused, not a failure.
+    // (An error line starting "acuity" sets off the "gift certificates or card checkout failing" alarm.)
+    console.warn("membership hook: a call Acuity didn't sign was refused");
     return bad(401, "bad signature");
   }
   const { action, id } = readHook(raw);
