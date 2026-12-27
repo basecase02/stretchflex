@@ -91,6 +91,9 @@ Conditions:
   OwnsMail: !Equals [!Ref OwnsMailIdentity, "yes"]
   OwnsMailRecords: !And [!Condition HasMailZone, !Condition OwnsMail]
   HasSiteOrigin: !Not [!Equals [!Ref SiteOrigin, ""]]
+  # Memberships paid on Square (api/gift/member-square.ts) are for the live site only. The test copy shares
+  # the live Square and Acuity accounts, and Square sends its webhooks to one address, the live one.
+  SquareMembers: !Equals [!Ref Env, "prod"]
 
 Resources:
   # ------------------------------------------------------------------------- website
@@ -613,6 +616,26 @@ __EDGE_CODE__
           SQUARE_TOKEN_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/square-token", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
           ACUITY_USER_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-user", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
           ACUITY_KEY_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-key", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
+          # Memberships paid on Square (api/gift/member-square.ts). MEMBER_BILLING=square lets the server make
+          # Square payment pages; the Join page still pays in Acuity unless it is built with
+          # NEXT_PUBLIC_MEMBER_BILLING=square. The ids are not secrets: each membership's weekly plan variation
+          # in Square, and its hidden "Membership week: <name>" package in Acuity (that week's sessions, ending
+          # after 7 days). SQUARE_HOOK_URL must stay the address the webhook is registered with in Square:
+          # Square signs each call with it. Its signature key is the SSM parameter named below.
+          MEMBER_BILLING: !If [SquareMembers, square, acuity]
+          SQUARE_MEMBER_PLANS: !If
+            - SquareMembers
+            - '{"revive":"ZJXMEHWULK2N7EIYJD2SXUKA","prime":"SOXBYWWAG32ANFZVUTXLAZ2D","ultimate":"IB2SRXGYGFRSJ5QAIOTC7JSI","bronze":"JFLYIKXNBLMBR6QBLENT6PIY","silver":"4GKBYYY3G6QVPKW4HSV25IBJ","gold":"QJ4ZCJDOJYXCZFEITLULO4KP"}'
+            - "{}"
+          MEMBER_WEEK_PRODUCTS: !If
+            - SquareMembers
+            - '{"revive":2359963,"prime":2359964,"ultimate":2359965,"bronze":2359966,"silver":2359967,"gold":2359968}'
+            - "{}"
+          SQUARE_HOOK_KEY_PARAM: !If
+            - SquareMembers
+            - !Sub ["/raymancini/${Keys}/stretchflex/square-hook-key", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
+            - ""
+          SQUARE_HOOK_URL: !If [SquareMembers, !Sub "${SiteOrigin}/api/gift/square-hook", ""]
       Events:
         Api:
           Type: HttpApi
