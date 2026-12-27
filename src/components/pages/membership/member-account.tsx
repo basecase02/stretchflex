@@ -99,6 +99,8 @@ export function MemberAccount() {
   const [book, setBook] = useState("");
   const codeInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
+  /** Counts sign-outs: an answer to a question asked before one is never shown after it. */
+  const signOuts = useRef(0);
 
   /** Signed in: shown, and the header is told (their initials there, on every page). */
   const show = (now: Me) => {
@@ -107,8 +109,10 @@ export function MemberAccount() {
   };
 
   const load = async () => {
+    const asked = signOuts.current;
     try {
       const { status, data } = await call("/me");
+      if (asked !== signOuts.current) return;
       if (status === 200) {
         show(data as unknown as Me);
         setPhase("in");
@@ -118,6 +122,7 @@ export function MemberAccount() {
       if (status === 401) setMark(null);
       if (status === 429) setError(errorOf(data, "Too many requests. Please try again soon."));
     } catch {
+      if (asked !== signOuts.current) return;
       setError("We couldn’t reach StretchFLEX just now. Check your connection and try again.");
     }
     setPhase("email");
@@ -199,6 +204,7 @@ export function MemberAccount() {
   };
 
   const signOut = async () => {
+    signOuts.current += 1;
     setBusy(true);
     await call("/signout", {}).catch(() => {});
     setBusy(false);
@@ -231,7 +237,7 @@ export function MemberAccount() {
             resets={paying.status === "active" ? paying.weekEnds : ""}
             gender={me.gender ?? ""}
             onBooked={(now) => show(now as unknown as Me)}
-            onSignedOut={() => (setMark(null), setMe(null), setPhase("email"))}
+            onSignedOut={() => ((signOuts.current += 1), setMark(null), setMe(null), setPhase("email"))}
             onClose={closeBook}
           />
         ) : null}
