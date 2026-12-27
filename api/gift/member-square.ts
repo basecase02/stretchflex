@@ -18,7 +18,11 @@
 // kept comes from reading the subscription and its invoices, so a webhook sent twice, late or never
 // changes nothing (the morning check reads them all the same).
 //
-// Not yet proven against Square itself (only against a stand-in): see the notes marked "To prove".
+// Seen with Square itself, in its test mode (27 December 2026): a weekly subscription made today is
+// "charged through" the day a week on, which is the day its next payment is taken; a pause and a cancel
+// take effect on that day; a pause asked for with its own start-again day is booked on exactly the days
+// asked. Its test mode can't pay a payment page for a plan (it makes no subscription), so what a paid
+// page leaves behind is still to prove with a real payment: see the notes marked "To prove".
 import { createHash, createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
 import { BOOKABLE } from "../../src/content/site";
@@ -57,7 +61,7 @@ const MINUTE = 60_000;
 /* ───────────────────────────── Square, as it is read here ───────────────────────────── */
 
 type Action = { id?: string; type?: string; effective_date?: string };
-type Sub = { id: string; status?: string; customer_id?: string; plan_variation_id?: string; start_date?: string; charged_through_date?: string; canceled_date?: string; invoice_ids?: string[]; created_at?: string; actions?: Action[] };
+type Sub = { id: string; status?: string; customer_id?: string; plan_variation_id?: string; start_date?: string; charged_through_date?: string; canceled_date?: string; invoice_ids?: string[]; created_at?: string; actions?: Action[]; order_template_id?: string; phases?: { order_template_id?: string }[] };
 type Invoice = { id?: string; status?: string; subscription_id?: string; payment_requests?: { due_date?: string }[]; sale_or_service_date?: string; scheduled_at?: string; created_at?: string };
 
 const isDay = (v: unknown): v is string => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? ""));
@@ -65,6 +69,43 @@ const isDay = (v: unknown): v is string => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?
 const ENDED = /^(CANCELED|DEACTIVATED|COMPLETED)$/;
 const readSub = async (id: string) => (await square(`subscriptions/${encodeURIComponent(id)}?include=actions`)).subscription as Sub | undefined;
 const readInvoice = async (id: string) => (await square(`invoices/${encodeURIComponent(id)}`)).invoice as Invoice | undefined;
+/**
+ * A day Square gives for a weekly subscription (how far it has charged, when it ends), as the day a
+ * payment falls on. Seen with Square itself (its test mode, 27 December 2026): a week that began on the
+ * 27th is "charged through" 3 January, the day the next payment is taken (the day its payment page names
+ * too), and a pause or a cancel takes effect on that same day. Square's documents describe that day as
+ * the last one of the paid week instead: were it ever that (a day short of whole weeks from the start),
+ * the payment falls on the day after.
+ */
+const payDayIn = (sub: Pick<Sub, "start_date"> | undefined, day: unknown) => {
+  if (!isDay(day)) return "";
+  const gap = isDay(sub?.start_date) ? Math.round((M.dayStart(day) - M.dayStart(sub.start_date)) / M.DAY) : 0;
+  return gap > 0 && gap % 7 === 6 ? M.addDays(day, 1) : day;
+};
+/**
+ * The orders a subscription's weekly charge is copied from. One begun on a payment page keeps that
+ * page's own order here (reported from live accounts in Square's developer forum; to prove with a real
+ * payment). One made any other way has none.
+ */
+const templatesOf = (s: Sub) => [s.order_template_id, ...(s.phases ?? []).map((p) => p?.order_template_id)].filter((v): v is string => typeof v === "string" && v !== "");
+/** Every subscription Square has at the studio's location (it lists the oldest first, 200 at a time: seen in its test mode), or only some customers'. */
+async function subsOf(customers?: string[]): Promise<{ subs: Sub[]; all: boolean }> {
+  const location = await squareLocation();
+  const subs: Sub[] = [];
+  let cursor = "";
+  for (let page = 0; page < 20; page++) {
+    const r = await square("subscriptions/search", { limit: 200, ...(cursor ? { cursor } : {}), query: { filter: { ...(customers ? { customer_ids: customers } : {}), location_ids: [location] } } });
+    subs.push(...((r.subscriptions ?? []) as Sub[]));
+    cursor = String(r.cursor ?? "");
+    if (!cursor) break;
+  }
+  return { subs, all: !cursor };
+}
+/** Whether Square shows a payment made on a subscription: one of its newest invoices is paid. */
+async function invoicePaid(sub: Sub) {
+  for (const id of (sub.invoice_ids ?? []).slice(0, 3)) if (String((await readInvoice(id))?.status ?? "") === "PAID") return true;
+  return false;
+}
 /** The day an invoice's payment was due (the first day of the week it pays for), as a Perth date. */
 const dueDay = (inv?: Invoice) => {
   const due = inv?.payment_requests?.[0]?.due_date ?? inv?.sale_or_service_date;
@@ -173,15 +214,17 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
 }
 
 /**
- * Square's customer behind a paid payment page: the one on its order or on its payment. Only if Square names
- * none there: whoever it has under the email or the phone number typed on the Join page.
+ * Square's customer behind a visit's payment pages: the one on a page's order or on its payment. Only if Square
+ * names none there: whoever it has under the email or the phone number typed on the Join page.
  */
-async function customersOf(q: Checkout, order: Record<string, any>): Promise<string[]> {
+async function customersOf(q: Checkout, orders: Record<string, any>[]): Promise<string[]> {
   const ids = new Set<string>();
   const add = (v: unknown) => void (typeof v === "string" && v && ids.add(v));
-  add(order.customer_id);
-  for (const t of order.tenders ?? []) add(t.customer_id);
-  for (const t of ids.size ? [] : (order.tenders ?? [])) {
+  for (const order of orders) {
+    add(order.customer_id);
+    for (const t of order.tenders ?? []) add(t.customer_id);
+  }
+  for (const t of ids.size ? [] : orders.flatMap((o) => o.tenders ?? [])) {
     const id = String(t.payment_id ?? t.id ?? "");
     if (id) add((await square(`payments/${encodeURIComponent(id)}`).catch(() => ({}) as Record<string, any>)).payment?.customer_id);
   }
@@ -200,17 +243,28 @@ const numberOf = (id: string) => String((parseInt(hash(id).slice(0, 12), 16) % 9
 
 type Joining = Member & { told?: boolean; welcomed?: boolean; firstPaid?: string };
 
+/** What one run has read from Square already: a run that looks at many payment pages asks for the subscriptions once. */
+type Run = { subs?: { subs: Sub[]; all: boolean } };
+
 /**
  * A payment page that has been paid becomes a member, once, however often it is asked: the page
- * asking as the buyer comes back, the sweep, a webhook. Only this visit's own payment page counts, and
- * only once Square shows it paid in full: a subscription is never matched to a visit by a name, an
- * email or a time alone. null: not paid yet, or Square hasn't made the subscription yet (it follows
- * the payment by a moment).
+ * asking as the buyer comes back, the sweep, a webhook. Two things have to be there in Square, the
+ * subscription the page began and a payment for its first week:
  *
- * To prove with Square itself: that paying shows on the page's own order (as it does for the
- * bookings paid on the site, ./booking.ts), and that the subscription is under that order's customer.
+ *   the subscription   the one that keeps one of this visit's own payment pages as its order (the
+ *                      order each week is charged from). Only if Square names no page on it: the
+ *                      newest one on this plan, made since the visit went to pay, under the customer
+ *                      Square has for the page (or for the email or the phone typed on the Join page).
+ *   the payment        the page's own order paid in full, or an invoice of that subscription paid.
+ *
+ * null: not paid yet, or Square hasn't made the subscription yet (it follows the payment by a moment).
+ *
+ * To prove with a real payment: which of these the real Square shows. Its developer forum reports, from
+ * live accounts, the first week charged on the subscription's own invoice and the page's order kept on
+ * the subscription; its test mode pays the page's order and makes no subscription. Both are read here,
+ * and what was found is written to the log at each join.
  */
-async function settle(q: Checkout, now = Date.now()): Promise<Joining | null> {
+async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joining | null> {
   if (q.member) return Store.getRow<Joining>(q.member);
   const plan = PLANS.find((p) => p.slug === q.plan);
   if (!plan) return null;
@@ -219,69 +273,92 @@ async function settle(q: Checkout, now = Date.now()): Promise<Joining | null> {
   const everyone = await Store.allMembers();
   let m = everyone.find((x) => x.billing === "square" && pages.includes(String(x.squareOrder))) as Joining | undefined;
   if (!m) {
-    let order: Record<string, any> | undefined;
+    const orders: Record<string, any>[] = [];
     for (const id of pages) {
       const o = (await square(`orders/${encodeURIComponent(id)}`)).order as Record<string, any> | undefined;
-      if (orderPaid(o)) {
-        order = o;
-        break;
-      }
+      if (o) orders.push(o);
     }
-    if (!order) return null;
+    const paid = orders.find(orderPaid);
     const paidAt = Date.parse(q.paidAt || "") || now;
-    if (!q.paidAt) await Store.updateRow(q.id, { paidAt: iso(now) });
-    const customers = await customersOf(q, order);
-    const list = customers.length ? (((await square("subscriptions/search", { query: { filter: { customer_ids: customers, location_ids: [await squareLocation()] } } })).subscriptions ?? []) as Sub[]) : [];
-    const taken = new Set(everyone.map((x) => x.subId).filter(Boolean));
-    const began = Date.parse(q.at) - 10 * MINUTE;
-    const sub = list
-      .filter((s) => s.plan_variation_id === q.variation && !ENDED.test(String(s.status ?? "")) && !taken.has(s.id) && !(Date.parse(String(s.created_at ?? "")) < began))
-      .sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))[0];
-    if (!sub) {
-      // Paid, and still no subscription ten minutes on: someone has to look (said once).
-      if (!q.warned && now - paidAt > 10 * MINUTE) {
-        await Store.updateRow(q.id, { warned: true });
-        console.error("member square: a membership was paid for on Square and no subscription was found", q.id, String(order.id ?? ""));
-      }
-      return null;
-    }
+    if (paid && !q.paidAt) await Store.updateRow(q.id, { paidAt: iso(now) });
 
-    const joined = Math.min(now, Date.parse(String(sub.created_at ?? "")) || now);
-    // Paid until the day the next payment is due: the day after the one Square has charged through.
-    const next = isDay(sub.charged_through_date) ? M.addDays(sub.charged_through_date, 1) : M.addDays(isDay(sub.start_date) ? sub.start_date : M.perthDay(joined), 7);
-    const total = Number(order?.total_money?.amount);
-    const row: Joining = {
-      id: `m#${numberOf(sub.id)}`,
-      kind: "member",
-      billing: "square",
-      subId: sub.id,
-      customerId: String(sub.customer_id ?? customers[0]),
-      squareOrder: String(order.id ?? q.orderId),
-      // Whatever Square has invoiced by now is the first week's payment: counted as the one made today.
-      invoices: (sub.invoice_ids ?? []).slice(0, 40),
-      certId: 0,
-      orderId: 0,
-      product: weekProductOf(plan),
-      plan: plan.slug,
-      firstName: q.firstName,
-      lastName: q.lastName,
-      email: q.email,
-      phone: q.phone,
-      ...(M.isGender(q.gender) ? { gender: q.gender } : {}),
-      joinedAt: iso(joined),
-      minimumEnd: M.perthDay(joined + plan.weeks * M.WEEK),
-      weeks: plan.weeks,
-      weeksPaid: 1,
-      expiration: `${next} 23:59`,
-      status: "active",
-      updatedAt: iso(now),
-      told: false,
-      welcomed: false,
-      firstPaid: M.money(Number.isFinite(total) && total > 0 ? total / 100 : plan.weekly),
-    };
-    const made = await Store.putNew(row);
-    m = made ? row : ((await Store.getRow<Joining>(row.id)) ?? undefined);
-    if (!m || m.subId !== sub.id) throw new Error(`member square: ${row.id} is another membership's`);
+    const owner = new Map(everyone.filter((x) => x.subId).map((x) => [String(x.subId), x]));
+    const began = Date.parse(q.at) - 10 * MINUTE;
+    // On this membership's plan, still running, and not older than the visit's first payment page.
+    const since = (s: Sub) => s.plan_variation_id === q.variation && !ENDED.test(String(s.status ?? "")) && !(Date.parse(String(s.created_at ?? "")) < began);
+    const newestFirst = (a: Sub, b: Sub) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""));
+    run.subs ??= await subsOf();
+    const recent = run.subs.subs.filter(since).sort(newestFirst);
+    let sub = recent.find((s) => templatesOf(s).some((t) => pages.includes(t)));
+    let by = "the page's order, kept on the subscription";
+    // Square names no page on it. (One that names another visit's page is that visit's, and is never taken here.)
+    if (!sub && (paid || !run.subs.all || recent.some((s) => !templatesOf(s).length))) {
+      const customers = await customersOf(q, paid ? [paid] : orders);
+      const theirs = !customers.length ? [] : (run.subs.all ? recent : (await subsOf(customers)).subs.filter(since).sort(newestFirst)).filter((s) => customers.includes(String(s.customer_id ?? "")) && !templatesOf(s).length);
+      // Nobody's yet. Or, with nothing paid on this visit's own page, the one this same person became a member with
+      // a moment ago (they paid in another tab): this visit is that membership's too, and has nothing more to pay.
+      sub = theirs.find((s) => !owner.has(s.id)) ?? (paid ? undefined : theirs.find((s) => owner.get(s.id)?.email === q.email));
+      by = "the customer";
+    }
+    const theirOwn = sub ? (owner.get(sub.id) as Joining | undefined) : undefined;
+    if (theirOwn) m = theirOwn;
+    else {
+      // The subscription is there and its first week isn't paid yet: Square charges the card a moment after making it.
+      if (sub && !paid && !(await invoicePaid(sub))) sub = undefined;
+      if (!sub) {
+        // Paid on the page's own order, and still no subscription ten minutes on: someone has to look (said once).
+        if (paid && !q.warned && now - paidAt > 10 * MINUTE) {
+          await Store.updateRow(q.id, { warned: true });
+          console.error("member square: a membership was paid for on Square and no subscription was found", q.id, String(paid.id ?? ""));
+        }
+        return null;
+      }
+
+      const order = paid ?? orders.find((o) => templatesOf(sub!).includes(String(o.id))) ?? orders[0];
+      const joined = Math.min(now, Date.parse(String(sub.created_at ?? "")) || now);
+      // Paid until the day the next payment is due: the day Square has charged through (a week from the start, until it says).
+      const next = payDayIn(sub, sub.charged_through_date) || M.addDays(isDay(sub.start_date) ? sub.start_date : M.perthDay(joined), 7);
+      const total = Number(order?.total_money?.amount);
+      const row: Joining = {
+        id: `m#${numberOf(sub.id)}`,
+        kind: "member",
+        billing: "square",
+        subId: sub.id,
+        customerId: String(sub.customer_id ?? ""),
+        squareOrder: String(order?.id ?? q.orderId),
+        // Whatever Square has invoiced by now is the first week's payment: counted as the one made today.
+        invoices: (sub.invoice_ids ?? []).slice(0, 40),
+        certId: 0,
+        orderId: 0,
+        product: weekProductOf(plan),
+        plan: plan.slug,
+        firstName: q.firstName,
+        lastName: q.lastName,
+        email: q.email,
+        phone: q.phone,
+        ...(M.isGender(q.gender) ? { gender: q.gender } : {}),
+        joinedAt: iso(joined),
+        minimumEnd: M.perthDay(joined + plan.weeks * M.WEEK),
+        weeks: plan.weeks,
+        weeksPaid: 1,
+        expiration: `${next} 23:59`,
+        status: "active",
+        updatedAt: iso(now),
+        told: false,
+        welcomed: false,
+        firstPaid: M.money(Number.isFinite(total) && total > 0 ? total / 100 : plan.weekly),
+      };
+      const made = await Store.putNew(row);
+      m = made ? row : ((await Store.getRow<Joining>(row.id)) ?? undefined);
+      if (!m || m.subId !== sub.id) throw new Error(`member square: ${row.id} is another membership's`);
+      // For the record (no names): how Square showed this join, the first time it is made.
+      if (made)
+        console.log(
+          "member square: joined",
+          row.id,
+          JSON.stringify({ by, paid: paid ? "on the page's order" : "on the subscription's invoice", order: order ? { state: order.state, version: order.version, tenders: (order.tenders ?? []).length, fulfillments: (order.fulfillments ?? []).length, customer: Boolean(order.customer_id) } : null, pages: templatesOf(sub).length, invoices: (sub.invoice_ids ?? []).length, start: sub.start_date, through: sub.charged_through_date }),
+        );
+    }
   }
   await Store.updateRow(q.id, { member: m.id });
   await Store.joinedVisit(`j#${q.id.slice(2)}`, "page", iso(now)).catch(() => {});
@@ -393,11 +470,12 @@ export async function settleCheckouts(now = Date.now()): Promise<{ joined: numbe
   const out = { joined: 0, finished: 0, read: 0 };
   if (!squareOn()) return out;
   const hourly = Math.floor(now / (10 * MINUTE)) % 6 === 0;
+  const run: Run = {};
   for (const q of await Store.allCheckouts()) {
     const age = now - Date.parse(q.at);
     if (q.member || !(age < 2 * M.DAY) || (age > 2 * 60 * MINUTE && !hourly)) continue;
     try {
-      if (await settle(q, now)) out.joined++;
+      if (await settle(q, now, run)) out.joined++;
     } catch (e) {
       console.error("member square: sweep", q.id, e);
     }
@@ -489,8 +567,9 @@ export async function syncMember(m: Member, now = Date.now(), found?: Counts): P
     seen.add(id);
     if (id === newest) newestPaid = true;
     const due = dueDay(inv);
-    // The first week was paid on the payment page: its invoice, if Square shows one only later, isn't a second payment.
-    if (due && due <= joinedDay) continue;
+    // The first week was paid as they joined: its invoice, if Square shows one only later, isn't a second payment.
+    // (Square's own start day as well: it is in the subscription's time zone, which needn't be the studio's.)
+    if (due && (due <= joinedDay || (isDay(sub.start_date) && due <= sub.start_date))) continue;
     paid++;
     if (due && m.holdFrom && m.holdResume && due >= m.holdFrom && due < m.holdResume) chargedOnHold = due;
     // They asked to cancel, were told the day it ends, and a payment due on or after that day was taken.
@@ -498,11 +577,12 @@ export async function syncMember(m: Member, now = Date.now(), found?: Counts): P
     const next = due ? M.addDays(due, 7) : "";
     if (next && next > payDayOf(expiration)) expiration = `${next} 23:59`;
   }
-  // Square's own word for how far it has charged, when its newest invoice is one just seen paid.
-  if (paid && newestPaid && isDay(sub.charged_through_date) && M.addDays(sub.charged_through_date, 1) > payDayOf(expiration)) expiration = `${M.addDays(sub.charged_through_date, 1)} 23:59`;
+  // Square's own word for how far it has charged (the day the next payment is due), when its newest invoice is one just seen paid.
+  const through = payDayIn(sub, sub.charged_through_date);
+  if (paid && newestPaid && through > payDayOf(expiration)) expiration = `${through} 23:59`;
   // Square says it has billed further than any invoice it shows (to prove with Square: that every weekly charge has one).
   // That day is the one invoiced through, paid or not, so it is never counted as a payment by itself.
-  if (!sub.invoice_ids?.length && isDay(sub.charged_through_date) && payDayOf(m.expiration) && M.addDays(sub.charged_through_date, 1) > payDayOf(m.expiration))
+  if (!sub.invoice_ids?.length && through && payDayOf(m.expiration) && through > payDayOf(m.expiration))
     console.warn("member square: Square has billed a week and shows no invoice for it", m.id, sub.charged_through_date);
   const weeksPaid = m.weeksPaid + paid;
   if (paid) {
@@ -715,9 +795,10 @@ export async function squareHook(raw: string, signature: string, now = Date.now(
     // Nobody's yet: the first payment of someone who hasn't come back to the Join page.
     let joined = 0;
     if (type.startsWith("subscription.") || type.startsWith("invoice.")) {
+      const run: Run = {};
       for (const q of await Store.allCheckouts()) {
         if (q.member || !(now - Date.parse(q.at) < 2 * M.DAY)) continue;
-        if (await settle(q, now)) joined++;
+        if (await settle(q, now, run)) joined++;
       }
     }
     return M.ok({ note: joined ? "member" : "no member" });
@@ -728,7 +809,10 @@ export async function squareHook(raw: string, signature: string, now = Date.now(
 
 /* ───────────────────────────── a member cancels, or books a hold ───────────────────────────── */
 
-/** Takes a hold that hasn't started off Square: the pause, and the start-again that came with it. */
+/**
+ * Takes a hold that hasn't started off Square: the pause, and the start-again that came with it. (Square
+ * takes the start-again off with the pause and answers "not found" when asked for it as well: seen in its test mode.)
+ */
 async function dropPause(m: Member) {
   let pause = m.holdAction ?? "", resume = m.holdResumeAction ?? "";
   if (!pause) {
@@ -741,7 +825,10 @@ async function dropPause(m: Member) {
   const drop = (id: string) => square(`subscriptions/${encodeURIComponent(m.subId!)}/actions/${encodeURIComponent(id)}`, undefined, "DELETE");
   if (pause) await drop(pause);
   // With the pause gone there is nothing to start again from: if this one is already gone too, that is the same result.
-  if (resume) await drop(resume).catch((e) => console.warn("member square: the start-again after a hold wasn't taken off", m.id, String((e as Error).message)));
+  if (resume)
+    await drop(resume).catch((e) => {
+      if (!/^Square 404\b/.test(String((e as Error)?.message))) console.warn("member square: the start-again after a hold wasn't taken off", m.id, String((e as Error).message));
+    });
 }
 
 /**
@@ -770,9 +857,11 @@ export async function memberCancel(m: Member, email: string, now = Date.now()): 
   if (!early) {
     try {
       if (dropHold) await dropPause(m).catch((e) => console.error("member square: hold not taken off before a cancel", m.id, e));
-      const until = (await square(`subscriptions/${encodeURIComponent(m.subId!)}/cancel`, {})).subscription?.canceled_date;
-      if (!held && isDay(until) && endDay && M.addDays(until, 1) > endDay) {
-        endDay = M.addDays(until, 1);
+      // Square ends it on the day the next payment would have been due (seen in its test mode): the end of the paid week.
+      const ended = (await square(`subscriptions/${encodeURIComponent(m.subId!)}/cancel`, {})).subscription as Sub | undefined;
+      const until = payDayIn(ended, ended?.canceled_date);
+      if (!held && until && endDay && until > endDay) {
+        endDay = until;
         oneMore = true;
         await Store.updateRow(m.id, { cancelEnds: endDay });
       }
@@ -838,10 +927,15 @@ export async function memberCancel(m: Member, email: string, now = Date.now()): 
 
 /**
  * POST /api/gift/member/hold, for one of these members: Square is told to pause from one of their own
- * payment dates, for 1 to 4 weeks, and to start again after. Nothing is kept unless Square takes it.
+ * payment dates, for 1 to 4 weeks, and the day to start again. Nothing is kept unless Square books
+ * exactly those two days.
  *
- * To prove with Square itself: a pause booked more than one week ahead, and that the first payment
- * after it is taken on the day it ends.
+ * Seen with Square itself (its test mode, 27 December 2026): given both days it books both as asked, a
+ * week or twelve ahead. Asked by a number of weeks instead, it counts them from the week now paid for and
+ * not from the day the pause starts, so a hold starting later came out short; and a pause on a day that
+ * isn't one of its payment days is moved to the next one without a word. To prove (a pause is booked in
+ * its test mode to be looked at): that no payment is taken in it and the first one after is taken on the
+ * day it ends.
  */
 export async function memberHold(m: Member, email: string, b: Record<string, unknown>, now = Date.now()): Promise<Result> {
   if (m.status !== "active") return M.bad(400, m.status === "cancel-requested" ? "This membership is being cancelled, so it can’t go on hold." : "This membership isn’t running, so it can’t go on hold.");
@@ -852,23 +946,34 @@ export async function memberHold(m: Member, email: string, b: Record<string, unk
   const starts = M.holdStarts(M.acuityTime(m.expiration), now);
   if (!starts.includes(from)) return M.bad(400, `Choose one of your payment dates for your hold to start on. It needs 7 days’ notice, so the earliest is ${M.dayText(starts[0]) || "not known yet: please call us on 0432 569 077"}.`);
 
+  const resume = M.addDays(from, days);
+  const action = (id: string) => `subscriptions/${encodeURIComponent(m.subId!)}/actions/${encodeURIComponent(id)}`;
   let actions: Action[] = [];
   try {
-    const r = await square(`subscriptions/${encodeURIComponent(m.subId!)}/pause`, { pause_effective_date: from, pause_cycle_duration: days / 7, pause_reason: "Hold booked by the member" });
+    const r = await square(`subscriptions/${encodeURIComponent(m.subId!)}/pause`, { pause_effective_date: from, resume_effective_date: resume, resume_change_timing: "IMMEDIATE", pause_reason: "Hold booked by the member" });
     actions = (r.actions ?? r.subscription?.actions ?? []) as Action[];
+    // Taken, and the answer doesn't say what was booked: read from the subscription.
+    if (!actions.some((a) => a.type === "PAUSE")) actions = (await readSub(m.subId!).catch(() => undefined))?.actions ?? actions;
   } catch (e) {
     console.error("member square: pause", m.id, from, days, e);
+    return M.bad(502, "We couldn’t book your hold just now. Please try again, or call us on 0432 569 077.");
+  }
+  const paused = actions.find((a) => a.type === "PAUSE"), restart = actions.find((a) => a.type === "RESUME");
+  // Any other days than the ones asked for: taken off again, and nothing is kept. A member is never told dates Square doesn't hold.
+  if (paused?.effective_date !== from || restart?.effective_date !== resume) {
+    console.error("member square: Square booked a hold on other days than asked", m.id, `${from} to ${resume}`, actions.map((a) => `${a.type} ${a.effective_date}`).join(", ") || "nothing");
+    if (paused?.id) await square(action(paused.id), undefined, "DELETE").catch((e) => console.error("member square: a hold on the wrong days wasn't taken off", m.id, e));
     return M.bad(502, "We couldn’t book your hold just now. Please try again, or call us on 0432 569 077.");
   }
   const hold = {
     holdFrom: from,
     holdTo: M.addDays(from, days - 1),
-    holdResume: M.addDays(from, days),
+    holdResume: resume,
     holdAskedAt: iso(now),
     holdStudio: "" as const,
     holdEndTold: false,
-    holdAction: actions.find((a) => a.type === "PAUSE")?.id ?? "",
-    holdResumeAction: actions.find((a) => a.type === "RESUME")?.id ?? "",
+    holdAction: paused.id ?? "",
+    holdResumeAction: restart.id ?? "",
   };
   await Store.updateRow(m.id, { ...hold, holdWarned: false, updatedAt: hold.holdAskedAt });
   const held = { ...m, ...hold } as Member;
