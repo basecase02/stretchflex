@@ -18,6 +18,18 @@
   color: var(--white);
 }
 
+/* The least a member pays in all, on a line of its own under the weekly price, on every step until they have joined. */
+.mjoin__total {
+  flex-basis: 100%;
+  color: var(--navy);
+  font-weight: 700;
+}
+
+/* The line takes only the room beside "See all memberships", which stays at the right on a wider screen. */
+.booking__picked:has(.mjoin__total) {
+  flex: 1 1 320px;
+}
+
 .mjoin {
   padding: clamp(22px, 4vw, 44px);
   color: var(--navy);

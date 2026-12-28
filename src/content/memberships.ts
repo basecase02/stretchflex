@@ -178,6 +178,13 @@ export const minimumOf = (plan: Plan) =>
   `Minimum term: ${plan.term}. You make ${plan.weeks} weekly payments of ${plan.price}, $${(plan.weeks * plan.weekly).toLocaleString("en-AU")} in total, before you can cancel.`;
 
 /**
+ * The least a member pays in all, as one figure, for beside the weekly price where a membership is joined.
+ * Australian Consumer Law (section 48) asks for it wherever a part of the price ("$89/week") is shown for a
+ * deal with a minimum term. Added at the studio's word, 28 December 2026.
+ */
+export const minimumTotalOf = (plan: Plan) => `Minimum total $${(plan.weeks * plan.weekly).toLocaleString("en-AU")} (${plan.weeks} weekly payments of ${plan.price})`;
+
+/**
  * How a membership works, in short lines: the weekly auto-debit, that members book their own
  * sessions, the hold and cancelling. Taken from /membership-terms (sections 2 to 5 and 7), and said
  * the same way wherever a member meets them: before they pay (the Join page), under the bookings
@@ -185,8 +192,8 @@ export const minimumOf = (plan: Plan) =>
  * `joining`: on the Join page the first payment is today's, and the lock-in (the minimum term,
  * section 3 of the terms) has a line of its own. It gives the weekly price beside the regular one and the
  * weekly saving (the figures on /membership), not the term's total: the studio asked for that on
- * 26 December 2026. The total is still on /membership (its note) and in Acuity's own description of
- * each membership, which is on screen before anyone pays.
+ * 26 December 2026. The total is beside the weekly price at the top of the Join page (minimumTotalOf) and on
+ * /membership (its note).
  */
 export type Fact = { key: "debit" | "term" | "book" | "pause" | "cancel"; label: string; text: string };
 export const factsOf = (plan?: Plan | null, joining = false): Fact[] => {
