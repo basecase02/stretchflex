@@ -68,6 +68,8 @@ export type Member = {
   stoppedAt?: string;
   /** Last time the daily check looked. */
   checkedAt?: string;
+  /** The paid week (its `expiration`) they were last emailed their new sessions are ready for: one email a paid week (tellSessionsReady). */
+  weekTold?: string;
   updatedAt: string;
   /**
    * Who takes the weekly payment: nothing here means Acuity's own subscription (as every membership was

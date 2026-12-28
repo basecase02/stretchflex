@@ -17,7 +17,7 @@ export function MemberDoor() {
             <h2 id="mdoor-title" className="pick__title">
               Are you a member?
             </h2>
-            <p className="bf__lead">Log in with your email to see your membership, your code, your sessions left this week and all your bookings.</p>
+            <p className="bf__lead">Log in with your email to see your membership, your sessions left this week and all your bookings.</p>
             <a className="btn btn--caps btn--red mdoor__go" href={MEMBER_PAGE}>
               Member log in
             </a>

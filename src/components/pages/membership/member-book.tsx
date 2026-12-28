@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BookFlow, whenText } from "@/components/book-flow";
+import { whenText } from "@/components/book-flow";
 import { BookingDone, type Done } from "@/components/booking-done";
 import { TherapistStep } from "@/components/therapist-step";
 import { BOOKABLE, PHONE } from "@/content/site";
 import { isGender } from "@/lib/gender-answer";
 import { STRETCH_TYPES } from "@/lib/session-questions";
 import { therapistFor } from "@/lib/therapist";
+import { WeekTimes, type Week } from "./week-times";
 
 const UNREACHABLE = "We couldn’t reach StretchFLEX just now. Check your connection and try again.";
-const nothing = () => {};
 
 /**
  * A signed-in member books a session their membership pays for, on the member page. Only the
- * time is asked: the site's own time picker (BookFlow, the one the booking page uses), then one
- * button. There are no details to type, no code and no payment screen: the server books it in
+ * time is asked: the days of the week open to them, Monday to Sunday (WeekTimes), then one
+ * button. With `move`, a session already booked is moved to another time in its own week instead. There are no details to type, no code and no payment screen: the server books it in
  * Acuity with the details they joined with and their membership code, which it reads from Acuity
  * itself (api/gift/membership.ts, memberBook). The booking is then confirmed exactly as on the
  * booking page (BookingDone), and Acuity tells the notify system, which emails the client and the
@@ -27,15 +27,19 @@ const nothing = () => {};
  * answer is kept with their membership.
  */
 export function MemberBook({
-  sessionId, plan, left, resets, gender, onBooked, onSignedOut, onClose,
+  sessionId, plan, weeks, today, none, move, gender, onBooked, onSignedOut, onClose,
 }: {
+  /** The weeks with a session still to book (or, moving a booking, the week it is in). */
+  weeks: Week[];
+  /** Today in Perth. */
+  today: string;
+  /** Nothing can be booked now: why, in words ("" if something can). */
+  none: string;
+  /** A booking being moved: its number and the time it has now. */
+  move?: { id: number; time: string; day: string };
   sessionId: string;
   /** The membership that pays, e.g. "Revive". */
   plan: string;
-  /** Sessions of this kind left this week; null if Acuity couldn't be asked. */
-  left: number | null;
-  /** When this week's sessions are replaced by new ones, in words; "" if not known. */
-  resets: string;
   /** Their answer when they joined; "" if never asked. */
   gender: string;
   /** Booked: the member's page as it is now (one session fewer, the new booking). */
@@ -46,7 +50,8 @@ export function MemberBook({
   const session = BOOKABLE.find((s) => s.id === sessionId && s.acuityId);
   const [answer, setAnswer] = useState(isGender(gender) ? gender : "");
   const [picked, setPicked] = useState<string | null>(null);
-  const [lastDay, setLastDay] = useState("");
+  const [lastDay, setLastDay] = useState(move?.day ?? "");
+  const [moved, setMoved] = useState("");
   const [gone, setGone] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -70,7 +75,8 @@ export function MemberBook({
   if (!session) return null;
   const stretch = STRETCH_TYPES.includes(session.acuityId!);
   const therapist = stretch && answer ? therapistFor(answer) : null;
-  const asking = stretch && !answer;
+  // Moving a booking keeps its therapist (the server's rule): no question, and the times are theirs.
+  const asking = stretch && !answer && !move;
 
   const pickTime = (time: string) => {
     setLastDay(time.slice(0, 10));
@@ -91,16 +97,21 @@ export function MemberBook({
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/gift/member/book", {
+      const res = await fetch(move ? "/api/gift/member/move" : "/api/gift/member/book", {
         method: "POST",
         headers: { "content-type": "application/json" },
         // The answer goes along only for someone asked here; the server uses the one on record if there is one.
-        body: JSON.stringify({ session: session.id, time: picked, ...(isGender(gender) ? {} : { gender: answer }) }),
+        body: JSON.stringify(move ? { id: move.id, time: picked } : { session: session.id, time: picked, ...(isGender(gender) ? {} : { gender: answer }) }),
         credentials: "same-origin",
         cache: "no-store",
       });
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       const made = data.booked as { appointment?: unknown; name?: unknown; time?: unknown; typeId?: unknown } | undefined;
+      if (move && res.status === 200 && data.moved) {
+        onBooked(data);
+        setMoved(picked);
+        return toTop();
+      }
       if (res.status === 200 && made?.appointment) {
         onBooked(data);
         setDone({ appointment: String(made.appointment), name: String(made.name ?? session.name), time: typeof made.time === "string" ? made.time : picked, typeId: Number(made.typeId) || session.acuityId });
@@ -128,16 +139,16 @@ export function MemberBook({
     <>
       <div className="booking__bar" aria-live="polite" ref={top}>
         <p className="booking__picked">
-          <span className="booking__label">{done ? "Booked" : "Booking"}</span>
+          <span className="booking__label">{done ? "Booked" : moved ? "Changed" : move ? "Changing" : "Booking"}</span>
           <strong>{session.name}</strong>
-          {done ? null : (
+          {done || moved ? null : (
             <span className="booking__meta">
               {session.duration} · Paid by your {plan} membership
             </span>
           )}
         </p>
         <button type="button" className="booking__all" onClick={onClose}>
-          {done ? "Your bookings" : "Back"}
+          {done || moved ? "Your bookings" : "Back"}
         </button>
       </div>
 
@@ -152,10 +163,20 @@ export function MemberBook({
               </button>
             </p>
           </>
-        ) : left === 0 ? (
+        ) : moved ? (
           <div className="bf mbook__say">
-            <h2 className="pick__title">No sessions left this week</h2>
-            <p className="bf__lead">You’ve booked this week’s {session.name} sessions.{resets ? ` New ones arrive on ${resets}.` : ""}</p>
+            <h2 className="pick__title">Your time is changed</h2>
+            <p className="bf__lead">
+              {session.name} is now on <strong>{whenText(moved)}</strong>. We’ve emailed you the new time.
+            </p>
+            <button type="button" className="btn" onClick={onClose}>
+              See your bookings
+            </button>
+          </div>
+        ) : none || !weeks.length ? (
+          <div className="bf mbook__say">
+            <h2 className="pick__title">Nothing to book right now</h2>
+            <p className="bf__lead">{none || "This week’s sessions are booked."}</p>
             <button type="button" className="btn" onClick={onClose}>
               Back to your bookings
             </button>
@@ -166,23 +187,29 @@ export function MemberBook({
           <div className="bf mbook__confirm">
             <p className="bf__chosen">
               <span>
-                <span className="booking__label">Your time</span>
+                <span className="booking__label">{move ? "New time" : "Your time"}</span>
                 <strong>{whenText(picked)}</strong>
               </span>
               <button type="button" className="booking__all" onClick={changeTime} disabled={busy}>
                 Change time
               </button>
             </p>
-            <p className="bf__lead mbook__paid">
-              <strong>Paid by your {plan} membership.</strong> Nothing to pay and no code to type.
-            </p>
+            {move ? (
+              <p className="bf__lead mbook__paid">
+                <strong>Was {whenText(move.time)}.</strong> Nothing to pay.
+              </p>
+            ) : (
+              <p className="bf__lead mbook__paid">
+                <strong>Paid by your {plan} membership.</strong> Nothing to pay and no code to type.
+              </p>
+            )}
             {error ? (
               <p className="sq__alert" role="alert">
                 {error}
               </p>
             ) : null}
             <button type="button" className="btn btn--caps btn--red sq__save mbook__go" onClick={book} disabled={busy} aria-busy={busy}>
-              {busy ? "Booking…" : "Book this time"}
+              {move ? (busy ? "Changing…" : "Change to this time") : busy ? "Booking…" : "Book this time"}
             </button>
           </div>
         ) : failed ? (
@@ -201,12 +228,12 @@ export function MemberBook({
                 Sorry, {whenText(gone)} isn’t free any more: it was just booked or blocked out. Please choose another time.
               </p>
             ) : null}
-            <BookFlow
+            <WeekTimes
               key={`${session.id} ${therapist?.id ?? ""}`}
               session={session}
               therapist={therapist?.id}
-              onStep={nothing}
-              onBooked={nothing}
+              weeks={weeks}
+              today={today}
               onTime={pickTime}
               onFail={() => setFailed(true)}
               startDay={lastDay || undefined}

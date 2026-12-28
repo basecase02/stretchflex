@@ -4,14 +4,16 @@
 //                                       made or moved (a membership code used by someone else)
 //   GET  /api/gift/membership-paid      ?p=<plan>&o=<order> or &since=<ms>&v=<visit>: has the Join
 //                                       page's membership been paid? (paid or not, and nothing else)
-//   POST /api/gift/member/code          { email } → a 6-digit sign-in code, emailed to a member, or to
-//                                       anyone Acuity has a booking for (the page shows them their bookings)
+//   POST /api/gift/member/code          { email } → a 6-digit sign-in code, emailed to a member only; anyone
+//                                       else is told at once that the email isn't a member (409, nothing sent)
 //   POST /api/gift/member/verify        { email, code } → signed in for 30 days (cookie)
 //   GET  /api/gift/member/me            the signed-in client's memberships (if any) and bookings, live from Acuity
 //   POST /api/gift/member/book          { session, time } → a signed-in member books a session their membership
 //                                       pays for: only the time is asked. Their details are the ones they joined
 //                                       with and the code is read from Acuity here, so neither comes from the browser
 //   POST /api/gift/member/cancel        { id } → asks the studio to cancel, after the minimum term
+//   POST /api/gift/member/move          { id, time } → moves a session booked with the membership, inside its own week
+//   POST /api/gift/member/unbook        { id } → cancels a session booked with the membership
 //   POST /api/gift/member/signout
 //   { action: "members" }               every morning: orders the webhooks missed, and each
 //                                       membership's code, to see weeks paid and memberships Acuity stopped
@@ -57,6 +59,8 @@ export type Result = { status: number; body: Record<string, unknown>; cookies?: 
 export const ok = (body: Record<string, unknown> = {}): Result => ({ status: 200, body: { ok: true, ...body } });
 export const bad = (status: number, error: string): Result => ({ status, body: { error } });
 
+/** Said on the member page's sign-in to an email that has no membership. */
+export const NOT_A_MEMBER = "This email isn’t a StretchFLEX member. Check the spelling, or use the email you joined with.";
 export const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 export const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 export const lower = (v: unknown) => text(v, 120).toLowerCase();
@@ -108,6 +112,21 @@ export const dayStart = (day: string) => Date.parse(`${day}T00:00:00+08:00`);
 export const addDays = (day: string, n: number) => perthDay(dayStart(day) + n * DAY);
 /** "Wednesday 30 December 2026" for a Perth yyyy-mm-dd. */
 export const dayText = (day?: string) => (day ? longDay(dayStart(day)) : "");
+/** A day without its year, as "Monday 4 January". */
+const plainDay = (day: string) => new Date(dayStart(day)).toLocaleDateString("en-AU", { timeZone: PERTH, weekday: "long", day: "numeric", month: "long" });
+/** The Monday of the week a day (yyyy-mm-dd) is in: a member's week runs Monday to Sunday, Perth time. */
+export const weekStart = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+export type Week = { from: string; to: string };
+export const weekOf = (day: string): Week => ({ from: weekStart(day), to: addDays(weekStart(day), 6) });
+export const weekText = (w: Week) => `${plainDay(w.from)} to ${plainDay(w.to)}`;
+/**
+ * The weeks a member can book in (the studio's rule, 28 December 2026): this week only, Monday to
+ * Sunday. On its Sunday, the day before the next one begins, next week opens as well.
+ */
+export function bookWeeks(now = Date.now()): { today: string; weeks: Week[] } {
+  const today = perthDay(now), week = weekOf(today);
+  return { today, weeks: today === week.to ? [week, weekOf(addDays(today, 1))] : [week] };
+}
 
 /* A hold (the terms, section 5): one per membership, up to 30 days, asked for at least 7 days before. */
 const HOLD_NOTICE_DAYS = 7;
@@ -529,6 +548,8 @@ export async function checkMembers(now = Date.now(), room = MEMBERS_ROOM_MS) {
           fields.expiration = text(c.expiration, 30);
           if (weeks) found.renewed++;
           const paid = { ...m, weeksPaid: m.weeksPaid + weeks, expiration: text(c.expiration, 30) } as Member;
+          // Their new sessions are there to book: they are told, once for the week.
+          if (weeks) await tellSessionsReady(paid, now).catch((e) => console.error("members: sessions-ready email", m.id, e));
           if (resumed) fields.holdStudio = "moved";
           else if (weeks && duePaused) {
             // The payment the hold was to put off was taken all the same: the date wasn't changed in Acuity.
@@ -639,6 +660,39 @@ export async function checkMembers(now = Date.now(), room = MEMBERS_ROOM_MS) {
   return found;
 }
 
+/**
+ * A weekly payment has been taken, so the member's new sessions are there to book: they are told,
+ * once for each paid week. Sent as the payment is counted (paid on Square: within moments of it;
+ * in Acuity: at the next morning's check), which is the moment the sessions really arrive, whatever
+ * day of the week that is. Not for the first payment (the welcome says it), nor on a day on hold.
+ * The week is marked as told before the email goes, so a second run never sends two.
+ */
+export async function tellSessionsReady(m: Member, now = Date.now()): Promise<boolean> {
+  const { today, weeks } = bookWeeks(now);
+  if (!isLive(m) || m.weeksPaid < 2 || !m.expiration || m.weekTold === m.expiration || heldOn(m, today)) return false;
+  await Store.updateRow(m.id, { weekTold: m.expiration });
+  const plan = planOf(m);
+  const each = (plan?.sessions ?? []).map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`).join(", ");
+  await tellMember(
+    m.email,
+    "Your new StretchFLEX sessions are ready to book",
+    {
+      title: "Your new sessions are ready",
+      intro: `Hi ${m.firstName || "there"}, your weekly payment has gone through, so your new sessions are ready to book.`,
+      rows: [
+        ["Membership", plan?.name ?? "Membership"],
+        ...(each ? ([["Your sessions", each]] as [string, string][]) : []),
+        ["You can book", weeks.length > 1 ? `This week and next week, until ${plainDay(weeks[1].to)}` : `This week, until ${plainDay(weeks[0].to)}`],
+        ...(weeks.length > 1 ? [] : ([["Next week opens", plainDay(weeks[0].to)]] as [string, string][])),
+      ],
+      buttons: [[`${SITE()}${MEMBER_PAGE}`, "Book my sessions"]],
+      after: ["A week is Monday to Sunday, and opens to book on the Sunday before. Unused sessions don’t carry over.", "Questions? Call us on 0432 569 077 or email info@stretchflex.au."],
+    },
+    false,
+  );
+  return true;
+}
+
 async function studioStopped(m: Member, ended: number) {
   const plan = planOf(m);
   const { left, amount } = owed(m);
@@ -696,6 +750,8 @@ async function studioCancelNow(m: Member, paidUntil: number) {
 }
 
 /** A member row with its hold taken off. */
+/** A hold, once booked, stays booked: the member can't take it back (the studio's rule, 28 December 2026). */
+export const HOLD_IS_FINAL = true;
 export const NO_HOLD = { holdFrom: "", holdTo: "", holdResume: "", holdAskedAt: "", holdStudio: "" as const, holdEndTold: false };
 export const holdRange = (m: Member) => `${dayText(m.holdFrom)} to ${dayText(m.holdTo)}`;
 /** Where the studio changes a subscription's next payment date. */
@@ -836,30 +892,22 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     const email = lower(readJson(o.raw).email);
     if (!EMAIL.test(email)) return bad(400, "Check your email address.");
     if (!(await underLimit(o.ip, 10, "member-code")) || !(await underLimit(email, 5, "member-code-email"))) return bad(429, "Too many codes asked for. Please try again in an hour, or call us on 0432 569 077.");
-    // The same answer for everyone, member or not.
-    // (null: Acuity couldn't be asked.)
-    const theirs = (await Store.allMembers()).some((m) => m.email === email) || (await hasBookings(email));
-    if (theirs) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-      await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${code}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
-      await tellMember(
-        email,
-        `${code} is your StretchFLEX sign-in code`,
-        {
-          title: "Your sign-in code",
-          big: { label: "Enter this code", value: code },
-          intro: `Here is your code to sign in and see your StretchFLEX bookings. It works for ${CODE_MINUTES} minutes.`,
-          after: ["Please don’t share this code with anyone. Didn’t ask for it? You can ignore this email: nobody can sign in without the code."],
-          why: "You're receiving this because someone asked to sign in at stretchflex.au with this email address.",
-        },
-        false,
-      );
-    } else if (theirs === false) {
-      // Not a client: nothing is sent. A code nobody can know is kept all the same, so typing one afterwards is
-      // answered exactly as it is for a client ("that code isn't right"), and can't be used to find out who is one.
-      // (Never when Acuity couldn't be asked: it would take the place of a code a client was emailed a moment ago.)
-      await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${randomBytes(16).toString("hex")}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
-    }
+    // Members only (the studio's rule, 28 December 2026): anyone else is told so straight away, and no code is emailed.
+    if (!(await Store.allMembers()).some((m) => m.email === email)) return bad(409, NOT_A_MEMBER);
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${code}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
+    await tellMember(
+      email,
+      `${code} is your StretchFLEX sign-in code`,
+      {
+        title: "Your sign-in code",
+        big: { label: "Enter this code", value: code },
+        intro: `Here is your code to sign in and see your StretchFLEX bookings. It works for ${CODE_MINUTES} minutes.`,
+        after: ["Please don’t share this code with anyone. Didn’t ask for it? You can ignore this email: nobody can sign in without the code."],
+        why: "You're receiving this because someone asked to sign in at stretchflex.au with this email address.",
+      },
+      false,
+    );
     return ok({ sent: true });
   }
 
@@ -909,6 +957,13 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     return memberBook(email, readJson(o.raw));
   }
 
+  if (method === "POST" && (path === "/move" || path === "/unbook")) {
+    const email = await signedIn(o.cookies);
+    if (!email) return bad(401, "Please sign in.");
+    if (!(await underLimit(o.ip, 30, "member-change")) || !(await underLimit(email, 15, "member-change-email"))) return bad(429, "Too many changes tried. Please try again in an hour, or call us on 0432 569 077.");
+    return path === "/move" ? memberMove(email, readJson(o.raw)) : memberUnbook(email, readJson(o.raw));
+  }
+
   if (method === "POST" && path === "/cancel") {
     const email = await signedIn(o.cookies);
     if (!email) return bad(401, "Please sign in.");
@@ -919,6 +974,8 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
     if (m.status === "cancel-requested") return ok(await memberView(email));
     if (m.status !== "active") return bad(400, "This membership has already ended.");
+    // Cancelling opens once the last payment of the minimum term is made (the studio's rule, 28 December 2026).
+    if (!termDone(m)) return bad(409, `You can cancel after your last minimum-term payment, on ${dayText(cancelFrom(m))}. Serious illness, injury or a permanent move? Call us on 0432 569 077.`);
     if (m.billing === "square") return Sq.memberCancel(m, email);
     const now = Date.now(), today = perthDay(now);
     const at = new Date(now).toISOString();
@@ -1038,7 +1095,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
       buttons: [[`${SITE()}${MEMBER_PAGE}`, "Member log in"]],
       after: [
         "This is the one hold included with your membership. Time on hold doesn’t count towards your minimum term.",
-        "Plans changed? You can cancel the hold from your member page until the day before it starts. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+        "A booked hold can’t be cancelled or changed. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
       ],
     }).catch((e) => console.error("hold email", e));
     return ok(await memberView(email));
@@ -1053,6 +1110,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     const m = /^m#\d{1,12}$/.test(id) ? await Store.getRow<Member>(id) : null;
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
     if (!m.holdFrom) return ok(await memberView(email));
+    if (HOLD_IS_FINAL) return bad(409, "A booked hold can’t be cancelled. Questions? Call us on 0432 569 077.");
     if (m.billing === "square") return Sq.memberHoldCancel(m, email);
     const now = Date.now();
     if (perthDay(now) >= m.holdFrom) return bad(400, "Your hold has already started. To change it, please call us on 0432 569 077.");
@@ -1086,20 +1144,26 @@ type AcuityAppointment = { id: number; datetime: string; email?: string; type?: 
 /** Acuity's email filter is exact (checked 23 December 2026), but an empty one returns everyone: only rows that carry this email are ever used. */
 const theirOwn = (email: string) => (a: { email?: string }) => Boolean(email) && lower(a.email) === email;
 
-/** Whether Acuity has a booking for this email, in the last year or to come: then they can sign in to see it. null: Acuity couldn't be asked. */
-async function hasBookings(email: string, now = Date.now()): Promise<boolean | null> {
-  try {
-    const list = await acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${perthDay(now - 365 * DAY)}&max=1&excludeForms=true`);
-    return Array.isArray(list) && list.some(theirOwn(email));
-  } catch (e) {
-    console.error("member code: Acuity", e);
-    return null;
-  }
-}
+/** On hold on a day (Perth): from the hold's first day until payments start again. No sessions are booked for a day on hold. */
+const heldOn = (m: Member, day: string) => Boolean(m.holdFrom && m.holdResume) && day >= m.holdFrom! && day < m.holdResume!;
+/** The seven days of a week. */
+const weekDays = (w: Week) => Array.from({ length: 7 }, (_, i) => addDays(w.from, i));
+/** The day (Perth) a booking is on. */
+const dayOf = (a: Pick<AcuityAppointment, "datetime">) => perthDay(slotAt(a.datetime));
+/** The codes that are a person's memberships': this week's, earlier weeks', and any other Acuity lists under a membership of theirs. */
+const codesOfMine = (mine: Member[], listed: AcuityCode[], found: Map<number, AcuityCode>) => {
+  const products = new Set(mine.map((m) => m.product));
+  return new Set([...mine.flatMap((m) => [m.certId, ...(m.certIds ?? [])]).map((id) => codeOf(found.get(id))), ...listed.filter((c) => products.has(Number(c.productID))).map((c) => codeOf(c))].filter(Boolean));
+};
+const paidBy = (a: Pick<AcuityAppointment, "certificate">, codes: Set<string>) => Boolean(a.certificate) && codes.has(String(a.certificate).trim().toUpperCase());
+/** How many sessions of one kind a member has booked with their membership in a week (Monday to Sunday), leaving one booking out if asked. */
+const bookedIn = (appts: AcuityAppointment[], codes: Set<string>, typeId: number, w: Week, except = 0) =>
+  appts.filter((a) => !a.canceled && Number(a.id) !== except && Number(a.appointmentTypeID) === typeId && paidBy(a, codes) && dayOf(a) >= w.from && dayOf(a) <= w.to).length;
 
 /** What the member page shows: each membership (newest first), live from Acuity, and their bookings. */
 export async function memberView(email: string, now = Date.now()) {
   const mine = (await Store.allMembers()).filter((m) => m.email === email).sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+  const open = bookWeeks(now);
   const [codes, appts] = await Promise.all([
     acuity(`certificates?email=${encodeURIComponent(email)}`).then((r) => (Array.isArray(r) ? (r as AcuityCode[]).filter(theirOwn(email)) : [])).catch(() => null),
     acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${perthDay(now - 60 * DAY)}&max=100&excludeForms=true`)
@@ -1123,7 +1187,7 @@ export async function memberView(email: string, now = Date.now()) {
     );
   }
   // (A member paying on Square has a new code each week: bookings made with an earlier week's are theirs too.)
-  const myCodes = new Set(mine.flatMap((m) => [m.certId, ...(m.certIds ?? [])]).map((id) => codeOf(found.get(id))).filter(Boolean));
+  const myCodes = codesOfMine(mine, codes ?? [], found);
   // A member's name as they joined; anyone else's as Acuity has it on their bookings.
   const first = mine.find((m) => m.firstName)?.firstName ?? text(appts?.find((a) => a.firstName)?.firstName, 60);
   const last = mine.find((m) => m.lastName)?.lastName ?? text(appts?.find((a) => a.lastName)?.lastName, 60);
@@ -1137,6 +1201,19 @@ export async function memberView(email: string, now = Date.now()) {
     /** Their answer to the gender question when they joined, for the booking page (it picks their therapist from it); "" if never asked. */
     gender: mine.find((m) => isGender(m.gender))?.gender ?? "",
     acuityDown: codes === null || appts === null,
+    /** The weeks open to book, Monday to Sunday: this one, and from its Sunday the next one too. */
+    today: open.today,
+    weeks: open.weeks.map((w, i) => {
+      // On hold: the days no running membership of theirs can book. `onHold`: every day still to come in the week is one, so the week has nothing to book or show.
+      const running = mine.filter(isLive);
+      const held = running.length ? weekDays(w).filter((d) => running.every((m) => heldOn(m, d))) : [];
+      const left = weekDays(w).filter((d) => d >= open.today);
+      const onHold = left.length > 0 && left.every((d) => held.includes(d));
+      const resume = onHold ? running.map((m) => m.holdResume ?? "").filter(Boolean).sort()[0] : "";
+      return { from: w.from, to: w.to, name: i ? "Next week" : "This week", label: weekText(w), held, onHold, resume: resume ? plainDay(resume) : "" };
+    }),
+    /** The day next week opens to book; "" once it has. */
+    nextOpens: open.weeks.length > 1 ? "" : plainDay(open.weeks[0].to),
     memberships: mine.map((m) => {
       const plan = planOf(m);
       const live = found.get(m.certId);
@@ -1150,10 +1227,7 @@ export async function memberView(email: string, now = Date.now()) {
         collection: plan?.collection ?? "",
         price: plan?.price ?? "",
         status: m.status,
-        /** Read from Acuity just now; "" if it couldn't be (the member has it in their welcome email). */
-        code: codeOf(live),
-        /** Paid on Square: the code is a new one each paid week, and there is none in a week that isn't paid or is on hold. */
-        weeklyCode: m.billing === "square",
+        // (The code itself is not sent to the page: booking there never asks for it, and with it a session could be booked outside the member's week.)
         joined: longDay(Date.parse(m.joinedAt)),
         weeks: m.weeks,
         weeksPaid: m.weeksPaid,
@@ -1173,14 +1247,16 @@ export async function memberView(email: string, now = Date.now()) {
         /** Their one hold, if asked for: booked (to come), on (now) or done. */
         hold:
           m.holdFrom && m.holdTo && m.holdResume
-            ? { from: dayText(m.holdFrom), to: dayText(m.holdTo), resume: dayText(m.holdResume), state: perthDay(now) < m.holdFrom ? "booked" : perthDay(now) < m.holdResume ? "on" : "done", canCancel: m.status === "active" && perthDay(now) < m.holdFrom }
+            ? { from: dayText(m.holdFrom), to: dayText(m.holdTo), resume: dayText(m.holdResume), state: perthDay(now) < m.holdFrom ? "booked" : perthDay(now) < m.holdResume ? "on" : "done", canCancel: !HOLD_IS_FINAL && m.status === "active" && perthDay(now) < m.holdFrom }
             : null,
         /** The payment dates a hold can start on (none: one is booked or used, or the membership isn't running). */
         holdStarts: m.status === "active" && !m.holdFrom ? holdStarts(acuityTime(m.expiration), now).map((d) => ({ day: d, label: dayText(d), ends: (m.billing === "square" ? Sq.HOLD_WEEKS : HOLD_LENGTHS).map((n) => ({ days: n, to: dayText(addDays(d, n - 1)), resume: dayText(addDays(d, n)) })) })) : [],
         sessions: (plan?.sessions ?? []).map((s) => {
           const session = BOOKABLE.find((b) => b.id === s.id);
           const left = session?.acuityId && live?.remainingCounts ? live.remainingCounts[String(session.acuityId)] : undefined;
-          return { id: s.id, name: session?.name ?? s.id, each: s.each, left: typeof left === "number" ? left : null, href: session?.bookHref ?? "/book-your-session" };
+          /** Booked with the membership in each open week (as `weeks` above): no more than `each` in a week. */
+          const booked = open.weeks.map((w) => (session?.acuityId ? bookedIn(appts ?? [], myCodes, session.acuityId, w) : 0));
+          return { id: s.id, name: session?.name ?? s.id, each: s.each, left: typeof left === "number" ? left : null, booked, href: session?.bookHref ?? "/book-your-session" };
         }),
       };
     }),
@@ -1188,16 +1264,25 @@ export async function memberView(email: string, now = Date.now()) {
       .filter((a) => !a.canceled)
       .map((a) => {
         const at = Date.parse(a.datetime);
+        const withCode = paidBy(a, myCodes);
+        /** Still open to change online (the studio's policy: until 24 hours before). */
+        const open24 = at - now > CHANGE_CLOSES_MS;
         return {
           id: a.id,
+          /** The Perth day, and the session as the site names it ("" if it isn't one a member books here). */
+          day: Number.isFinite(at) ? perthDay(at) : "",
+          sessionId: BOOKABLE.find((b) => b.acuityId === Number(a.appointmentTypeID))?.id ?? "",
           when: Number.isFinite(at) ? new Date(at).toLocaleString("en-AU", { timeZone: PERTH, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "",
           at,
           session: text(a.type, 80),
           with: text(a.calendar, 60),
-          withCode: Boolean(a.certificate && myCodes.has(String(a.certificate).trim().toUpperCase())),
+          withCode,
           past: at < now,
+          /** Booked with the membership: its time is changed and it is cancelled on the member page itself, inside its own week (memberMove, memberUnbook). */
+          move: withCode && open24 && a.canClientReschedule !== false,
+          cancel: withCode && open24 && a.canClientCancel !== false,
           /** Acuity's own page for the booking, to reschedule or cancel it (as in the booking emails). */
-          manage: at - now > CHANGE_CLOSES_MS && (a.canClientCancel !== false || a.canClientReschedule !== false) && /^https:\/\/[a-z0-9.-]*acuityscheduling\.com\//.test(String(a.confirmationPage ?? "")) ? String(a.confirmationPage) : "",
+          manage: !withCode && open24 && (a.canClientCancel !== false || a.canClientReschedule !== false) && /^https:\/\/[a-z0-9.-]*acuityscheduling\.com\//.test(String(a.confirmationPage ?? "")) ? String(a.confirmationPage) : "",
         };
       })
       .sort((a, b) => (a.past === b.past ? (a.past ? b.at - a.at : a.at - b.at) : a.past ? 1 : -1))
@@ -1220,6 +1305,30 @@ async function calendarsFor(typeId: number): Promise<number[]> {
     offered = { read: Date.now(), by: new Map((Array.isArray(list) ? list : []).map((t) => [Number(t.id), (t.calendarIDs ?? []).map(Number)])) };
   }
   return offered.by.get(typeId) ?? [];
+}
+
+/** The first of these calendars Acuity has this time free on; 0 if none has. */
+async function freeOn(typeId: number, calendars: number[], time: string): Promise<number> {
+  for (const c of calendars) {
+    const free = (await acuity(`availability/times?appointmentTypeID=${typeId}&calendarID=${c}&date=${time.slice(0, 10)}&timezone=${encodeURIComponent(PERTH)}`)) as unknown as { time: string; slotsAvailable?: number }[];
+    if (Array.isArray(free) && free.some((t) => t.time === time && (t.slotsAvailable ?? 1) > 0)) return c;
+  }
+  return 0;
+}
+
+/** A person's membership codes, read from Acuity now (as the member page reads them). null: Acuity couldn't be asked. */
+async function theirCodes(email: string, mine: Member[]): Promise<Set<string> | null> {
+  try {
+    const list = (await acuity(`certificates?email=${encodeURIComponent(email)}`)) as unknown as AcuityCode[];
+    const listed = (Array.isArray(list) ? list : []).filter(theirOwn(email));
+    const found = new Map<number, AcuityCode>(listed.map((c) => [Number(c.id), c]));
+    // One that sits under another email in Acuity is asked for on its own.
+    for (const m of mine) if (m.certId > 0 && !found.has(m.certId)) await acuity(`certificates/${m.certId}`).then((c) => (c as AcuityCode)?.id && found.set(m.certId, c as AcuityCode)).catch(() => {});
+    return codesOfMine(mine, listed, found);
+  } catch (e) {
+    console.error("member book: codes", e);
+    return null;
+  }
 }
 
 /**
@@ -1253,22 +1362,38 @@ export async function memberBook(email: string, input: Record<string, unknown>, 
     await Promise.all(mine.map((m) => Store.updateRow(m.id, { gender, updatedAt: new Date(now).toISOString() }).catch((e) => console.error("member book: gender", m.id, e))));
   }
 
-  const day = time.slice(0, 10);
+  const day = perthDay(slotAt(time));
+  // This week only, Monday to Sunday; next week opens on the Sunday before it.
+  const open = bookWeeks(now);
+  const week = open.weeks.find((w) => day >= w.from && day <= w.to);
+  if (!week) return bad(409, open.weeks.length > 1 ? "You can book this week and next week only." : `You can book this week only. Next week opens on ${plainDay(open.weeks[0].to)}.`);
+  // On hold that day: nothing is booked for it.
+  const paying = mine.filter((m) => !heldOn(m, day));
+  if (!paying.length) return bad(409, `Your membership is on hold on that day. You can book again from ${plainDay(mine.map((m) => m.holdResume ?? "").filter(Boolean).sort()[0] ?? day)}.`);
   let made: Record<string, any> | null = null;
+  let inWeek: AcuityAppointment[] = [];
   try {
-    // Theirs already (a second tap, or a retry after a slow answer): the same booking, never a second one.
-    const had = (await acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${day}&maxDate=${day}&max=50&excludeForms=true`)) as unknown as AcuityAppointment[];
-    made = (Array.isArray(had) ? had : []).filter(theirOwn(email)).find((a) => !a.canceled && Number(a.appointmentTypeID) === typeId && slotAt(a.datetime) === slotAt(time)) ?? null;
+    // Their bookings in that week. One at this time already (a second tap, or a retry after a slow answer): the same booking, never a second one.
+    const had = (await acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${week.from}&maxDate=${week.to}&max=100&excludeForms=true`)) as unknown as AcuityAppointment[];
+    inWeek = (Array.isArray(had) ? had : []).filter(theirOwn(email));
+    made = inWeek.find((a) => !a.canceled && Number(a.appointmentTypeID) === typeId && slotAt(a.datetime) === slotAt(time)) ?? null;
   } catch (e) {
     console.error("member book: their bookings", e);
     return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
   }
 
   if (!made) {
+    // No more in one week than the membership gives (2 of each kind), however many the code has left.
+    const each = paying.reduce((n, m) => n + (planOf(m)?.sessions.find((x) => x.id === session.id)?.each ?? 0), 0);
+    const codes = await theirCodes(email, mine);
+    if (!codes) return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+    if (bookedIn(inWeek, codes, typeId, week) >= each)
+      return bad(409, `You’ve booked ${each === 2 ? "both of your" : each === 1 ? "your" : `all ${each} of your`} session${each === 1 ? "" : "s"} for ${week === open.weeks[0] ? "this week" : "next week"}.${open.weeks.length > 1 ? "" : ` Next week opens on ${plainDay(week.to)}.`}`);
+
     // The code and the sessions left, live from Acuity: the first of their memberships that has one left.
     let pay: { m: Member; code: string } | null = null;
     let used = false, none = false;
-    for (const m of mine) {
+    for (const m of paying) {
       // Paid on Square, and no code this week: on hold, or a weekly payment that hasn't been made.
       if (!m.certId) {
         none = true;
@@ -1295,13 +1420,7 @@ export async function memberBook(email: string, input: Record<string, unknown>, 
 
     let calendar = 0;
     try {
-      for (const c of stretch ? [therapistFor(gender).calendar] : await calendarsFor(typeId)) {
-        const free = (await acuity(`availability/times?appointmentTypeID=${typeId}&calendarID=${c}&date=${day}&timezone=${encodeURIComponent(PERTH)}`)) as unknown as { time: string; slotsAvailable?: number }[];
-        if (Array.isArray(free) && free.some((t) => t.time === time && (t.slotsAvailable ?? 1) > 0)) {
-          calendar = c;
-          break;
-        }
-      }
+      calendar = await freeOn(typeId, stretch ? [therapistFor(gender).calendar] : await calendarsFor(typeId), time);
     } catch (e) {
       console.error("member book: times", e);
       return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
@@ -1337,6 +1456,89 @@ export async function memberBook(email: string, input: Record<string, unknown>, 
   }
 
   return ok({ booked: { appointment: String(made.id), name: session.name, time: SLOT.test(String(made.datetime)) ? String(made.datetime) : time, typeId }, ...(await memberView(email)) });
+}
+
+/**
+ * A member's own booking, made with their membership, still open to change (until 24 hours before).
+ * Read from Acuity by its number, and theirs only if it carries their email and one of their codes.
+ */
+async function theirBooking(email: string, input: Record<string, unknown>, now: number): Promise<{ a: AcuityAppointment & { calendarID?: number }; at: number; mine: Member[] } | Result> {
+  const id = String(input.id ?? "");
+  const NONE = bad(422, "We couldn’t find that booking.");
+  if (!/^\d{1,12}$/.test(id)) return NONE;
+  const mine = (await Store.allMembers()).filter((m) => m.email === email);
+  let a: (AcuityAppointment & { calendarID?: number }) | null = null;
+  try {
+    a = (await acuity(`appointments/${id}`)) as unknown as AcuityAppointment & { calendarID?: number };
+  } catch (e) {
+    // (Acuity answers 403 for a number that isn't a booking of this studio's.)
+    if ([403, 404].includes((e as { status?: number } | null)?.status ?? 0)) return NONE;
+    console.error("member booking: read", id, e);
+    return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+  }
+  if (!a?.id || !theirOwn(email)(a) || a.canceled) return NONE;
+  const codes = await theirCodes(email, mine);
+  if (!codes) return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+  if (!paidBy(a, codes)) return NONE;
+  const at = slotAt(a.datetime);
+  if (!(at - now > CHANGE_CLOSES_MS)) return bad(409, "It’s less than 24 hours away, so changes are by phone: 0432 569 077.");
+  return { a, at, mine };
+}
+
+/**
+ * A member moves a session booked with their membership to another time, on the member page. Only
+ * inside the week it is in (Monday to Sunday): a week's sessions stay in their week. Acuity moves
+ * it as a client would, so it checks the time itself, and its webhook tells the notify system,
+ * which emails the client and the studio as for any change.
+ */
+export async function memberMove(email: string, input: Record<string, unknown>, now = Date.now()): Promise<Result> {
+  const time = String(input.time ?? "");
+  if (!SLOT.test(time) || !(slotAt(time) > now)) return bad(400, "Choose a time.");
+  const found = await theirBooking(email, input, now);
+  if ("status" in found) return found;
+  const { a, at, mine } = found;
+  if (a.canClientReschedule === false) return bad(409, "This booking can’t be changed online. Please call us on 0432 569 077.");
+  const week = weekOf(perthDay(at)), day = perthDay(slotAt(time));
+  if (day < week.from || day > week.to) return bad(409, `You can move this session within its own week only: ${weekText(week)}.`);
+  const running = mine.filter(isLive);
+  if (running.length && running.every((m) => heldOn(m, day))) return bad(409, "Your membership is on hold on that day. Please choose a day before your hold.");
+  if (slotAt(time) !== at) {
+    const typeId = Number(a.appointmentTypeID);
+    const GONE: Result = { status: 409, body: { error: "That time has just been taken. Please choose another.", gone: true } };
+    let calendar = 0;
+    try {
+      // With the same therapist if they are free then; else whoever Acuity offers the session with.
+      const own = Number(a.calendarID) || 0;
+      calendar = await freeOn(typeId, STRETCH_TYPES.includes(typeId) ? (own ? [own] : []) : [...new Set([...(own ? [own] : []), ...(await calendarsFor(typeId))])], time);
+    } catch (e) {
+      console.error("member move: times", e);
+      return bad(503, "We couldn’t reach our booking system just now. Please try again in a moment.");
+    }
+    if (!calendar) return GONE;
+    try {
+      await acuity(`appointments/${a.id}/reschedule`, { method: "PUT", body: { datetime: time, calendarID: calendar, timezone: PERTH } });
+    } catch (e) {
+      const said = String((e as Error).message ?? "");
+      console.error("member move", a.id, time, said);
+      if (/not available|no longer available|not_available/i.test(said)) return GONE;
+      return bad(502, "We couldn’t change your booking just now. Please try again, or call us on 0432 569 077.");
+    }
+  }
+  return ok({ moved: { appointment: String(a.id), time }, ...(await memberView(email)) });
+}
+
+/** A member cancels a session booked with their membership, on the member page (Acuity gives the session back to their week). */
+export async function memberUnbook(email: string, input: Record<string, unknown>, now = Date.now()): Promise<Result> {
+  const found = await theirBooking(email, input, now);
+  if ("status" in found) return found;
+  if (found.a.canClientCancel === false) return bad(409, "This booking can’t be cancelled online. Please call us on 0432 569 077.");
+  try {
+    await acuity(`appointments/${found.a.id}/cancel`, { method: "PUT", body: {} });
+  } catch (e) {
+    console.error("member unbook", found.a.id, String((e as Error).message ?? ""));
+    return bad(502, "We couldn’t cancel your booking just now. Please try again, or call us on 0432 569 077.");
+  }
+  return ok(await memberView(email));
 }
 
 /* ───────────────────────────── the studio's list ───────────────────────────── */

@@ -238,6 +238,11 @@
   padding: 16px;
 }
 
+/* With the sessions alone in it. */
+.macc__split--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .macc__split > div + div {
   border-left: 1.5px solid var(--rule);
 }
@@ -732,4 +737,213 @@
    .booking__all:hover. The white is said again here, strongly enough to win (as on the Join page). */
 .blk.booking .macc a.booking__all:hover {
   color: var(--white);
+}
+
+/* ───────── A member's week, Monday to Sunday: the rule, the seven days, and what is booked on them. ───────── */
+/* The one thing to know, set apart: how many sessions the week gives. */
+.mweek__rule {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.mweek__rule strong {
+  font-size: 1.05rem;
+}
+
+.mweek__rule p {
+  margin: 0;
+}
+
+/* A small widget, to read and not to tap: the bracket of days open to book, and how many sessions the week gives. */
+.mweek__rule--row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.mweek__free {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.mweek__free span {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.mweek__each {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.mweek > .mb__list,
+.mweek > .bf__lead {
+  margin-top: 12px;
+}
+
+.macc .mweek__next {
+  margin-top: 14px;
+}
+
+/* The buttons of a card's own "cancel this session?" sit as its other actions do. */
+.mb__body > .sq__alert {
+  margin: 8px 0 0;
+}
+
+/* ───────── The member's time picker: the week's seven days, then that day's free times. ───────── */
+.wk__week {
+  margin-top: 14px;
+}
+
+.wk__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+}
+
+.wk__name strong {
+  font-size: 1.02rem;
+}
+
+.wk__name span {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.wk__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wk__day {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-height: 62px;
+  padding: 8px 2px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  color: rgb(6 49 78 / 0.36);
+  font: inherit;
+}
+
+.wk__day span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.wk__day strong {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.wk__day.is-open {
+  border-color: var(--rule);
+  background: var(--white);
+  color: var(--navy);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.wk__day.is-open:hover {
+  border-color: var(--blue);
+}
+
+.wk__day.is-on,
+.wk__day.is-on:hover {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--white);
+}
+
+.wk__day.is-today:not(.is-on) strong {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.wk__day:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.wk__times {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1.5px solid var(--rule);
+}
+
+.wk__times .bf__times {
+  margin-top: 10px;
+}
+
+@media (max-width: 420px) {
+  .wk__days {
+    gap: 4px;
+  }
+}
+
+/* ───────── "Are you sure?" before a hold is booked: a pop-up over the page. ───────── */
+.macc__modal {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--white);
+  color: var(--navy);
+  box-shadow: 0 24px 60px rgb(6 49 78 / 0.35);
+  overflow: auto;
+}
+
+.macc__modal::backdrop {
+  background: rgb(6 49 78 / 0.6);
+}
+
+.macc__modal-in {
+  display: grid;
+  gap: 10px;
+  padding: 22px 20px 20px;
+}
+
+.macc__modal-in p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.macc__modal-title {
+  margin: 0;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.macc__modal .macc__actions {
+  margin-top: 6px;
 }
