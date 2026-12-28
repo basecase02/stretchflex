@@ -387,7 +387,7 @@ export function sourcesPage(r: Sources, a: Ask, o: { email: string; now: number;
     ? `<b>${count(r.arrivals, "visit")}</b> by tagged links in ${period}, and <b>${count(r.booked, "booking")}</b> from them${r.taken ? `, ${money(r.taken)} paid` : ""}.`
     : `No visits by tagged links in ${period} yet. Make a link below for each ad, so its visits and bookings show here.`;
   const rows = r.tagged.flatMap((g) => [
-    sourceRow(g, "main", g.campaigns.length ? `<button type="button" class="fold" data-fold="${esc(g.source)}" aria-expanded="true"><b>${esc(tagName(g.source))}</b><span>${count(g.campaigns.length, "campaign")}</span>${icon("down")}</button>` : `<b>${esc(tagName(g.source))}</b>`),
+    sourceRow(g, "main", g.campaigns.length ? `<button type="button" class="fold" data-fold="${esc(g.source)}" aria-expanded="true"><b>${esc(tagName(g.source))}</b><span>${count(g.campaigns.filter((c) => c.campaign).length, "campaign")}</span>${icon("down")}</button>` : `<b>${esc(tagName(g.source))}</b>`),
     ...g.campaigns.map((c) => sourceRow(c, "sub", c.campaign ? `<span class="small">Campaign</span> ${esc(c.campaign)}` : "No campaign")),
   ]);
   const untagged = r.untagged.visits ? sourceRow(r.untagged, "untagged", '<b>No tag</b><br><span class="small">Direct, search and other links</span>') : "";
