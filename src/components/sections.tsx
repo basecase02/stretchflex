@@ -4,7 +4,7 @@ import { ReviewCarousel } from "@/components/review-carousel";
 import { hand, rich, SmartLink } from "@/components/text";
 import type { Action } from "@/content/blocks";
 import { images } from "@/content/images";
-import { BOOK_URL, CONTACT, CTA_BAND, EMAIL, GOOGLE_RATING, PHONE, REVIEWS } from "@/content/site";
+import { MAPS_URL, BOOK_URL, CONTACT, CTA_BAND, EMAIL, GOOGLE_RATING, PHONE, REVIEWS } from "@/content/site";
 import { OpenStatus } from "@/components/open-status";
 
 /**
@@ -103,7 +103,15 @@ export function ContactPanel({ heading = "h2", actions }: { heading?: "h1" | "h2
           <dl className="contact__facts">
             <div>
               <dt className="caps">Address:</dt>
-              <dd>{CONTACT.address}</dd>
+              <dd>
+                <a
+                  href={MAPS_URL}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {CONTACT.address}
+                </a>
+              </dd>
             </div>
             <div>
               <dt className="caps">Phone:</dt>

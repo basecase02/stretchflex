@@ -56,3 +56,136 @@
     margin-left: auto;
   }
 }
+
+/* ───────── Signed out: "Member log in", navy like the signed-in mark it turns into. ─────────
+   Always in words, never a bare icon (the user's word, 28 December 2026): "Member log in" where the
+   bar has room, "Log in" where it doesn't. The widths below were measured on the bar. */
+.mlogin {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mlogin:hover {
+  background: var(--blue);
+}
+
+.mlogin.is-wait {
+  visibility: hidden;
+}
+
+.mlogin svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+
+.mlogin__full {
+  display: none;
+}
+
+/* "Member log in": tablets (the menu button's bar), and wide desktops. */
+@media (min-width: 768px) and (max-width: 1179.98px), (min-width: 1500px) {
+  .mlogin {
+    padding: 0 18px;
+  }
+
+  .mlogin__full {
+    display: inline;
+  }
+
+  .mlogin__short {
+    display: none;
+  }
+}
+
+/* The narrower desktop bars: the links sit a little closer, to make room for the button. */
+@media (min-width: 1180px) and (max-width: 1399.98px) {
+  .header:has(.mlogin) .nav__link {
+    padding-inline: 6px;
+  }
+}
+
+/* The narrowest desktop bars: "Book" (not "Book now") and "Log in" without its icon. */
+@media (min-width: 1180px) and (max-width: 1339.98px) {
+  .header:has(.mlogin) .header__cta-rest,
+  .mlogin svg {
+    display: none;
+  }
+}
+
+/* Phones: three short words in a row, Track, Book, Log in, then the menu button. */
+@media (max-width: 699.98px) {
+  .mlogin {
+    min-height: 40px;
+    padding: 0 14px;
+  }
+
+  .header:has(.mlogin) .header__track-rest {
+    display: none;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .header:has(.mlogin) .header__cta-rest,
+  .mlogin svg {
+    display: none;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 479.98px) {
+  .header__bar:has(.mlogin) {
+    gap: 6px;
+  }
+
+  .header__bar:has(.mlogin) .header__logo {
+    width: 104px;
+  }
+
+  .mlogin,
+  .header__bar:has(.mlogin) .header__track,
+  .header__bar:has(.mlogin) .header__cta {
+    padding: 0 11px;
+  }
+}
+
+/* The smallest common phones (360 to 389 wide): a slightly smaller logo and words, so all three fit. */
+@media (min-width: 360px) and (max-width: 389.98px) {
+  .header__bar:has(.mlogin) {
+    gap: 5px;
+    padding-inline: 12px 8px;
+  }
+
+  .header__bar:has(.mlogin) .header__logo {
+    width: 96px;
+  }
+
+  .mlogin,
+  .header__bar:has(.mlogin) .header__track,
+  .header__bar:has(.mlogin) .header__cta {
+    padding: 0 9px;
+    font-size: 0.92rem;
+  }
+}
+
+/* Under 360px there is no room on the bar: the footer's "Member Sign-in" and the Memberships page are the way in. */
+@media (max-width: 359.98px) {
+  .mlogin {
+    display: none;
+  }
+}

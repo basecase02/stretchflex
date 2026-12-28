@@ -1,0 +1,2787 @@
+/* ───────────────────────── The home page's look ─────────────────────────
+   The studio's own colours (blue, red, navy) in a lighter, more open layout:
+   colour blocks edge to edge (near-white, pale blue, navy) with little empty
+   space, tall condensed capitals with the brand's script word, red buttons.
+   On a phone every section fits one screen. Everything here applies to the home page only: the page sits in
+   <div class="hm">, and the page colour is set on <body> while that wrapper
+   is on the page.
+
+   To change the colours, change the --hm values below. */
+
+body:has(.hm) {
+  --hm-page: #f5f9fd;
+  --hm-card: #ffffff;
+  --hm-tile: #e3eef8;
+  --hm-tile-deep: #cfe3f4;
+  --hm-head: #0f75bc;
+  --hm-head-deep: #0b5d98;
+  --hm-red: #ef4036;
+  --hm-red-deep: #b9241b;
+  --hm-ink: #06314e;
+  --hm-ink-soft: rgb(6 49 78 / 0.8);
+
+  --hm-edge: clamp(12px, 2.4vw, 36px);
+  --hm-r: clamp(26px, 3vw, 44px);
+  --hm-y: clamp(28px, 4.4vh, 60px);
+
+  --ground: var(--hm-page);
+}
+
+/* ───────── Shared pieces ───────── */
+
+/* The type: the home page's own two faces, for every heading and line in it. */
+.hm {
+  --font-display: var(--font-hm-display);
+  --font-sans: var(--font-hm-sans);
+  font-family: var(--font-hm-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0;
+}
+
+.hm .display {
+  letter-spacing: 0.012em;
+  line-height: 1;
+}
+
+.hm-wrap {
+  width: min(100% - 2 * var(--gutter), 1180px);
+  margin-inline: auto;
+}
+
+.hm-eyebrow,
+.hm .kicker {
+  width: auto;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  color: var(--hm-red-deep) !important;
+  transform: none;
+}
+
+.hm-title,
+.hm .blk__title {
+  max-width: 17em;
+  margin-inline: auto;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: clamp(2.3rem, 1.3rem + 4vw, 4.8rem);
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--hm-head);
+  text-wrap: balance;
+}
+
+/* The script word beside the tall capitals: larger and lifted, so it sits on their line. */
+.hm .hand {
+  margin-inline: 0.1em 0.14em;
+  font-size: 1.42em;
+  line-height: 0.5;
+  transform: translateY(-0.1em) rotate(-4deg);
+}
+
+.hm-title .hand,
+.hm-promise__line .hand {
+  color: var(--hm-red);
+}
+
+.hm-lead {
+  max-width: 54ch;
+  margin: 8px auto 0;
+  font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.12rem);
+  line-height: 1.5;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+/* Buttons: red pills; the quiet one is an outline. */
+.hm .btn {
+  --btn-bg: var(--hm-red);
+  --btn-fg: #fff;
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+}
+
+.hm .btn--light {
+  --btn-bg: var(--hm-red);
+  --btn-fg: #fff;
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+}
+
+.hm-btn {
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hm-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.hm .hm-btn--quiet,
+.hm .btn--outline {
+  border-color: var(--hm-head);
+  background: transparent;
+  color: var(--hm-head-deep);
+}
+
+.hm .hm-btn--quiet:hover,
+.hm .btn--outline:hover {
+  border-color: var(--hm-head);
+  background: var(--hm-head);
+  color: #fff;
+}
+
+/* The sections run edge to edge, one colour block after another. */
+.hm .panel {
+  margin: 0;
+  border-radius: 0;
+  overflow: visible;
+  overflow-x: clip;
+}
+
+.hm .sessions,
+.hm .reviews,
+.hm .contact {
+  min-height: 0;
+}
+
+/* ───────── Hero: one photo panel, the words written on it ─────────
+   One rounded panel, exactly as tall as the screen that is left (with or
+   without the notification bar). The menu sits inside its top in white, and
+   turns back into the white bar once the page scrolls. The photo is a real
+   session in the studio, toned towards the brand's navy so the words read
+   on it; its top is the dark wall, so the menu never covers anyone. On
+   phones the photo fades into navy and the words sit over the fade; on
+   laptops the words run along the table at the bottom, under both people. */
+
+body:has(.hm) .header:not([data-stuck]):not([data-menu-open]) {
+  color: #fff;
+}
+
+body:has(.hm) .header:not([data-stuck]):not([data-menu-open]) .header__logo img {
+  filter: brightness(0) invert(1);
+}
+
+body:has(.hm) .header:not([data-stuck]):not([data-menu-open]) .header__menu {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+
+body:has(.hm) .header:not([data-stuck]):not([data-menu-open]) .header__track {
+  border-color: #fff;
+}
+
+/* "Member log in" on the photo: glass, like the menu button, so Book stays the one solid colour. */
+body:has(.hm) .header:not([data-stuck]):not([data-menu-open]) .mlogin {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+
+body:has(.hm) .header:not([data-stuck]):not([data-menu-open]) .mlogin:hover {
+  background: rgb(255 255 255 / 0.3);
+}
+
+.hm-hero {
+  padding: var(--frame) var(--frame) 0;
+  overflow-x: clip;
+}
+
+.hm-hero__panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: min(calc(100svh - var(--bar-space) - 2 * var(--frame) - 38px), 780px);
+  min-height: 540px;
+  overflow: hidden;
+  border-radius: var(--hm-r);
+  background: var(--hm-ink);
+  color: #fff;
+  isolation: isolate;
+}
+
+.hm-hero__media {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  background: var(--hm-ink);
+}
+
+.hm-hero__media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(6 49 78 / 0.55) 0%, rgb(6 49 78 / 0) 24%, rgb(6 49 78 / 0) 54%, rgb(6 49 78 / 0.84) 86%, var(--hm-ink) 100%);
+}
+
+.hm-hero__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 50%;
+  opacity: 0.86;
+}
+
+.hm-hero__copy {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  margin-top: -84px;
+  padding: 0 18px 20px;
+}
+
+.hm .hm-hero__eyebrow {
+  max-width: 34ch;
+  font-size: 0.66rem;
+  color: #d4e6f5 !important;
+  text-wrap: balance;
+}
+
+.hm-hero__title {
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: clamp(2.6rem, 13vw, 4rem);
+  letter-spacing: 0.012em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.hm-hero__title span {
+  display: block;
+}
+
+.hm-hero__title span:last-child {
+  color: var(--hm-red);
+}
+
+.hm-hero__foot {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.hm-hero__body {
+  max-width: 44ch;
+  font-size: clamp(0.98rem, 0.92rem + 0.3vw, 1.22rem);
+  line-height: 1.4;
+  color: rgb(255 255 255 / 0.9);
+  text-wrap: pretty;
+}
+
+.hm-hero__ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hm-hero__ctas .btn {
+  padding-inline: 18px;
+  white-space: nowrap;
+}
+
+.hm .hm-hero .btn:hover {
+  border-color: #fff;
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+.hm .hm-hero .hm-btn--quiet {
+  border-color: rgb(255 255 255 / 0.75);
+  color: #fff;
+}
+
+/* The small running line under the hero. */
+.hm .hm-strip {
+  padding-block: 13px 11px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--hm-head-deep);
+}
+
+.hm-strip .marquee__track {
+  animation-duration: 38s;
+}
+
+.hm-strip .marquee__item {
+  display: flex;
+  align-items: center;
+}
+
+.hm-strip__item + .hm-strip__item::before,
+.hm-strip .marquee__sep {
+  content: "";
+  flex: none;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline: 18px;
+  border-radius: 50%;
+  background: var(--hm-red);
+  transform: none;
+  vertical-align: middle;
+}
+
+/* ───────── Intro ─────────
+   The headline, then two real session photos shown whole (never cut): the
+   wide one, with the smaller one tucked over its corner. On phones the first
+   paragraph sits above the photos and the second below; on laptops the
+   photos are on the left and the words on the right. */
+
+.hm-intro {
+  padding-block: var(--hm-y);
+  background: var(--hm-tile);
+  overflow-x: clip;
+  text-align: center;
+}
+
+.hm-intro__row {
+  display: grid;
+  justify-items: center;
+  margin-top: 10px;
+}
+
+.hm-intro__note {
+  display: contents;
+}
+
+.hm-intro .hm-lead {
+  order: 1;
+  margin-top: 0;
+}
+
+.hm-intro__photos {
+  --in-hang: 26px;
+  position: relative;
+  order: 2;
+  width: 100%;
+  margin: 18px 0 calc(14px + var(--in-hang));
+}
+
+.hm-intro__photo {
+  position: relative;
+  width: 100%;
+  max-height: 27svh;
+  aspect-ratio: 3 / 2;
+  margin: 0;
+}
+
+.hm-intro__photo img {
+  border-radius: var(--hm-r);
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+
+.hm-intro__small {
+  position: absolute;
+  right: 14px;
+  bottom: calc(-1 * var(--in-hang));
+  width: 37%;
+  aspect-ratio: 3 / 2;
+  margin: 0;
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 5px var(--hm-tile),
+    0 20px 30px -18px rgb(6 49 78 / 0.7);
+}
+
+.hm-intro__small img {
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.hm-intro__sticker {
+  position: absolute;
+  top: -16px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  aspect-ratio: 1;
+  padding: 8px;
+  border-radius: 50%;
+  background: var(--hm-card);
+  box-shadow: 0 10px 24px -14px rgb(6 49 78 / 0.6);
+  color: var(--hm-red-deep);
+  font-family: var(--font-display), sans-serif;
+  font-size: 0.82rem;
+  line-height: 1;
+  text-align: center;
+  text-decoration: none;
+  rotate: -8deg;
+  transition: rotate 0.4s var(--ease);
+}
+
+.hm-intro__sticker:hover {
+  rotate: 4deg;
+}
+
+.hm-intro__note p {
+  order: 3;
+  max-width: 54ch;
+  font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.08rem);
+  line-height: 1.5;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.hm-intro__note .btn {
+  order: 4;
+  margin-top: 14px;
+}
+
+/* ───────── Your comfort ───────── */
+
+.hm-promise {
+  padding-block: var(--hm-y);
+  background: var(--hm-ink);
+  color: #fff;
+  text-align: center;
+}
+
+.hm .hm-promise .hm-eyebrow,
+.hm .reviews .kicker,
+.hm .ic-home .kicker {
+  color: #d4e6f5 !important;
+}
+
+.hm-promise__lines {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.hm-promise__line {
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-size: clamp(2.2rem, 1.3rem + 3.8vw, 4.6rem);
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: 1.14;
+  text-transform: uppercase;
+  color: #fff;
+  text-wrap: balance;
+}
+
+/* ───────── Choose your session ─────────
+   Calm filter chips, then every session as the same white card, read from
+   the left like a menu: how long it is, the name with its price beside it,
+   one line on what it is, the ticks, then the button. */
+
+.hm .sessions {
+  padding-block: clamp(22px, 4vh, 56px) clamp(18px, 3vh, 36px);
+  background: none;
+  color: var(--hm-ink);
+}
+
+.hm-sessions .hm-title {
+  text-align: center;
+}
+
+.hm .picker__lead {
+  margin-top: 10px;
+}
+
+.hm .picker__lead .caps {
+  color: var(--hm-ink);
+}
+
+.hm .picker__total {
+  color: var(--hm-ink-soft);
+}
+
+.hm .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.hm .tabs__btn {
+  gap: 12px;
+  min-height: 54px;
+  padding: 8px 12px 8px 22px;
+  border-radius: 999px;
+  background: var(--hm-card);
+  box-shadow: inset 0 0 0 1.5px rgb(15 117 188 / 0.2);
+  color: var(--hm-ink);
+}
+
+.hm .tabs__btn:hover {
+  background: var(--hm-tile);
+}
+
+.hm .tabs__btn[aria-pressed="true"] {
+  background: var(--hm-head);
+  box-shadow: none;
+  color: #fff;
+}
+
+.hm .tabs__text {
+  gap: 2px;
+}
+
+.hm .tabs__name {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-transform: none;
+}
+
+.hm .tabs__meta {
+  font-size: 0.76rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.82;
+}
+
+.hm .tabs__count {
+  width: 26px;
+  background: var(--hm-tile);
+  color: var(--hm-head-deep);
+  font-size: 0.78rem;
+}
+
+.hm .tabs__btn[aria-pressed="true"] .tabs__count {
+  background: #fff;
+}
+
+.hm .plans {
+  padding-block: 18px 16px;
+}
+
+/* A session card: a photo from the session's own page on top, with how long
+   it is (top left), its name and its price written on the photo; under it
+   one line on what it is, the ticks, then the button beside the link. */
+.hm .plan {
+  --f-fg: var(--hm-ink);
+  --ph: clamp(170px, 31svh, 290px);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto 1fr auto;
+  grid-template-areas:
+    "badge badge"
+    "name price"
+    "lead lead"
+    "more more"
+    "actions actions";
+  align-items: start;
+  justify-items: start;
+  gap: 0 12px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--hm-card);
+  box-shadow:
+    0 0 0 1.5px rgb(15 117 188 / 0.16),
+    0 22px 34px -30px rgb(6 49 78 / 0.55);
+  color: var(--hm-ink);
+  text-align: left;
+  transition:
+    box-shadow 0.25s,
+    translate 0.25s var(--ease);
+}
+
+.hm .plan__photo {
+  position: relative;
+  grid-area: 1 / 1 / 3 / -1;
+  align-self: stretch;
+  justify-self: stretch;
+  min-height: var(--ph);
+  margin: 0;
+  overflow: hidden;
+  background: var(--hm-ink);
+}
+
+.hm .plan__photo img {
+  object-fit: cover;
+  transition: scale 0.6s var(--ease);
+}
+
+/* Navy at the foot of the photo, so the name reads on any photo. */
+.hm .plan__photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(6 49 78 / 0.3) 0%, rgb(6 49 78 / 0) 26%, rgb(6 49 78 / 0) 56%, rgb(6 49 78 / 0.9) 100%);
+}
+
+@media (hover: hover) {
+  .hm .plan:hover {
+    box-shadow:
+      0 0 0 1.5px var(--hm-head),
+      0 26px 38px -28px rgb(6 49 78 / 0.6);
+    translate: 0 -3px;
+  }
+
+  .hm .plan:hover .plan__photo img {
+    scale: 1.05;
+  }
+}
+
+/* The session length: a small white pill with a clock. */
+.hm .plan__badge {
+  position: relative;
+  top: auto;
+  right: auto;
+  z-index: 1;
+  display: inline-flex;
+  grid-area: badge;
+  gap: 6px;
+  align-items: center;
+  width: auto;
+  aspect-ratio: auto;
+  margin: 14px 0 0 14px;
+  padding: 5px 11px 5px 8px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hm-head-deep);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  transform: none;
+}
+
+.hm .plan__badge::before {
+  content: "";
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.2'/%3E%3Cpath d='M8 4.6V8l2.2 1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.hm .plan__name {
+  position: relative;
+  z-index: 1;
+  display: block;
+  grid-area: name;
+  align-self: end;
+  min-height: 0;
+  padding: 0 0 14px 18px;
+  font-size: clamp(1.45rem, 1.2rem + 0.6vw, 1.9rem);
+  line-height: 1.06;
+  color: #fff;
+  text-shadow: 0 1px 14px rgb(6 49 78 / 0.55);
+}
+
+/* The price on a white tag at the photo's corner. */
+.hm .plan__price {
+  position: relative;
+  z-index: 1;
+  grid-area: price;
+  align-self: end;
+  margin: 0 14px 12px 0;
+  padding: 7px 12px 5px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--hm-head);
+  font-size: clamp(1.6rem, 1.3rem + 0.8vw, 2.1rem);
+  line-height: 1;
+}
+
+.hm .plan__lead {
+  grid-area: lead;
+  margin: 14px 18px 0;
+  font-size: 0.98rem;
+  line-height: 1.35;
+  color: var(--hm-ink);
+  text-wrap: pretty;
+}
+
+.hm .plan__points,
+.hm .plan__body {
+  grid-area: more;
+  align-self: start;
+  justify-self: stretch;
+  margin: 10px 18px 0;
+  padding-top: 10px;
+  border-top: 1px solid rgb(15 117 188 / 0.16);
+  font-size: 0.94rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm .plan__points {
+  gap: 6px;
+}
+
+.hm .plan__points li {
+  padding-left: 28px;
+}
+
+/* A tick in a small pale disc. */
+.hm .plan__points li::before {
+  top: 0.08em;
+  left: 0;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hm-tile) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%230b5d98' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.6 6.3l2.2 2.2 4.6-4.9'/%3E%3C/svg%3E") center / 11px no-repeat;
+  transform: none;
+}
+
+.hm .plans .plan__actions {
+  flex-flow: row nowrap;
+  grid-area: actions;
+  align-items: center;
+  justify-content: flex-start;
+  justify-self: stretch;
+  gap: 14px;
+  margin-inline: 18px;
+  padding: 14px 0 16px;
+}
+
+.hm .plan__actions .btn {
+  flex: none;
+}
+
+.hm .plan .more-link {
+  flex: 1 1 0;
+  justify-content: flex-start;
+  min-height: 44px;
+  color: var(--hm-head-deep);
+  font-size: 0.86rem;
+  text-align: left;
+  text-decoration-thickness: 1px;
+}
+
+.hm .carousel__arrow {
+  background: var(--hm-card);
+  box-shadow: inset 0 0 0 1.5px var(--rule);
+  color: var(--hm-ink);
+}
+
+.hm .carousel__arrow:hover:not(:disabled) {
+  background: var(--hm-red);
+  color: #fff;
+}
+
+/* Not sure which to book: a soft pink tile of its own. */
+.hm-help {
+  padding-bottom: var(--hm-y);
+}
+
+.hm .finder {
+  margin-top: 0;
+  border: 0;
+  background: var(--hm-tile);
+}
+
+.hm .finder__title {
+  color: var(--hm-head);
+}
+
+.hm .finder__intro p,
+.hm .finder__q legend,
+.hm .finder__hint,
+.hm .finder__call {
+  color: var(--hm-ink-soft);
+}
+
+.hm .finder__call a {
+  color: var(--hm-head-deep);
+}
+
+.hm .finder__opt {
+  border-color: rgb(6 49 78 / 0.3);
+  background: var(--hm-card);
+  color: var(--hm-ink);
+}
+
+.hm .finder__opt:hover {
+  border-color: var(--hm-head);
+}
+
+.hm .finder__opt[aria-pressed="true"] {
+  border-color: var(--hm-head);
+  background: var(--hm-head);
+  color: #fff;
+}
+
+.hm .finder__opt:focus-visible {
+  outline-color: var(--hm-head-deep);
+}
+
+.hm .finder__pick {
+  background: var(--hm-card);
+}
+
+/* ───────── Why clients choose StretchFLEX ───────── */
+
+.hm-why {
+  padding: var(--hm-y) var(--hm-edge);
+  background: var(--hm-ink);
+}
+
+.hm-why .hm-title {
+  color: #fff;
+}
+
+.hm-why__card:nth-child(even) {
+  background: var(--hm-tile);
+}
+
+.hm-why__tile {
+  width: min(100%, 1240px);
+  margin-inline: auto;
+}
+
+.hm-why__head {
+  margin-bottom: 16px;
+  padding-inline: 8px;
+  text-align: center;
+}
+
+.hm-why__grid {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-why__card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border-radius: calc(var(--hm-r) - 8px);
+  background: var(--hm-card);
+  isolation: isolate;
+}
+
+.hm-why__badge {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--hm-red);
+  color: #fff;
+}
+
+.hm-why__icon {
+  position: relative;
+  width: 22px;
+  height: 22px;
+}
+
+.hm-why__copy h3 {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.16rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.08;
+  text-transform: uppercase;
+  color: var(--hm-ink);
+}
+
+.hm-why__copy p {
+  margin-top: 3px;
+  font-size: 0.84rem;
+  line-height: 1.38;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.hm-why__bg,
+.hm-why__card--only-photo {
+  display: none;
+}
+
+/* ───────── Your first session ─────────
+   Each step is a slim white card with a small drawing in a blue disc, linked
+   to the next by a short line (the last disc is red: the finish). On laptops
+   a real session photo sits on the left, under the title. */
+
+.hm-first {
+  padding-block: var(--hm-y);
+  background: var(--hm-tile);
+  text-align: center;
+}
+
+.hm-first .hm-title {
+  margin-top: 8px;
+}
+
+.hm-first__photo {
+  display: none;
+}
+
+.hm-steps {
+  display: grid;
+  gap: 10px;
+  max-width: 460px;
+  margin: 16px auto 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.hm-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 11px 16px 11px 12px;
+  border-radius: 22px;
+  background: var(--hm-card);
+  box-shadow: 0 16px 30px -28px rgb(6 49 78 / 0.7);
+}
+
+.hm-step + .hm-step::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 33px;
+  height: 10px;
+  border-left: 2px solid var(--hm-head);
+}
+
+.hm-step__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--hm-head);
+  color: #fff;
+  transition:
+    background-color 0.25s,
+    scale 0.25s var(--ease);
+}
+
+.hm-step:last-child .hm-step__icon {
+  background: var(--hm-red);
+}
+
+.hm-step__icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hm-step h3 {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.25rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--hm-ink);
+}
+
+.hm-step p {
+  margin-top: 2px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.hm-first__cta {
+  margin-top: 18px;
+}
+
+@media (hover: hover) {
+  .hm-step:hover .hm-step__icon {
+    scale: 1.08;
+  }
+}
+
+/* ───────── Google reviews: the site's navy block, tighter ───────── */
+
+.hm .reviews {
+  padding-block: var(--hm-y);
+}
+
+.hm .stories .swipe-dots__hint {
+  color: var(--hm-ink-soft);
+}
+
+.hm .stories .swipe-dots__dot::before {
+  background: var(--rule);
+}
+
+.hm .stories .swipe-dots__dot[aria-current]::before {
+  background: var(--hm-red);
+}
+
+.hm .stories :focus-visible {
+  outline-color: var(--hm-head-deep);
+}
+
+.hm .stories .btn--outline:hover {
+  border-color: var(--hm-head);
+  background: var(--hm-head);
+  color: #fff;
+}
+
+.hm .stories .btn--red:hover {
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+}
+
+/* ───────── Client stories ───────── */
+
+.hm .stories {
+  padding-block: var(--hm-y);
+  background: none;
+  color: var(--hm-ink);
+}
+
+.hm .stories__copy .blk__title {
+  margin-inline: 0;
+}
+
+.hm .stories .blk__lead,
+.hm .stories__hint,
+.hm .story-card__title {
+  color: var(--hm-ink-soft);
+}
+
+.hm .stories__rating {
+  color: var(--hm-ink);
+}
+
+.hm .stories__hint-icon {
+  color: #fff;
+}
+
+.hm .story-card__play {
+  border-color: var(--hm-card);
+}
+
+.hm .story-card__play::after {
+  background: linear-gradient(transparent, rgb(6 49 78 / 0.55));
+}
+
+.hm .story-card__tag {
+  background: var(--hm-card);
+}
+
+.hm .stories__arrow {
+  bottom: auto;
+  aspect-ratio: 1;
+}
+
+/* ───────── Memberships and the Inner Circle ───────── */
+
+.hm .ic-home {
+  padding-block: var(--hm-y);
+}
+
+/* ───────── Quick answers ───────── */
+
+.hm .quick-faq {
+  padding-block: var(--hm-y);
+  background: none;
+}
+
+.hm .quick-faq__item dt {
+  color: var(--hm-ink);
+}
+
+/* ───────── Booking band: the team photo washed red ───────── */
+
+.hm .cta {
+  min-height: min(56svh, 520px);
+  padding-block: clamp(44px, 8vh, 90px);
+  background: var(--hm-head);
+  color: #fff;
+}
+
+.hm .cta__title {
+  color: #fff;
+}
+
+.hm .cta__body a {
+  color: #fff;
+}
+
+.hm .cta .btn--light {
+  --btn-bg: #fff;
+  --btn-fg: var(--hm-ink);
+  --btn-bg-hover: var(--hm-red);
+  --btn-fg-hover: #fff;
+}
+
+/* ───────── Contact ───────── */
+
+.hm .contact {
+  padding-block: var(--hm-y);
+  background: none;
+}
+
+.hm .contact h2.display {
+  color: var(--hm-head);
+}
+
+/* ───────── Phones: every section inside one screen ───────── */
+
+@media (max-width: 999.98px) {
+  .hm .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .hm .tabs__btn {
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 48px;
+    padding: 6px 10px 6px 14px;
+    border-radius: 16px;
+  }
+
+  .hm .tabs__name {
+    font-size: 0.88rem;
+  }
+
+  .hm .tabs__count {
+    width: 24px;
+    font-size: 0.74rem;
+  }
+
+  .hm .tabs__meta {
+    display: none;
+  }
+
+  .hm .plans {
+    padding-block: 14px;
+  }
+
+  .hm .plan {
+    --ph: clamp(190px, 34svh, 310px);
+  }
+
+  .hm .plan__lead {
+    margin-top: 12px;
+  }
+
+  .hm .plans .plan__actions {
+    gap: 12px;
+    padding-block: 12px 14px;
+  }
+
+  .hm .carousel--scrolls {
+    padding-bottom: 52px;
+  }
+
+  .hm .carousel__arrow {
+    width: 42px;
+  }
+
+  .hm .carousel__arrow--prev {
+    left: calc(50% - 47px);
+  }
+
+  .hm .carousel__arrow--next {
+    right: calc(50% - 47px);
+  }
+}
+
+@media (max-width: 719.98px) {
+  .hm .stories__grid {
+    gap: 14px;
+  }
+
+  .hm .stories__copy {
+    gap: 10px;
+  }
+
+  .hm .stories__videos {
+    gap: 14px;
+    padding: 18px 20px 14px;
+    scroll-padding-inline: 20px;
+  }
+
+  .hm .story-card {
+    flex-basis: 47%;
+  }
+
+  .hm .story-card__title {
+    margin-top: 10px;
+    font-size: 0.84rem;
+  }
+
+  .hm .stories__arrow {
+    display: none;
+  }
+
+  .hm .swipe-dots {
+    margin-top: 6px;
+  }
+
+  .hm .ic-home__grid {
+    gap: 22px;
+  }
+
+  .hm .ic-home__card {
+    width: min(74%, 360px);
+  }
+}
+
+/* Contact on phones: label beside value, so the list is shorter. */
+@media (max-width: 719.98px) {
+  .hm .contact__grid,
+  .hm .contact__copy {
+    gap: 14px;
+  }
+
+  .hm .contact__facts div {
+    grid-template-columns: 6.8em minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+  }
+}
+
+/* Shorter phone screens (and a phone browser with its bars showing): the
+   same sections, a little tighter, so each still fits one screen. */
+@media (max-width: 719.98px) and (max-height: 800px) {
+  .hm-intro__photo {
+    max-height: 22svh;
+  }
+
+  .hm-intro__photos {
+    margin-top: 14px;
+  }
+
+  .hm .carousel--scrolls {
+    padding-bottom: 0;
+  }
+
+  .hm .carousel__arrow {
+    display: none;
+  }
+
+  .hm .reviews {
+    padding-block: 22px;
+  }
+
+  .hm .reviews__grid {
+    gap: 16px;
+  }
+
+  .hm .reviews__intro {
+    gap: 10px;
+  }
+
+  .hm .reviews__count {
+    font-size: 2.3rem;
+  }
+
+  .hm .story-card {
+    flex-basis: 40%;
+  }
+
+}
+
+@media (max-width: 719.98px) and (max-height: 800px) {
+  .hm-hero__copy {
+    gap: 8px;
+    margin-top: -72px;
+    padding-bottom: 16px;
+  }
+
+  .hm-hero__title {
+    font-size: clamp(2.4rem, 11.6vw, 3.4rem);
+  }
+
+  .hm-hero__ctas .btn {
+    min-height: 44px;
+    padding-inline: 14px;
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+  }
+
+  .hm-hero__ctas .btn svg {
+    display: none;
+  }
+
+  .hm .hm-strip {
+    padding-block: 10px 8px;
+  }
+
+  .hm .story-card {
+    flex-basis: 37%;
+  }
+}
+
+/* The smallest phone screens. */
+@media (max-width: 719.98px) and (max-height: 700px) {
+  body:has(.hm) {
+    --hm-y: 24px;
+  }
+
+  .hm .sessions {
+    padding-block: 16px 10px;
+  }
+
+  .hm .plans {
+    padding-block: 8px;
+  }
+
+  .hm .plan {
+    --ph: clamp(170px, 34svh, 230px);
+  }
+
+  .hm .plans .plan__actions {
+    padding-block: 8px 10px;
+  }
+
+  .hm-why__head {
+    margin-bottom: 12px;
+  }
+
+  .hm-why__grid {
+    gap: 6px;
+  }
+
+  .hm-why__card {
+    padding-block: 9px;
+  }
+
+  .hm .story-card {
+    flex-basis: 35%;
+  }
+}
+
+/* Tablets held upright: the map under the details stays short. */
+@media (max-width: 899.98px) {
+  .hm .contact__map {
+    min-height: clamp(220px, 30vh, 360px);
+  }
+}
+
+/* ───────── Tablets and up ───────── */
+
+@media (min-width: 600px) {
+  .hm-why__head {
+    margin-bottom: clamp(20px, 3vw, 36px);
+  }
+
+  .hm-why__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 14px);
+  }
+
+  .hm-why__card {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: space-between;
+    gap: 18px;
+    min-height: clamp(190px, 21vw, 260px);
+    padding: clamp(18px, 2vw, 28px);
+  }
+
+  .hm-why__badge {
+    width: 52px;
+  }
+
+  .hm-why__icon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hm-why__copy h3 {
+    font-size: clamp(1.25rem, 1rem + 0.8vw, 1.7rem);
+  }
+
+  .hm-why__copy p {
+    margin-top: 6px;
+    font-size: 0.95rem;
+  }
+
+  .hm-why__bg {
+    z-index: -2;
+    display: block;
+    object-fit: cover;
+  }
+
+  .hm-why__card--only-photo {
+    display: block;
+  }
+
+  /* The cards that sit on a photo: a dark red wash, cream words. */
+  .hm-why__card--photo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(rgb(6 49 78 / 0.42), rgb(6 49 78 / 0.9));
+  }
+
+  .hm-why__card--photo .hm-why__copy h3,
+  .hm-why__card--photo .hm-why__copy p {
+    color: #fff;
+  }
+
+  .hm-why__card--photo .hm-why__badge {
+    background: #fff;
+    color: var(--hm-head-deep);
+  }
+}
+
+@media (min-width: 900px) {
+  .hm-hero__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    height: calc(100svh - var(--bar-space) - 2 * var(--frame) - 48px);
+    min-height: 520px;
+    max-height: 940px;
+  }
+
+  .hm-hero__media {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+
+  .hm-hero__media::after {
+    background: linear-gradient(180deg, rgb(6 49 78 / 0.55) 0%, rgb(6 49 78 / 0.04) 22%, rgb(6 49 78 / 0.04) 60%, rgb(6 49 78 / 0.78) 78%, rgb(6 49 78 / 0.96) 100%);
+  }
+
+  .hm-hero__photo {
+    object-position: 50% 100%;
+  }
+
+  .hm-hero__copy {
+    justify-items: stretch;
+    gap: clamp(8px, 1.4vh, 14px);
+    margin-top: 0;
+    padding: 0 clamp(28px, 3.6vw, 60px) clamp(20px, 3.2vh, 34px);
+  }
+
+  .hm .hm-hero__eyebrow {
+    max-width: none;
+    font-size: 0.76rem;
+  }
+
+  .hm-hero__title {
+    font-size: clamp(2.4rem, min(4.9vw, 11.5svh), 6.2rem);
+    line-height: 0.98;
+  }
+
+  .hm-hero__title span {
+    display: inline;
+  }
+
+  .hm-hero__foot {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    justify-items: stretch;
+    gap: 24px;
+  }
+
+  .hm-hero__ctas .btn {
+    padding-inline: 26px;
+  }
+
+  .hm .hm-strip {
+    padding-block: 18px 14px;
+    font-size: 0.78rem;
+  }
+
+  .hm-intro__row {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    align-items: center;
+    justify-items: stretch;
+    column-gap: clamp(44px, 6.5vw, 104px);
+    margin-top: clamp(26px, 4.4vh, 44px);
+    text-align: left;
+  }
+
+  /* Never taller than the screen allows: the photos narrow on a short one. */
+  .hm-intro__photos {
+    --in-hang: 34px;
+    order: 0;
+    justify-self: end;
+    max-width: calc((100svh - 330px) * 1.5);
+    margin: 0 0 var(--in-hang);
+  }
+
+  .hm-intro__photo {
+    max-height: none;
+  }
+
+  .hm-intro__small {
+    right: -9%;
+    width: 42%;
+    border-radius: 26px;
+    box-shadow:
+      0 0 0 8px var(--hm-tile),
+      0 30px 44px -26px rgb(6 49 78 / 0.7);
+  }
+
+  .hm-intro__sticker {
+    top: -24px;
+    left: 24px;
+    width: 96px;
+    font-size: 1.05rem;
+  }
+
+  .hm-intro__note {
+    display: grid;
+    justify-items: start;
+    gap: 16px;
+  }
+
+  .hm-intro .hm-lead {
+    max-width: 30ch;
+    margin: 0;
+    font-size: clamp(1.25rem, 1rem + 0.8vw, 1.6rem);
+    line-height: 1.34;
+    color: var(--hm-ink);
+  }
+
+  .hm-intro__note p {
+    max-width: 46ch;
+  }
+
+  .hm-intro__note .btn {
+    margin-top: 6px;
+  }
+
+  .hm-why__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hm-first__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    grid-template-areas:
+      "head steps"
+      "photo steps"
+      "cta steps";
+    align-items: center;
+    column-gap: clamp(32px, 5vw, 84px);
+    text-align: left;
+  }
+
+  .hm-first__head {
+    grid-area: head;
+  }
+
+  .hm-first__photo {
+    position: relative;
+    display: block;
+    grid-area: photo;
+    max-width: calc((100svh - 330px) * 1.5);
+    aspect-ratio: 3 / 2;
+    margin: 18px 0 0;
+  }
+
+  .hm-first__photo img {
+    border-radius: var(--hm-r);
+    object-fit: cover;
+  }
+
+  .hm-first__cta {
+    grid-area: cta;
+    justify-self: start;
+    margin-top: 20px;
+  }
+
+  .hm-steps {
+    grid-area: steps;
+    gap: 12px;
+    max-width: none;
+    margin: 0;
+  }
+
+  .hm-step {
+    gap: 20px;
+    padding: 16px 24px 16px 16px;
+    border-radius: 28px;
+  }
+
+  .hm-step + .hm-step::before {
+    top: -12px;
+    left: 42px;
+    height: 12px;
+  }
+
+  .hm-step__icon {
+    width: 54px;
+  }
+
+  .hm-step__icon svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hm-step h3 {
+    font-size: clamp(1.4rem, 1.1rem + 0.7vw, 1.8rem);
+  }
+
+  .hm-step p {
+    margin-top: 4px;
+    font-size: 1rem;
+  }
+}
+
+/* ───────── Second pass (28 December 2026) ───────── */
+
+/* The script word is red in every light section's title, as in the hero. */
+.hm .stories .hand,
+.hm .quick-faq .blk__title .hand {
+  color: var(--hm-red);
+}
+
+/* ── Sessions on phones: the filters in one row that swipes, the photo big. ── */
+@media (max-width: 719.98px) {
+  .hm .tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 2px var(--gutter);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .hm .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hm .tabs__btn {
+    flex: none;
+    min-height: 44px;
+    border-radius: 999px;
+  }
+
+  .hm .tabs__name {
+    white-space: nowrap;
+  }
+
+  .hm .plans {
+    grid-auto-columns: min(84vw, 350px);
+    padding-block: 10px;
+  }
+
+  .hm .carousel--scrolls {
+    padding-bottom: 0;
+  }
+
+  .hm .carousel__arrow {
+    display: none;
+  }
+}
+
+/* ── Why clients choose us, phones: tall photo cards that swipe. ── */
+@media (max-width: 599.98px) {
+  .hm-why__grid {
+    display: flex;
+    gap: 12px;
+    margin-inline: calc(-1 * var(--hm-edge));
+    padding-inline: var(--gutter);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: var(--gutter);
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .hm-why__grid::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hm-why__card,
+  .hm-why__card:nth-child(even) {
+    flex: 0 0 min(82vw, 340px);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: end;
+    gap: 12px;
+    height: clamp(360px, 56svh, 480px);
+    padding: 20px;
+    border-radius: 28px;
+    background: var(--hm-ink);
+    box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.16);
+    scroll-snap-align: start;
+  }
+
+  .hm-why__card.hm-why__card--only-photo {
+    display: none;
+  }
+
+  .hm-why__card .hm-why__bg {
+    display: block;
+    z-index: -2;
+    object-fit: cover;
+  }
+
+  .hm-why__card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(180deg, rgb(6 49 78 / 0) 34%, rgb(6 49 78 / 0.82) 68%, rgb(6 49 78 / 0.96) 100%);
+  }
+
+  .hm-why__copy h3 {
+    font-size: 1.7rem;
+    color: #fff;
+  }
+
+  .hm-why__copy p {
+    margin-top: 6px;
+    font-size: 0.98rem;
+    line-height: 1.42;
+    color: rgb(255 255 255 / 0.92);
+  }
+
+  .hm-why .swipe-dots {
+    margin-top: 12px;
+  }
+
+  .hm-why .swipe-dots__hint {
+    color: rgb(255 255 255 / 0.86);
+  }
+
+  .hm-why .swipe-dots__dot::before {
+    background: rgb(255 255 255 / 0.36);
+  }
+
+  .hm-why .swipe-dots__dot[aria-current]::before {
+    background: var(--hm-red);
+  }
+}
+
+/* Wider screens: only the second and fourth cards carry their photo. */
+@media (min-width: 600px) {
+  .hm-why__card:not(.hm-why__card--photo, .hm-why__card--only-photo) .hm-why__bg {
+    display: none;
+  }
+}
+
+/* ── The Inner Circle: a brand-blue field with circles around the card. ── */
+.hm .ic-home {
+  position: relative;
+  overflow: clip;
+  background: linear-gradient(120deg, #0f75bc 0%, #0b5d98 58%, #084a7b 100%);
+}
+
+.hm .ic-home__card {
+  position: relative;
+}
+
+/* The circles: thin white rings, widening from the card's middle. */
+.hm .ic-home__card::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 215%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 calc(9% - 1.5px), rgb(255 255 255 / 0.17) calc(9% - 1px) 9%);
+  mask: radial-gradient(circle, #000 20%, transparent 70%);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.hm .ic-home .vip__face {
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgb(15 117 188 / 0.55) 0%, rgb(15 117 188 / 0) 52%),
+    linear-gradient(140deg, #0a4368 0%, #06314e 46%, #031b2c 100%);
+  box-shadow:
+    inset 0 0 0 max(1px, 0.3cqi) rgb(255 217 102 / 0.7),
+    0 10cqi 14cqi -7cqi rgb(2 18 32 / 0.75);
+  transform: rotate(-4deg);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hm .ic-home .vip:hover .vip__face {
+    transform: rotate(0deg);
+  }
+}
+
+.hm .ic-home__copy {
+  position: relative;
+}
+
+.hm .ic-home .kicker {
+  color: #fff !important;
+}
+
+/* Red has too little contrast on this blue: the title is all white. */
+.hm .ic-home__title span {
+  color: #fff;
+}
+
+.hm .ic-home__sub {
+  color: rgb(255 255 255 / 0.94);
+}
+
+.hm .ic-home__points li::before {
+  border: 0;
+  background: #fff;
+}
+
+.hm .ic-home__points li::after {
+  border-color: var(--hm-head-deep);
+}
+
+.hm .ic-home__btn {
+  --btn-bg: #fff;
+  --btn-fg: var(--hm-ink);
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+.hm .ic-home__btn:hover {
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+@media (max-width: 719.98px) {
+  .hm .ic-home__card {
+    width: min(80%, 360px);
+    margin-top: 10px;
+  }
+}
+
+/* ── Quick answers on phones: a list that opens, a plus that turns to a cross. ── */
+@media (max-width: 639.98px) {
+  .hm .quick-faq .blk__head {
+    margin-bottom: 16px;
+  }
+
+  .hm .quick-faq__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-inline: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .hm .quick-faq__item {
+    padding: 0;
+    border-radius: 22px;
+    background: var(--hm-card);
+    box-shadow: 0 0 0 1.5px rgb(15 117 188 / 0.16);
+  }
+
+  .hm .quick-faq__item:has([aria-expanded="true"]) {
+    background: var(--hm-tile);
+    box-shadow: none;
+  }
+
+  .quick-faq__btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 12px 10px 18px;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+
+  .quick-faq__btn:focus-visible {
+    outline: 3px solid var(--hm-head);
+    outline-offset: -3px;
+    border-radius: 22px;
+  }
+
+  .quick-faq__btn svg {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 50%;
+    background: var(--hm-tile);
+    color: var(--hm-head-deep);
+    transition:
+      rotate 0.3s var(--ease),
+      background-color 0.3s;
+  }
+
+  .quick-faq__btn[aria-expanded="true"] svg {
+    background: var(--hm-red);
+    color: #fff;
+    rotate: 45deg;
+  }
+
+  /* The answer slides open to its own height, and shut again. */
+  .hm .quick-faq__item dd {
+    display: grid;
+    grid-template-rows: 0fr;
+    margin: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.42s cubic-bezier(0.3, 0.8, 0.3, 1),
+      opacity 0.3s,
+      visibility 0.42s;
+  }
+
+  .hm .quick-faq__item dd[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .hm .quick-faq__item dd > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .hm .quick-faq__item dd p {
+    padding: 0 20px 18px 18px;
+  }
+
+  .hm .quick-faq__item {
+    transition: background-color 0.3s;
+  }
+}
+
+/* ───────── Memberships ─────────
+   Plain white, so the cards are the colour: a switch between the two
+   collections, the three cards stacked like a wallet (each card's name shows
+   above the one in front), and the names and prices. */
+
+.hm-mem {
+  padding-block: var(--hm-y);
+  overflow: clip;
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+.hm-mem__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "switch" "stack" "tiers" "cta";
+  justify-items: center;
+  text-align: center;
+}
+
+.hm-mem__head {
+  grid-area: head;
+}
+
+.hm-mem .hm-title {
+  margin-top: 6px;
+}
+
+.hm-mem__lead {
+  max-width: 44ch;
+  margin: 8px auto 0;
+  font-size: clamp(0.95rem, 0.9rem + 0.3vw, 1.14rem);
+  line-height: 1.45;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.hm-mem__switch {
+  display: grid;
+  grid-area: switch;
+  grid-template-columns: 1fr 1.16fr;
+  width: min(100%, 460px);
+  margin-top: 14px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #eef2f5;
+}
+
+.hm-mem__switch button {
+  display: grid;
+  gap: 1px;
+  align-content: center;
+  min-height: 48px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--hm-ink);
+  font: inherit;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.hm-mem__switch button:hover {
+  background: rgb(6 49 78 / 0.06);
+}
+
+.hm-mem__switch button[aria-pressed="true"] {
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.hm-mem__switch span {
+  font-size: clamp(0.8rem, 3.7vw, 0.94rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.hm-mem__switch small {
+  font-size: 0.74rem;
+  opacity: 0.86;
+}
+
+.hm-mem :focus-visible {
+  outline: 3px solid var(--hm-head);
+  outline-offset: 3px;
+}
+
+.hm-mem__set {
+  display: contents;
+}
+
+.hm-mem__set[hidden] {
+  display: none;
+}
+
+.hm-mem__stack {
+  /* As wide as the screen, unless the screen is too short to hold the rest (--k). */
+  --k: 500px;
+  --peek: 0.13;
+  --w: min(100vw - 2 * var(--gutter) - 8px, 440px, (100svh - var(--k)) / (0.631 + 2 * var(--peek)));
+  --step: calc(var(--w) * var(--peek));
+  position: relative;
+  grid-area: stack;
+  width: var(--w);
+  height: calc(var(--w) * 0.631 + 2 * var(--step));
+  margin-top: 22px;
+  rotate: -3deg;
+}
+
+.hm-mem__card {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 4.6%/7.2%;
+  box-shadow:
+    0 0 0 1px rgb(6 49 78 / 0.1),
+    0 -8px 20px -10px rgb(6 49 78 / 0.4),
+    0 26px 34px -22px rgb(6 49 78 / 0.55);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    translate 0.45s var(--ease),
+    bottom 0.5s var(--ease);
+}
+
+.hm-mem__card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: inherit;
+}
+
+/* The first card is in front, the others stand up behind it. */
+.hm-mem__card[data-place="0"] {
+  z-index: 3;
+}
+
+.hm-mem__card[data-place="1"] {
+  z-index: 2;
+  bottom: var(--step);
+}
+
+.hm-mem__card[data-place="2"] {
+  z-index: 1;
+  bottom: calc(2 * var(--step));
+}
+
+/* The list: what you get on the left, what you pay on the right. */
+.hm-mem__list {
+  grid-area: tiers;
+  width: min(100%, 460px);
+  margin-top: 18px;
+  text-align: left;
+}
+
+.hm-mem__cols {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding-bottom: 5px;
+  border-bottom: 2px solid var(--hm-ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.hm-mem__tiers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-mem__tiers li + li {
+  border-top: 1px solid rgb(6 49 78 / 0.16);
+}
+
+.hm-mem__tiers a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 0;
+  color: var(--hm-ink);
+  text-decoration: none;
+}
+
+.hm-mem__tiers svg {
+  display: none;
+}
+
+.hm-mem__what {
+  display: grid;
+  gap: 3px;
+}
+
+.hm-mem__name {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.16rem;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.hm-mem__gets {
+  font-size: clamp(0.84rem, 3.7vw, 0.96rem);
+  line-height: 1.25;
+}
+
+.hm-mem__price {
+  font-family: var(--font-display), sans-serif;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--hm-head);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hm-mem__price small {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-mem__price em {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 0.8rem;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--hm-red-deep);
+}
+
+.hm-mem__cta {
+  grid-area: cta;
+  margin-top: 16px;
+}
+
+/* Motion: the cards rise out one after the other when the section is reached
+   (and on each switch), a light crosses the front one, and the stack floats. */
+.hm-mem[data-motion="wait"] .hm-mem__card {
+  opacity: 0;
+}
+
+.hm-mem__card[data-place="0"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, rgb(255 255 255 / 0) 38%, rgb(255 255 255 / 0.55) 50%, rgb(255 255 255 / 0) 62%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-mem[data-motion="play"] .hm-mem__stack {
+    animation: hm-float 6s ease-in-out 1.2s infinite;
+  }
+
+  .hm-mem[data-motion="play"] .hm-mem__card {
+    animation: hm-deal 0.8s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  }
+
+  .hm-mem[data-motion="play"] .hm-mem__card:nth-child(2) {
+    animation-delay: 0.14s;
+  }
+
+  .hm-mem[data-motion="play"] .hm-mem__card:nth-child(3) {
+    animation-delay: 0.28s;
+  }
+
+  .hm-mem[data-motion="play"] .hm-mem__card[data-place="0"]::after {
+    animation: hm-shine 5s ease-in-out 1.3s infinite;
+  }
+}
+
+@keyframes hm-deal {
+  from {
+    opacity: 0;
+    transform: translateY(90px) rotate(5deg) scale(0.94);
+  }
+}
+
+@keyframes hm-float {
+  50% {
+    transform: translateY(-8px) rotate(1deg);
+  }
+}
+
+@keyframes hm-shine {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  35%,
+  100% {
+    transform: translateX(110%);
+  }
+}
+
+@media (max-width: 719.98px) and (max-height: 700px) {
+  .hm-mem__stack {
+    --k: 440px;
+    --peek: 0.09;
+    margin-top: 12px;
+  }
+
+  .hm-mem__switch {
+    margin-top: 10px;
+  }
+
+  .hm-mem__switch button {
+    min-height: 44px;
+  }
+
+  /* The list says all of it. */
+  .hm-mem__lead {
+    display: none;
+  }
+
+  .hm-mem__list {
+    margin-top: 12px;
+  }
+
+  .hm-mem__tiers a {
+    padding-block: 5px;
+  }
+
+  .hm-mem__cta {
+    margin-top: 10px;
+  }
+}
+
+@media (max-width: 374.98px) and (max-height: 800px) {
+  .hm-mem__lead {
+    display: none;
+  }
+}
+
+/* Laptops: the words, the switch and the prices on the left, the cards big on the right. */
+@media (min-width: 900px) {
+  .hm-mem__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas: "head stack" "switch stack" "tiers stack" "cta stack";
+    align-items: center;
+    justify-items: start;
+    column-gap: clamp(36px, 5vw, 80px);
+    text-align: left;
+  }
+
+  .hm-mem .hm-title {
+    font-size: clamp(2.8rem, 1rem + 3.7vw, 4.5rem);
+  }
+
+  .hm-mem__lead {
+    margin-inline: 0;
+  }
+
+  .hm-mem__switch {
+    margin-top: 20px;
+    text-align: center;
+  }
+
+  .hm-mem__stack {
+    --w: min(36vw, 62svh, 500px);
+    --step: calc(var(--w) * 0.17);
+    align-self: center;
+    justify-self: center;
+    margin: 0;
+    rotate: -7deg;
+  }
+
+  .hm-mem__card.is-lifted {
+    translate: 0 -26px;
+  }
+
+  .hm-mem__list {
+    width: min(100%, 520px);
+    margin-top: 20px;
+  }
+
+  .hm-mem__tiers a {
+    grid-template-columns: minmax(0, 1fr) auto 20px;
+    gap: 16px;
+    padding: 9px 0;
+    transition: padding 0.3s var(--ease);
+  }
+
+  .hm-mem__tiers a:hover {
+    padding-left: 8px;
+  }
+
+  .hm-mem__tiers svg {
+    display: block;
+    width: 20px;
+  }
+
+  .hm-mem__cols {
+    padding-right: 36px;
+    font-size: 0.95rem;
+  }
+
+  .hm-mem__name {
+    font-size: 1.36rem;
+  }
+
+  .hm-mem__gets {
+    font-size: 1.04rem;
+  }
+
+  .hm-mem__price {
+    font-size: 1.7rem;
+  }
+
+  .hm-mem__price small,
+  .hm-mem__price em {
+    font-size: 0.9rem;
+  }
+}
+
+/* A small picture of its own card sits with each name, so the names and the
+   cards above read as the same three things. */
+.hm-mem__mini {
+  display: block;
+  width: 58px;
+  height: auto;
+  border-radius: 4.6%/7.2%;
+  box-shadow:
+    0 0 0 1px rgb(6 49 78 / 0.12),
+    0 6px 10px -6px rgb(6 49 78 / 0.5);
+}
+
+.hm-mem__list {
+  display: none;
+}
+
+/* Phones and tablets: three to choose from (card, name, price), and one line
+   under them for the chosen one. Only the chosen one has a frame. */
+.hm-mem__choose {
+  grid-area: tiers;
+  width: min(100%, 520px);
+  margin-top: 16px;
+}
+
+.hm-mem__pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hm-mem__pick button {
+  display: grid;
+  gap: 5px;
+  justify-items: center;
+  padding: 10px 2px 8px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--hm-ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    box-shadow 0.25s;
+}
+
+.hm-mem__pick button[aria-pressed="true"] {
+  background: var(--hm-page);
+  box-shadow: inset 0 0 0 2px var(--hm-head);
+}
+
+.hm-mem__pick .hm-mem__mini {
+  margin-bottom: 3px;
+  transition: scale 0.3s var(--ease);
+}
+
+.hm-mem__pick [aria-pressed="true"] .hm-mem__mini {
+  scale: 1.1;
+}
+
+.hm-mem__pick .hm-mem__name {
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.hm-mem__pick .hm-mem__price {
+  font-size: clamp(1.45rem, 6.8vw, 1.85rem);
+  text-align: center;
+}
+
+.hm-mem__pick .hm-mem__price small {
+  margin-left: 1px;
+  font-size: 0.76rem;
+}
+
+.hm-mem__detail {
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  margin: 14px 0 0;
+  line-height: 1.3;
+}
+
+.hm-mem__detail small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--hm-ink-soft);
+}
+
+.hm-mem__detail strong {
+  font-size: clamp(1rem, 4.4vw, 1.14rem);
+  font-weight: 600;
+}
+
+.hm-mem__detail em {
+  font-size: 0.94rem;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--hm-red-deep);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hm-mem__detail {
+    animation: hm-tell 0.35s var(--ease) both;
+  }
+}
+
+@keyframes hm-tell {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .hm-mem__switch small {
+    display: none;
+  }
+
+  .hm-mem__switch button {
+    min-height: 44px;
+  }
+
+  .hm-mem__cta {
+    margin-top: 18px;
+  }
+}
+
+/* The cards take the room; the line under them says the same. */
+@media (max-width: 719.98px) {
+  .hm-mem__lead {
+    display: none;
+  }
+}
+
+@media (max-width: 719.98px) and (max-height: 700px) {
+  .hm-mem__choose {
+    margin-top: 10px;
+  }
+
+  .hm-mem__mini {
+    width: 42px;
+  }
+
+  .hm-mem__pick button {
+    gap: 2px;
+    padding-block: 6px 5px;
+  }
+
+  .hm-mem__detail {
+    margin-top: 8px;
+  }
+
+  .hm-mem__detail small {
+    display: none;
+  }
+
+  .hm-mem__cta {
+    margin-top: 12px;
+  }
+}
+
+/* Phones of middle height: the small heading goes, the cards get its room. */
+@media (max-width: 719.98px) and (min-height: 700.02px) and (max-height: 800px) {
+  .hm-mem__stack {
+    --k: 504px;
+  }
+
+  .hm-mem__choose {
+    margin-top: 12px;
+  }
+
+  .hm-mem__detail small {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .hm-mem__choose {
+    display: none;
+  }
+
+  .hm-mem__list {
+    display: block;
+  }
+
+  .hm-mem__tiers a {
+    grid-template-columns: auto minmax(0, 1fr) auto 20px;
+  }
+
+  .hm-mem__tiers .hm-mem__mini {
+    width: 52px;
+  }
+}
+
+@media (min-width: 900px) {
+  .hm-mem__gets span:first-child::after {
+    content: ",";
+  }
+}
+
+/* ───────── One font over the whole page ─────────
+   The header, the footer, the announcement and the corner buttons use the
+   page's fonts too, and every button is set the same way. */
+body:has(.hm) {
+  --font-display: var(--font-hm-display);
+  --font-sans: var(--font-hm-sans);
+}
+
+.hm .btn {
+  font-family: var(--font-sans), sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.hm .ic-home__btn,
+.hm .cta .btn {
+  font-size: 0.78rem;
+}
+
+/* ───────── The Inner Circle: a panel of its own, apart from the memberships ───────── */
+.hm .ic-home.panel {
+  margin: 0 var(--frame) var(--frame);
+  border-radius: var(--hm-r);
+}
+
+.hm-mem + .ic-home {
+  box-shadow: none;
+}
+
+body:has(.hm) .hm-mem {
+  padding-bottom: calc(var(--hm-y) + 6px);
+}
+
+/* ───────── Client stories ─────────
+   Clean pictures from the videos, big, with the title written on each and a
+   clear play button. Phones: one and a bit in view, to swipe. */
+.hm .stories {
+  background: var(--hm-tile);
+}
+
+.hm .stories__rating {
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.95rem;
+}
+
+.hm .stories__stars {
+  font-size: 1rem;
+}
+
+.hm .story-card,
+.hm .story-card:nth-child(odd),
+.hm .story-card:nth-child(even) {
+  position: relative;
+  transform: none;
+}
+
+.hm .story-card__play {
+  aspect-ratio: auto;
+  height: var(--sh);
+  border: 0;
+  border-radius: 28px;
+  background: var(--hm-ink);
+  box-shadow: 0 26px 34px -26px rgb(6 49 78 / 0.7);
+}
+
+.hm .story-card__play img {
+  object-position: 50% 40%;
+}
+
+.hm .story-card__play::after {
+  inset: 45% 0 0;
+  background: linear-gradient(rgb(6 49 78 / 0), rgb(6 49 78 / 0.92));
+}
+
+.hm .story-card .short__icon {
+  /* Its middle sits 41px in from the corner (the site's rule centres it on this point). */
+  top: calc(100% - 41px);
+  left: calc(100% - 41px);
+  z-index: 2;
+  width: 50px;
+  height: 50px;
+  background: var(--hm-red);
+  color: #fff;
+}
+
+.hm .story-card__title {
+  position: absolute;
+  right: 78px;
+  bottom: 18px;
+  left: 18px;
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.28;
+  text-align: left;
+  color: #fff;
+  pointer-events: none;
+}
+
+@media (max-width: 999.98px) {
+  .hm .stories__copy {
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .hm .stories__copy .blk__title,
+  .hm .stories .blk__lead {
+    text-align: center;
+  }
+
+  .hm .stories__hint {
+    display: none;
+  }
+
+  .hm .stories__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .hm .stories__videos {
+    --sh: clamp(300px, 52svh, 480px);
+    gap: 12px;
+    max-width: none;
+    margin-inline: calc(-1 * var(--gutter));
+    padding: 0 var(--gutter) 12px;
+    scroll-padding-inline: var(--gutter);
+  }
+
+  .hm .story-card {
+    flex: 0 0 min(76vw, 320px);
+  }
+
+  .hm .stories__arrow {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .hm .stories__grid {
+    grid-template-columns: minmax(0, 0.66fr) minmax(0, 1.5fr);
+    gap: clamp(32px, 4vw, 64px);
+  }
+
+  .hm .stories__copy .blk__title {
+    font-size: clamp(2.4rem, 0.9rem + 2.9vw, 3.9rem);
+  }
+
+  .hm .stories__videos {
+    --sh: clamp(380px, 58svh, 520px);
+    gap: 16px;
+    max-width: none;
+    padding: 22px 6px 34px;
+  }
+
+  .hm .story-card {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hm .story-card:nth-child(2) {
+    transform: translateY(18px);
+  }
+
+  .hm .stories__arrow:disabled {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hm .story-card .short__icon {
+    transition: scale 0.3s var(--ease);
+  }
+
+  .hm .story-card:hover .short__icon {
+    scale: 1.12;
+  }
+}

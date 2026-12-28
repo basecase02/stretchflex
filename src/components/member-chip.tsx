@@ -6,9 +6,11 @@ import { MEMBER_PAGE } from "@/content/memberships";
 import { MARK_EVENT, readMark, type Mark } from "@/lib/member-mark";
 
 /**
- * In the header for a client who is signed in on the member page: their
- * initials with a green dot, one tap from their bookings and membership.
- * Nobody else sees anything here, so the header is as it was for them.
+ * In the header. Signed out: a "Member log in" button beside Track and Book
+ * (the user's word, 28 December 2026: members couldn't find where to log in),
+ * a round icon where the bar has no room for the words. Signed in on the
+ * member page: their initials with a green dot, one tap from their bookings
+ * and membership.
  *
  * It reads the note the member page leaves in this browser
  * (src/lib/member-mark.ts) and asks the server nothing, so no page is slowed
@@ -18,9 +20,11 @@ import { MARK_EVENT, readMark, type Mark } from "@/lib/member-mark";
  */
 export function MemberChip() {
   const [mark, setMark] = useState<Mark | null>(null);
+  // Until this browser's note has been read, the button keeps its place but isn't shown: a signed-in member never sees it flash.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const read = () => setMark(readMark());
+    const read = () => (setMark(readMark()), setReady(true));
     read();
     window.addEventListener(MARK_EVENT, read);
     window.addEventListener("storage", read);
@@ -30,7 +34,21 @@ export function MemberChip() {
     };
   }, []);
 
-  if (!mark) return null;
+  if (!mark)
+    return (
+      <a className={`mlogin${ready ? "" : " is-wait"}`} href={MEMBER_PAGE} aria-label="Member log in" title="Member log in">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+        </svg>
+        <span className="mlogin__full" aria-hidden="true">
+          Member log in
+        </span>
+        <span className="mlogin__short" aria-hidden="true">
+          Log in
+        </span>
+      </a>
+    );
   const who = mark.name ? ` as ${mark.name}` : "";
   return (
     <a className="mchip" href={MEMBER_PAGE} aria-label={`Signed in${who}: your bookings`} title={`Signed in${who}: your bookings`}>

@@ -15,6 +15,7 @@ const BOOK = { label: "Book now", href: BOOK_URL };
  * left to the homepage, at the owner's request.
  */
 export const page: PageContent = {
+  look: "new",
   sessions: ["revive-stretch"],
   blocks: [
     {
@@ -51,6 +52,12 @@ export const page: PageContent = {
       type: "cards",
       title: "Half an hour. Whole-body reset.",
       hand: "reset",
+      // One photo beside the list (pages in the new look).
+      image: {
+        src: "/images/stretch/stretch-neck-seated.jpg",
+        alt: "A StretchFLEX therapist easing a seated client's neck and shoulders",
+        position: "50% 30%",
+      },
       items: [
         {
           title: "Release tension",
@@ -77,7 +84,6 @@ export const page: PageContent = {
       kicker: "What to expect",
       title: "Your 30-minute Revive Stretch",
       hand: "minute",
-      lead: "**What to bring:** comfortable activewear and a clean, unworn pair of socks (compulsory for hygiene and grip). Forgot yours? StretchFLEX grip socks are $15 at reception.",
       image: {
         src: "/images/stretch/stretch-neck-lying.jpg",
         alt: "A therapist gently stretching a relaxed client's neck on the treatment table",
@@ -116,7 +122,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and we match you with your therapist when you book. Our team is led by co-founder Biljana Mancini, a certified personal trainer with specialist training in assisted stretching, who has developed stretching protocols and mentored other practitioners.",
+        "Our team is led by co-founder Biljana Mancini, a certified personal trainer with specialist training in assisted stretching, who has developed stretching protocols and mentored other practitioners.",
       ],
       actions: [{ label: "Meet Biljana", href: "/biljana-mancini", tone: "navy" }],
     },
@@ -223,10 +229,6 @@ export const page: PageContent = {
           body: "Comfortable, flexible activewear and a clean, unworn pair of socks to change into before your session. Fresh socks are compulsory for hygiene and grip. StretchFLEX grip socks are available at reception for $15.",
         },
         {
-          title: "How do the packs work?",
-          body: "Buy 5 or 10 sessions upfront and save up to $85. Packs are valid for 12 months and are for one person.",
-        },
-        {
           title: "What if I need to cancel?",
           body: "Cancel or reschedule with at least 48 hours notice for a full refund. Cancellations with 24 to 48 hours notice receive a 50% refund. Cancellations with less than 24 hours notice, and missed appointments, are not refundable.",
         },
@@ -245,7 +247,6 @@ export const page: PageContent = {
       title: "Feel the difference in 30 minutes",
       hand: "difference",
       body: [
-        "One-on-one. We match you with your therapist. Right in the heart of Perth CBD.",
         "Questions first? Call [0432 569 077](tel:0432569077)",
       ],
     },

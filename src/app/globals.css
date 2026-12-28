@@ -511,33 +511,6 @@ html[data-bar-off] .abar {
   height: auto;
 }
 
-.header__social {
-  display: none;
-  flex: none;
-  gap: 2px;
-}
-
-.header__social a {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-
-.header__social a:hover {
-  background: var(--rose);
-  color: var(--red-deep);
-}
-
-.header__social svg {
-  width: 17px;
-  height: 17px;
-}
-
 .header__cta {
   flex: none;
   min-height: 42px;
@@ -733,12 +706,6 @@ html[data-bar-off] .abar {
 
 .nav__extra {
   display: none;
-}
-
-@media (min-width: 1380px) {
-  .header__social {
-    display: flex;
-  }
 }
 
 @media (max-width: 1179.98px) {

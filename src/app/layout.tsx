@@ -13,9 +13,11 @@ import { JsonLd } from "@/components/text";
 import { sitewideSchema } from "@/content/schema";
 import { SITE_URL } from "@/content/site";
 import { BAR_SCRIPT } from "@/lib/announce";
+import { headingFont, textFont } from "@/lib/look-fonts";
 import { FEEDS, ROBOTS_INDEX, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
 import "@/styles/blocks.css";
+import "@/styles/look.css";
 
 /*
  * adjustFontFallback is off so Next.js doesn't print its empty
@@ -76,7 +78,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the script below may add data-bar-off to <html> before React starts.
-    <html lang="en-AU" className={`${sans.variable} ${display.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang="en-AU" className={`${sans.variable} ${display.variable} ${hand.variable} ${headingFont.variable} ${textFont.variable}`} suppressHydrationWarning>
       <body>
         {/* A closed announcement bar stays closed: decided before the page paints (src/lib/announce.ts). */}
         <script dangerouslySetInnerHTML={{ __html: BAR_SCRIPT }} />

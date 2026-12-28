@@ -1,0 +1,53 @@
+/* The footer's contact details (site-footer.tsx): each on its own line with a
+   small icon, so the address, the hours, the phone and the email read apart. */
+
+.footer__contact.fcon {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+  gap: 12px 14px;
+  margin-top: 20px;
+}
+
+.fcon__row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  text-wrap: balance;
+}
+
+.fcon__row > svg {
+  width: 18px;
+  height: 18px;
+  margin-top: 0.12em;
+  fill: none;
+  stroke: #8fc4ec;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fcon__row--wide {
+  grid-column: 1 / -1;
+}
+
+/* The hours: the days in bold with the time under them, side by side. */
+.fcon__hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.fcon__hours strong {
+  display: block;
+  font-weight: 700;
+  color: var(--white);
+}
+
+.footer__contact a.fcon__row {
+  text-decoration: none;
+}
+
+.footer__contact a.fcon__row:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

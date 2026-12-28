@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { BOOK_LABEL, BOOK_URL, NAV, PHONE, SOCIAL, TRACK_LABEL, TRACK_URL, type NavItem } from "@/content/site";
+import { BOOK_LABEL, BOOK_URL, NAV, PHONE, TRACK_LABEL, TRACK_URL, type NavItem } from "@/content/site";
 import { images } from "@/content/images";
-import { ChevronIcon, FacebookIcon, InstagramIcon } from "./icons";
+import { ChevronIcon } from "./icons";
 import { MemberChip } from "./member-chip";
 
 /**
@@ -109,19 +109,6 @@ export function SiteHeader() {
           </div>
         </nav>
 
-        <ul className="header__social">
-          <li>
-            <a href={SOCIAL.facebook} target="_blank" rel="noopener" aria-label="Facebook">
-              <FacebookIcon />
-            </a>
-          </li>
-          <li>
-            <a href={SOCIAL.instagram} target="_blank" rel="noopener" aria-label="Instagram">
-              <InstagramIcon />
-            </a>
-          </li>
-        </ul>
-
         {/* Beside Book on every page and screen: clients come back to see or change a booking. */}
         <a className="btn header__track" href={TRACK_URL} aria-label={TRACK_LABEL}>
           <span>
@@ -135,7 +122,7 @@ export function SiteHeader() {
           </span>
         </a>
 
-        {/* Signed in on the member page: their initials, one tap from their bookings (nothing for anyone else). */}
+        {/* Members: "Member log in" for anyone signed out; signed in, their initials, one tap from their bookings. */}
         <MemberChip />
 
         <button

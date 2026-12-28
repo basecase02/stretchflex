@@ -92,6 +92,8 @@ export type CardsBlock = Head & {
   style?: "tiles" | "notes";
   items: { title: string; body?: string; image?: Img; href?: string; meta?: string }[];
   actions?: Action[];
+  /** One photo for the whole block, beside the list of cards (pages in the new look). */
+  image?: Img;
 };
 
 export type AccordionBlock = Head & {

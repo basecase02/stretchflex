@@ -28,6 +28,7 @@ export { photoFrame } from "@/lib/photo";
 import { photoFrame } from "@/lib/photo";
 import { SwipeDots } from "@/components/swipe-dots";
 import { ShowAll } from "@/components/show-all";
+import { lookBlock } from "@/components/look-blocks";
 
 
 const list = (value?: string | string[]) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
@@ -103,7 +104,11 @@ function Hero({ block }: { block: HeroBlock }) {
   // With a search heading, that is the H1 and the big title is a paragraph.
   const Title = block.heading ? "p" : "h1";
   return (
-    <section className={`hero hero--page panel${block.image ? "" : " hero--solo"}${block.image?.portrait ? " hero--portrait" : ""}`}>
+    <section
+      className={`hero hero--page panel${block.image ? "" : " hero--solo"}${block.image?.portrait ? " hero--portrait" : ""}`}
+      // A long title is set smaller where the title is written on the photo (look-blocks.css).
+      data-title={`${block.title} ${block.accent ?? ""}`.length > 30 ? "long" : undefined}
+    >
       <div className="hero__card">
         <nav className="crumbs caps" aria-label="Breadcrumb">
           <ol>
@@ -593,11 +598,20 @@ function Sessions() {
 }
 
 /** Renders a page's blocks in order. */
-export function Blocks({ blocks }: { blocks: Block[] }) {
+export function Blocks({ blocks, look }: { blocks: Block[]; /** "new": the home page's look (look-blocks.tsx). */ look?: "new" }) {
   return (
     <>
       {blocks.map((block, i) => {
         const key = `${block.type}-${i}`;
+        const fresh = look === "new" ? lookBlock(block) : undefined;
+        if (fresh !== undefined) {
+          return (
+            <Fragment key={key}>
+              {block.type === "accordion" && block.faq ? <JsonLd data={faqData(block.items)} /> : null}
+              {fresh}
+            </Fragment>
+          );
+        }
         switch (block.type) {
           case "hero":
             return <Hero block={block} key={key} />;

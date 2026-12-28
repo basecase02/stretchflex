@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { learnLabel, type Session } from "@/content/site";
 
@@ -9,6 +10,9 @@ export type SessionGroupView = {
   title: string;
   sessions: Session[];
 };
+
+/** A photo for a session's card, by the session's id (only where a page passes them). */
+export type SessionPhotos = Record<string, { src: string; alt: string; position?: string }>;
 
 const ALL = "all";
 
@@ -28,7 +32,17 @@ const count = (n: number) => `${n} session${n === 1 ? "" : "s"}`;
  * Each card is in the HTML once, so all eight sessions are visible to search
  * engines; a filter only hides the cards outside it.
  */
-export function SessionTabs({ groups, maxPoints }: { groups: SessionGroupView[]; /** Cap each card's checklist (the homepage shows the top few). */ maxPoints?: number }) {
+export function SessionTabs({
+  groups,
+  maxPoints,
+  photos,
+}: {
+  groups: SessionGroupView[];
+  /** Cap each card's checklist (the homepage shows the top few). */
+  maxPoints?: number;
+  /** A photo at the top of each card (the homepage). */
+  photos?: SessionPhotos;
+}) {
   const [active, setActive] = useState<string>(ALL);
   const [edges, setEdges] = useState({ overflow: false, start: true, end: true });
   const trackRef = useRef<HTMLUListElement>(null);
@@ -134,8 +148,20 @@ export function SessionTabs({ groups, maxPoints }: { groups: SessionGroupView[];
         <ul className="plans" id={`${base}-row`} ref={trackRef} onScroll={measure}>
           {all.map(({ session, group }) => {
             const shown = active === ALL || group === active;
+            const photo = photos?.[session.id];
             return (
-              <li className={`plan plan--${toneOf.get(session.id) ?? "sky"}`} key={session.id} hidden={!shown}>
+              <li className={`plan plan--${toneOf.get(session.id) ?? "sky"}${photo ? " plan--photo" : ""}`} key={session.id} hidden={!shown}>
+                {photo ? (
+                  <figure className="plan__photo">
+                    <Image
+                      src={photo.src}
+                      alt={photo.alt}
+                      fill
+                      sizes="(min-width: 1200px) 30vw, (min-width: 1000px) 45vw, 320px"
+                      style={photo.position ? { objectPosition: photo.position } : undefined}
+                    />
+                  </figure>
+                ) : null}
                 <p className="plan__badge caps">{session.durationLabel ?? session.duration}</p>
                 <h3 className="display plan__name">{session.name}</h3>
                 <p className="display plan__price">{session.priceLabel ?? `$${session.price}`}</p>

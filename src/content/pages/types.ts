@@ -3,6 +3,8 @@ import type { Block } from "@/content/blocks";
 /** One rebuilt page: its blocks, top to bottom. */
 export type PageContent = {
   blocks: Block[];
+  /** "new": the page is in the home page's look (its fonts, colours and one-screen sections; src/styles/home.css and look-blocks.css). */
+  look?: "new";
   /** Kept out of search results, as on the live site. */
   noindex?: boolean;
   /**

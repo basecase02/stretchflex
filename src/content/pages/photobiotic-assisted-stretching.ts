@@ -10,6 +10,7 @@ const u = (path: string) => `/wp-content/uploads/${path}`;
  * src/content/site.ts: one per session length.
  */
 export const page: PageContent = {
+  look: "new",
   sessions: ["photobiotic-44", "photobiotic-59", "photobiotic-74"],
   bookingTitle: "Photobiotic Assisted Stretching™",
   blocks: [

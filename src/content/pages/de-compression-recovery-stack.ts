@@ -12,6 +12,7 @@ const book = (id: string) => SESSIONS.find((s) => s.id === id)!.bookHref!;
  * 14 November 2026). Pack links are the live site's payment links.
  */
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Compression & Recovery Lounge Perth CBD | StretchFLEX",
     description:

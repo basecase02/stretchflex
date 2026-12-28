@@ -16,7 +16,7 @@ export const GOODLIFE_PATH = "/partnerships/goodlife";
 /** The announcement bar: one short sentence, its first words in bold. */
 export const GOODLIFE_BAR = {
   /** Changing this shows the bar again to people who closed the last one. */
-  id: "goodlife-2026-12",
+  id: "goodlife-2026-12b",
   who: "Goodlife members",
   line: "save up to 50%.",
 };

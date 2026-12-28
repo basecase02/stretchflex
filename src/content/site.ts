@@ -42,6 +42,9 @@ export const EMAIL = { label: "info@stretchflex.au", href: "mailto:info@stretchf
 
 export const ADDRESS = "111 Trinity Arcade, 72 St Georges Terrace, Perth WA 6000";
 
+/** The studio on Google Maps (the address links in the footer and the contact block). */
+export const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`StretchFLEX, ${ADDRESS}`)}`;
+
 /** Opening hours, as [days, hours]. */
 export const HOURS: [string, string][] = [
   ["Monday to Friday", "8:30 am to 5:30 pm"],
@@ -423,22 +426,26 @@ export const MEMBERSHIP_BAND = {
   hand: "consistency",
   body: "Our memberships include two sessions every week from $89, with savings of up to $120 a week.",
   cta: { label: "Explore memberships", href: "/membership" },
-  /** The six member cards, each linking to its tier on the Membership page. */
+  /** Over the two columns of the list. */
+  columns: { get: "Every week you get", pay: "You pay" },
+  /** The six member cards, each linking to its tier on the Membership page, where the times and savings are from. */
   collections: [
     {
       title: "Assisted Stretching",
+      note: "Stretching only",
       tiers: [
-        { slug: "revive", name: "Revive", price: "$89" },
-        { slug: "prime", name: "Prime", price: "$139" },
-        { slug: "ultimate", name: "Ultimate", price: "$180" },
+        { slug: "revive", name: "Revive", price: "$89", what: ["2 stretches", "30 min each"], save: "$41" },
+        { slug: "prime", name: "Prime", price: "$139", what: ["2 stretches", "45 min each"], save: "$51" },
+        { slug: "ultimate", name: "Ultimate", price: "$180", what: ["2 stretches", "60 min each"], save: "$60" },
       ],
     },
     {
       title: "Performance & Recovery",
+      note: "Stretching, light and recovery",
       tiers: [
-        { slug: "bronze", name: "Bronze", price: "$250" },
-        { slug: "silver", name: "Silver", price: "$295" },
-        { slug: "gold", name: "Gold", price: "$330" },
+        { slug: "bronze", name: "Bronze", price: "$250", what: ["2 stretches", "44 min each", "+ 1 recovery"], save: "$110" },
+        { slug: "silver", name: "Silver", price: "$295", what: ["2 stretches", "59 min each", "+ 1 recovery"], save: "$115" },
+        { slug: "gold", name: "Gold", price: "$330", what: ["2 stretches", "74 min each", "+ 1 recovery"], save: "$120" },
       ],
     },
   ],
@@ -531,7 +538,8 @@ export const CONTACT = {
     "Trinity Arcade runs between St Georges Terrace and Hay Street Mall, a short walk from Perth Underground and Elizabeth Quay stations.",
   hours: HOURS.map(([days, time]) => `${days}: ${time}`),
   cta: "Book your session",
-  mapSrc: "https://maps.google.com/maps?q=StretchFlex&t=m&z=12&output=embed&iwloc=near",
+  mapSrc:
+    "https://maps.google.com/maps?q=StretchFlex%2C%20111%20Trinity%20Arcade%2C%2072%20St%20Georges%20Terrace%2C%20Perth%20WA%206000&t=m&z=16&output=embed&iwloc=near",
 };
 
 /* ───────────────────────── Footer ───────────────────────── */

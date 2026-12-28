@@ -15,6 +15,7 @@ const BOOK = { label: "Book now", href: BOOK_URL };
  * left to the homepage, at the owner's request.
  */
 export const page: PageContent = {
+  look: "new",
   sessions: ["prime-mobility-stretch"],
   blocks: [
     {
@@ -51,6 +52,12 @@ export const page: PageContent = {
       type: "cards",
       title: "Move freer. Perform better.",
       hand: "better",
+      // One photo beside the list (pages in the new look).
+      image: {
+        src: "/images/stretch/stretch-strap.jpg",
+        alt: "A therapist using a strap to guide a client's legs through an assisted stretch",
+        position: "30% 40%",
+      },
       items: [
         {
           title: "Greater range of motion",
@@ -77,7 +84,6 @@ export const page: PageContent = {
       kicker: "What to expect",
       title: "Your 45-minute Prime Mobility Stretch",
       hand: "minute",
-      lead: "**What to bring:** comfortable activewear and a clean, unworn pair of socks (compulsory for hygiene and grip). Grip socks are $15 at reception.",
       image: {
         src: "/images/stretch/stretch-quad-prone.jpg",
         alt: "A therapist guiding a client through an assisted quad stretch, face down on the table",
@@ -116,7 +122,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and we match you with your therapist when you book. Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
+        "Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
       ],
     },
     {
@@ -236,7 +242,6 @@ export const page: PageContent = {
       title: "More time. Better movement.",
       hand: "Better",
       body: [
-        "One-on-one. We match you with your therapist. Right in the heart of Perth CBD.",
         "Questions first? Call [0432 569 077](tel:0432569077)",
       ],
     },

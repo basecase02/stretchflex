@@ -4,6 +4,7 @@ const u = (path: string) => `/wp-content/uploads/${path}`;
 
 /** /first-time-visitors: your first session, step by step. */
 export const page: PageContent = {
+  look: "new",
   sessions: ["revive-stretch", "prime-mobility-stretch", "ultimate-stretch"],
   bookingTitle: "your first session",
   blocks: [
@@ -113,7 +114,7 @@ export const page: PageContent = {
       type: "cta",
       title: "Ready to book your first session?",
       hand: "first",
-      body: ["You don't need to be flexible. Just ready.", "Questions first? Call [0432\u00a0569\u00a0077](tel:0432569077)"],
+      body: ["Questions first? Call [0432\u00a0569\u00a0077](tel:0432569077)"],
     },
   ],
 };

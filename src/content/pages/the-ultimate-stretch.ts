@@ -15,6 +15,7 @@ const BOOK = { label: "Book now", href: BOOK_URL };
  * left to the homepage, at the owner's request.
  */
 export const page: PageContent = {
+  look: "new",
   sessions: ["ultimate-stretch"],
   blocks: [
     {
@@ -51,6 +52,12 @@ export const page: PageContent = {
       type: "cards",
       title: "The full-body payoff",
       hand: "payoff",
+      // One photo beside the list (pages in the new look).
+      image: {
+        src: "/images/stretch/stretch-side-reach.jpg",
+        alt: "StretchFLEX therapist guiding a client through an assisted shoulder stretch",
+        position: "55% 50%",
+      },
       items: [
         {
           title: "Flexibility",
@@ -77,7 +84,6 @@ export const page: PageContent = {
       kicker: "What to expect",
       title: "Your 60-minute Ultimate Stretch",
       hand: "minute",
-      lead: "**What to bring:** comfortable activewear and a clean, unworn pair of socks (compulsory for hygiene and grip). Grip socks are $15 at reception.",
       image: {
         src: "/images/stretch/stretch-strap.jpg",
         alt: "A therapist using a strap to guide a client's legs through an assisted stretch",
@@ -116,7 +122,7 @@ export const page: PageContent = {
       title: "Your comfort comes first",
       hand: "comfort",
       body: [
-        "Every session is private and one-on-one, and we match you with your therapist when you book. Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
+        "Our team is led by co-founder [Biljana Mancini](/biljana-mancini).",
       ],
     },
     {
@@ -210,10 +216,6 @@ export const page: PageContent = {
           body: "Comfortable, flexible activewear and a clean, unworn pair of socks. Fresh socks are compulsory for hygiene and grip. Grip socks are available at reception for $15.",
         },
         {
-          title: "What is the best value option?",
-          body: "The 10-Session Pack saves you $150. If you come every week, the Ultimate Membership works out at $90 per session.",
-        },
-        {
           title: "What if I need to cancel?",
           body: "Cancel or reschedule with at least 48 hours notice for a full refund. Cancellations with 24 to 48 hours notice receive a 50% refund. Cancellations with less than 24 hours notice, and missed appointments, are not refundable.",
         },
@@ -224,7 +226,6 @@ export const page: PageContent = {
       title: "One hour. Your whole body.",
       hand: "whole",
       body: [
-        "One-on-one. We match you with your therapist. Right in the heart of Perth CBD.",
         "Questions first? Call [0432 569 077](tel:0432569077)",
       ],
     },

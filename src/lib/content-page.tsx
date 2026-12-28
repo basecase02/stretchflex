@@ -27,14 +27,20 @@ export function contentPage(path: keyof typeof PAGES): { metadata: Metadata; Pag
   const services = content.sessions && path.startsWith("/our-packages/") ? serviceData(content.sessions) : null;
   const blocks = options ? withSessionButtons(content.blocks, bookActions(options)) : content.blocks;
 
+  const body = (
+    <>
+      <Blocks blocks={blocks} look={content.look} />
+      {options ? <BookingBar title={content.bookingTitle ?? options[0].name} options={options} /> : null}
+    </>
+  );
+
   function Page() {
     return (
       <>
         <SeoTags entry={entry} path={path} />
         {entry.schema ? <JsonLd data={entry.schema} /> : null}
         {services ? <JsonLd data={services} /> : null}
-        <Blocks blocks={blocks} />
-        {options ? <BookingBar title={content.bookingTitle ?? options[0].name} options={options} /> : null}
+        {content.look === "new" ? <div className="hm hm-pg">{body}</div> : body}
       </>
     );
   }

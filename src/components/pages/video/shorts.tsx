@@ -10,6 +10,10 @@ export type Short = { id: string; title: string };
 /** The "Client stories" layout: words and a pull quote beside the framed videos. */
 export type Story = { rating: string; href: string };
 
+/** A sharp, upright picture from the video itself; if YouTube has none, the usual thumbnail. */
+const still = (id: string) => `https://i.ytimg.com/vi/${id}/oardefault.jpg`;
+const thumb = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+
 /**
  * A row of YouTube Shorts (StretchFLEX's channel). Each shows its thumbnail;
  * tapping one opens it in a full-screen viewer (a native modal dialog) with
@@ -97,7 +101,11 @@ export function Shorts({ id, kicker, title, handWord, lead, items, tone = "navy"
               <li className="story-card" key={item.id + i}>
                 <button type="button" className="story-card__play" onClick={() => open(i)} aria-label={`Play video: ${item.title}`} aria-haspopup="dialog">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`} alt={`${item.title}: StretchFLEX client story video`} loading="lazy" decoding="async" />
+                  <img
+                    onError={(event) => {
+                      if (event.currentTarget.src !== thumb(item.id)) event.currentTarget.src = thumb(item.id);
+                    }}
+                    src={still(item.id)} alt={`${item.title}: StretchFLEX client story video`} loading="lazy" decoding="async" />
                   <span className="short__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24">
                       <path d="M8 5.5v13l11-6.5z" fill="currentColor" />

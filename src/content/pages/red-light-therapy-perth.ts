@@ -14,6 +14,7 @@ const u = (path: string) => `/wp-content/uploads/${path}`;
  * approval. Booking buttons come from SESSIONS in src/content/site.ts.
  */
 export const page: PageContent = {
+  look: "new",
   // The live page's SEO, at the new address.
   seoFrom: "/our-packages/red-light-therapy-benefits",
   seoRename: [["red-light-therapy-benefits", "red-light-therapy-perth"]],
@@ -27,7 +28,7 @@ export const page: PageContent = {
       title: "LED Red Light",
       accent: "Therapy in Perth CBD",
       intro: [
-        "Stand between two full-length LED panels for 14 minutes in your own private room in Trinity Arcade. Red and near-infrared light reaches the front and back of your body at the same time.",
+        "Stand between two full-length LED panels for 14 minutes in your own private room in Trinity Arcade.",
         ARTG_STATEMENT,
       ],
       image: {

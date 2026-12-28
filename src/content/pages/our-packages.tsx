@@ -21,6 +21,7 @@ const sessions = SESSION_GROUPS.flatMap((group) =>
 
 /** /our-packages — every session and price, then packs, memberships and a booking band. */
 export const page: PageContent = {
+  look: "new",
   blocks: [
     {
       type: "hero",
