@@ -1262,10 +1262,7 @@ export async function memberView(email: string, now = Date.now()) {
         collection: plan?.collection ?? "",
         price: plan?.price ?? "",
         status: m.status,
-        /** Read from Acuity just now; "" if it couldn't be (the member has it in their welcome email). */
-        code: codeOf(live),
-        /** Paid on Square: the code is a new one each paid week, and there is none in a week that isn't paid or is on hold. */
-        weeklyCode: m.billing === "square",
+        // (The code itself is not sent to the page: booking there never asks for it, and with it a session could be booked outside the member's week.)
         joined: longDay(Date.parse(m.joinedAt)),
         weeks: m.weeks,
         weeksPaid: m.weeksPaid,

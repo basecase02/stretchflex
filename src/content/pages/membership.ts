@@ -79,7 +79,7 @@ export const page: PageContent = {
       items: [
         { title: "Join online", body: "Choose your membership, agree to the terms and pay in our secure checkout. You're billed weekly from then on." },
         { title: "Book in a few taps", body: "Sign in to [your member page](/membership/account) with your email and pick a time. Nothing more to pay. Your sessions reset each week." },
-        { title: "Track your sessions", body: "Sign in to [your member page](/membership/account) with your email to see sessions left this week, your bookings and your code." },
+        { title: "Track your sessions", body: "Sign in to [your member page](/membership/account) with your email to see sessions left this week and your bookings." },
       ],
       actions: [{ label: "Member sign-in", href: "/membership/account" }],
     },

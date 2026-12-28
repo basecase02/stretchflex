@@ -19,9 +19,6 @@ type Membership = {
   collection: string;
   price: string;
   status: "active" | "cancel-requested" | "stopped" | "cancelled";
-  code: string;
-  /** Paid on Square: the code is a new one each paid week (none in a week on hold or not paid). */
-  weeklyCode?: boolean;
   joined: string;
   weeks: number;
   weeksPaid: number;
@@ -104,7 +101,7 @@ const UNREACHABLE = `We couldn’t reach StretchFLEX just now. Please try again,
 /**
  * The client page (/membership/account), for every client: sign in with the email used to book
  * or join (a 6-digit code by email, no password), then their bookings as Acuity has them, each
- * with Acuity's own link to reschedule or cancel. Members also see each membership: the code,
+ * with Acuity's own link to reschedule or cancel. Members also see each membership:
  * sessions left this week, when the week resets, weekly payments made, the minimum term, and a
  * way to ask to cancel (the written notice the terms ask for). The studio then cancels in Acuity.
  *
@@ -642,21 +639,10 @@ const shortDay = (iso: string) => {
   return Number.isNaN(d.getTime()) ? "" : new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(d).replace(/,/g, "");
 };
 
-/** One membership in a card: what it is, the code, and the sessions left this week with a way to book each. */
+/** One membership in a card: what it is, and the sessions left this week with a way to book each. (The code isn't shown: booking here never asks for it, and with it a session could be booked outside the member's week.) */
 function Plan({ m, name, weeks, nextOpens, onBook }: { m: Membership; name: string; weeks: Week[]; nextOpens: string; onBook: (session: string) => void }) {
-  const [copied, setCopied] = useState(false);
-  /** The code stays out of sight until it's asked for: booking from this page doesn't need it. */
-  const [shown, setShown] = useState(false);
   const live = isLive(m);
   const onHold = m.status === "active" && m.hold?.state === "on";
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(m.code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {}
-  };
 
   return (
     <article className="macc__card">
@@ -686,28 +672,7 @@ function Plan({ m, name, weeks, nextOpens, onBook }: { m: Membership; name: stri
       ) : null}
 
       {live ? (
-        <div className="macc__split">
-          <div>
-            <h4 className="macc__label">{m.weeklyCode ? "This week’s code" : "Your membership code"}</h4>
-            {m.code ? (
-              <>
-                <p className="macc__code-row">
-                  <code aria-label={shown ? undefined : "Hidden"}>{shown ? m.code : "•".repeat(Math.max(6, m.code.length))}</code>
-                  <button type="button" className="booking__all" onClick={() => setShown(!shown)} aria-pressed={shown}>
-                    {shown ? "Hide" : "Show"}
-                  </button>
-                  <button type="button" className="booking__all" onClick={copy} aria-live="polite">
-                    {copied ? "Copied" : "Copy"}
-                  </button>
-                </p>
-                <p className="macc__soft">You don’t need it to book here. It’s yours only: please don’t share it with anyone.</p>
-              </>
-            ) : (
-              <p className="macc__soft">
-                {m.weeklyCode ? "No code right now. A new one arrives with each weekly payment." : "We can’t show your code right now. It’s in your welcome email. Please try again in a few minutes."}
-              </p>
-            )}
-          </div>
+        <div className="macc__split macc__split--one">
           <div>
             <h4 className="macc__label">Your sessions</h4>
             <ul className="macc__sessions">

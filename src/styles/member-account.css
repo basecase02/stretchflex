@@ -238,6 +238,11 @@
   padding: 16px;
 }
 
+/* With the sessions alone in it. */
+.macc__split--one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .macc__split > div + div {
   border-left: 1.5px solid var(--rule);
 }
