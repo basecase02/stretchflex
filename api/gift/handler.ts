@@ -167,6 +167,11 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
       const r = await acuityHook(raw, event.headers?.["x-acuity-signature"] ?? "");
       return json(r.status, r.body);
     }
+    // The membership pages' own POSTs, sent from a page on another site: refused (see fromElsewhere).
+    if (method === "POST" && (route === "POST /api/gift/membership-visit" || route === "POST /api/gift/membership-checkout" || path.startsWith("/api/gift/member/")) && fromElsewhere(event)) {
+      console.warn("membership: a POST from a page on another site was refused", path);
+      return json(403, { error: "Something went wrong. Please try again, or call us on 0432 569 077." });
+    }
     if (route === "POST /api/gift/membership-visit") {
       if (!(await underLimit(visitorIp(event), 200, "join-visit"))) return json(429, { error: "Too many attempts." });
       const r = await saveJoinVisit(raw);
@@ -175,6 +180,9 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
     if (route === "GET /api/gift/membership-paid") {
       // The Join page asks every few seconds while Acuity's checkout is open.
       if (!(await underLimit(visitorIp(event), 1500, "membership-paid"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
+      // With an order number, each ask can be a look-up in Acuity (for a number that is nobody's, every time): far
+      // fewer of those. The Join page sends a number only once Acuity has confirmed an order, and then a few times.
+      if (query.get("o") && !(await underLimit(visitorIp(event), 60, "membership-paid-order"))) return json(429, { error: "Too many attempts. Please call us on 0432 569 077." });
       const r = await paidFor(query.get("p") ?? "", query.get("o") ?? "", query.get("since") ?? "", query.get("v") ?? "", query.get("sq") === "1");
       return json(r.status, r.body);
     }
@@ -201,9 +209,34 @@ export async function handler(event: HttpEvent, context: { invokedFunctionArn: s
 
 /* ───────────────────────────── buying ───────────────────────────── */
 
-/** The visitor: API Gateway sees them on the live domain; behind CloudFront (the preview) they are in CloudFront-Viewer-Address. */
-function visitorIp(event: HttpEvent): string {
-  const viaCloudFront = (event.requestContext?.domainName ?? "").endsWith(".amazonaws.com") && event.headers?.["cloudfront-viewer-address"];
+/**
+ * True for a POST that a page on another site made a visitor's browser send. A browser names the page's own site
+ * in Origin on every POST a script or a form makes; the site's own pages name this site (the address they called,
+ * or the site's own). No Origin at all: not a browser's page (Square's and Acuity's servers send none), so not this.
+ * Without this, any website could have its visitors' browsers ask for sign-in codes or payment pages here, each
+ * from the visitor's own address, so no limit per visitor would count them.
+ */
+export function fromElsewhere(event: HttpEvent): boolean {
+  const origin = event.headers?.origin ?? "";
+  if (!origin) return false;
+  if (origin === SITE()) return false;
+  try {
+    return new URL(origin).host !== (event.headers?.host ?? event.requestContext?.domainName ?? "");
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The visitor, for counting tries. API Gateway sees them itself on the live domain. A copy of the site
+ * whose own address is a CloudFront one (the preview) is reached through CloudFront, which names the
+ * visitor in CloudFront-Viewer-Address: only there is that header believed. The API's raw AWS address
+ * answers as well, and on it the header is whatever the caller sent, so believing it let a caller give
+ * a new "address" with every try and never reach a limit.
+ */
+export function visitorIp(event: HttpEvent): string {
+  const behindCloudFront = /^https:\/\/[\w.-]+\.cloudfront\.net$/.test(SITE());
+  const viaCloudFront = behindCloudFront && (event.requestContext?.domainName ?? "").endsWith(".amazonaws.com") && event.headers?.["cloudfront-viewer-address"];
   return viaCloudFront ? event.headers!["cloudfront-viewer-address"]!.replace(/:\d+$/, "") : event.requestContext?.http?.sourceIp ?? "";
 }
 

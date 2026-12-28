@@ -29,7 +29,8 @@ import { BOOKABLE } from "../../src/content/site";
 import * as M from "./membership";
 import * as Store from "./member-store";
 import type { Checkout, Member } from "./member-store";
-import { acuity, param, square, squareLocation } from "./services";
+import { acuity, square } from "./in-time";
+import { dropLock, param, squareLocation, takeLock } from "./services";
 
 type Result = M.Result;
 
@@ -132,6 +133,53 @@ const nextDue = (m: Pick<Member, "expiration" | "holdFrom" | "holdResume">) => {
   return due && m.holdFrom && m.holdResume && due >= m.holdFrom && due < m.holdResume ? m.holdResume : due;
 };
 
+/* ───────────────────────────── one at a time ───────────────────────────── */
+
+/** A turn: kept for a minute at most (a run that dies gives it back that way), and waited for 8 seconds (Square waits 10 for a webhook's answer). In one place so that the tests can shorten both. */
+export const TURN = { seconds: 60, waitMs: 8_000 };
+/** The member is another run's just now, and this run's work can wait for the next look. */
+class Kept extends Error {}
+/**
+ * One run at a time for one member. Square sends several webhooks for one payment within a second, and
+ * the Join page, the sweep or the member's own page can be at the same member in that moment. Side by
+ * side, each read the member as they were, so each made a code in Acuity for the same week and sent the
+ * same email. Now the second waits for the first, and whoever's turn it is reads the member again before
+ * doing anything (that is for the work given here to do).
+ *
+ * The turn not had within a few seconds (the run that has it is slow: Acuity or Square is):
+ *
+ *   "go ahead"   what a member asked for on their own page (a cancel, a hold) is done anyway, as it was
+ *                before this. Never a reason to fail them.
+ *   "leave it"   a look that comes round again (a webhook, the sweep, the morning check, a join's code and
+ *                emails) leaves the member to the run that has them: beside it, it would make the same code
+ *                and send the same email a second time. Square sends a webhook again when it is told so, and
+ *                the sweep reads a member whose payment is due at every run.
+ *
+ * If the lock itself can't be asked (its table), the work is done without it, either way.
+ */
+async function inTurn<T>(id: string, work: () => Promise<T>, without: "go ahead" | "leave it" = "go ahead"): Promise<T> {
+  const name = `member-${id}`;
+  const until = Date.now() + TURN.waitMs;
+  let mine = false, asked = true, took = 0;
+  try {
+    while (!(mine = await takeLock(name, TURN.seconds)) && Date.now() < until) await new Promise((done) => setTimeout(done, 150 + Math.random() * 150));
+    took = Date.now();
+  } catch (e) {
+    asked = false;
+    console.warn("member square: the turn couldn't be asked for, so this run went ahead without it", id, String((e as Error)?.message ?? e));
+  }
+  if (!mine && asked) {
+    if (without === "leave it") throw new Kept(`member ${id} is another run's just now`);
+    console.warn("member square: another run kept this member too long, so this one went ahead beside it", id);
+  }
+  try {
+    return await work();
+  } finally {
+    // Given back only while it is still this run's: kept past its minute it has run out, and may be the next run's by now.
+    if (mine && Date.now() - took < (TURN.seconds - 5) * 1000) await dropLock(name);
+  }
+}
+
 /* ───────────────────────────── the payment page ───────────────────────────── */
 
 /**
@@ -159,7 +207,20 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
   // Paid already (a second tap after coming back): nothing more to pay.
   if (had?.member) return M.ok({ paid: true });
   const key = hash([visit, plan.slug, variation, firstName, lastName, email, phone].join("|")).slice(0, 40);
+  // Asked for a page again in the same visit (the Join page offers that when a payment is slow to show): Square is
+  // asked first what it has for the pages this visit was given. One that is paid for, or that a weekly membership
+  // has begun on, is never followed by another page to pay. (If Square can't be asked, it goes on as before.)
+  if (had?.kind === "checkout") {
+    const run: Run = {};
+    const theirs = await settle(had, now, run).catch((e) => void console.warn("member square: Square couldn't be asked whether this visit has paid", String((e as Error)?.message ?? e)));
+    if (theirs || run.begun) return M.ok({ paid: true });
+  }
   if (had?.kind === "checkout" && had.key === key && had.url) return M.ok({ url: had.url });
+  // Each page of a visit is asked for under a key of its own. Square answers a key it has seen with the page it
+  // made then, even one since taken down (seen in its test mode, 28 December 2026: that page answered 404), so
+  // changing the details and changing them back would open a page that is gone.
+  const round = had?.kind === "checkout" ? Number(had.made) || 1 : 0;
+  const ask = round ? `${key}-${round}` : key;
 
   const location = await squareLocation();
   // Square finds or makes its customer by the phone number, and wants it as +61…; one it won't take is left for the buyer to type there.
@@ -167,7 +228,7 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
   // (seen on Square's own page, 27 December 2026: the name boxes are filled from buyer_address).
   // Paid, Square sends its page to /membership-paid (public/membership-paid.html), which hands over to the Join page.
   const body = (withPhone: boolean) => ({
-    idempotency_key: withPhone ? key : `${key}-p`,
+    idempotency_key: withPhone ? ask : `${ask}-p`,
     quick_pay: { name: squareNameOf(plan), price_money: { amount: Math.round(plan.weekly * 100), currency: "AUD" }, location_id: location },
     checkout_options: { subscription_plan_id: variation, redirect_url: `${M.SITE()}/membership-paid?plan=${plan.slug}&paid=${visit}`, ask_for_shipping_address: false, merchant_support_email: M.STUDIO },
     pre_populated_data: { buyer_email: email, ...(withPhone ? { buyer_phone_number: phone } : {}), buyer_address: { first_name: firstName, last_name: lastName } },
@@ -207,6 +268,7 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
     // short link's hop says it may not be framed.
     url: String(link.long_url || link.url),
     key,
+    made: round + 1,
     firstName,
     lastName,
     email,
@@ -222,9 +284,12 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
 
 /**
  * Square's customer behind a visit's payment pages: the one on a page's order or on its payment. Only if Square
- * names none there: whoever it has under the email or the phone number typed on the Join page.
+ * names none there: whoever it has under the email typed on the Join page and, for a page that is paid for, under
+ * the phone number typed there. Never by the phone number for a page nobody has paid: anyone can type someone
+ * else's number, and a visit that paid nothing would then be handed that person's new membership, with its own
+ * name and email on it (and so their sessions, and the pause and cancel of their payments).
  */
-async function customersOf(q: Checkout, orders: Record<string, any>[]): Promise<string[]> {
+async function customersOf(q: Checkout, orders: Record<string, any>[], paid: boolean): Promise<string[]> {
   const ids = new Set<string>();
   const add = (v: unknown) => void (typeof v === "string" && v && ids.add(v));
   for (const order of orders) {
@@ -240,7 +305,7 @@ async function customersOf(q: Checkout, orders: Record<string, any>[]): Promise<
       for (const c of (await square("customers/search", { limit: 10, query: { filter } })).customers ?? []) add(c.id);
     };
     await by({ email_address: { exact: q.email } });
-    if (/^\+\d{8,15}$/.test(q.phone)) await by({ phone_number: { exact: q.phone } });
+    if (paid && /^\+\d{8,15}$/.test(q.phone)) await by({ phone_number: { exact: q.phone } });
   }
   return [...ids];
 }
@@ -250,8 +315,12 @@ const numberOf = (id: string) => String((parseInt(hash(id).slice(0, 12), 16) % 9
 
 type Joining = Member & { told?: boolean; welcomed?: boolean; firstPaid?: string };
 
-/** What one run has read from Square already: a run that looks at many payment pages asks for the subscriptions once. */
-type Run = { subs?: { subs: Sub[]; all: boolean } };
+/**
+ * What one run has read from Square already: a run that looks at many payment pages asks for the subscriptions once.
+ * `begun`: what the last page looked at showed. It is paid for, or a weekly membership has begun on it (which
+ * can be a moment before its first payment shows): someone paid there, member yet or not.
+ */
+type Run = { subs?: { subs: Sub[]; all: boolean }; begun?: boolean };
 
 /**
  * A payment page that has been paid becomes a member, once, however often it is asked: the page
@@ -272,6 +341,7 @@ type Run = { subs?: { subs: Sub[]; all: boolean } };
  * and what was found is written to the log at each join.
  */
 async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joining | null> {
+  run.begun = false;
   if (q.member) return Store.getRow<Joining>(q.member);
   const plan = PLANS.find((p) => p.slug === q.plan);
   if (!plan) return null;
@@ -300,7 +370,7 @@ async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joi
     let by = "the page's order, kept on the subscription";
     // Square names no page on it. (One that names another visit's page is that visit's, and is never taken here.)
     if (!sub && (paid || !run.subs.all || recent.some((s) => !templatesOf(s).length))) {
-      const customers = await customersOf(q, paid ? [paid] : orders);
+      const customers = await customersOf(q, paid ? [paid] : orders, Boolean(paid));
       const theirs = !customers.length ? [] : (run.subs.all ? recent : (await subsOf(customers)).subs.filter(since).sort(newestFirst)).filter((s) => customers.includes(String(s.customer_id ?? "")) && !templatesOf(s).length);
       // Nobody's yet. Or, with nothing paid on this visit's own page, the one this same person became a member with
       // a moment ago (they paid in another tab): this visit is that membership's too, and has nothing more to pay.
@@ -310,6 +380,7 @@ async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joi
     const theirOwn = sub ? (owner.get(sub.id) as Joining | undefined) : undefined;
     if (theirOwn) m = theirOwn;
     else {
+      run.begun = Boolean(paid || sub);
       // The subscription is there and its first week isn't paid yet: Square charges the card a moment after making it.
       if (sub && !paid && !(await invoicePaid(sub))) sub = undefined;
       if (!sub) {
@@ -374,8 +445,31 @@ async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joi
   return m;
 }
 
-/** A new member's first code, their welcome and the studio's email: each once, in that order. */
-async function finishJoin(m: Joining, now = Date.now()) {
+/**
+ * A new member's first code, their welcome and the studio's email: each once, in that order. In turn (the
+ * Join page asking and Square's webhooks arrive together at a join), and from the member as they are by
+ * then: what an earlier run made or sent is seen, and not done again.
+ */
+async function finishJoin(m: Joining, now = Date.now()): Promise<boolean> {
+  try {
+    await inTurn(
+      m.id,
+      async () => {
+        Object.assign(m, await Store.getRow<Joining>(m.id));
+        await finishNow(m, now);
+      },
+      "leave it",
+    );
+    return true;
+  } catch (e) {
+    if (!(e instanceof Kept)) throw e;
+    // Another run is at this join's code and emails right now. What it leaves undone, the sweep does.
+    console.warn("member square: a join is being finished by another run, so this one left it", m.id);
+    return false;
+  }
+}
+
+async function finishNow(m: Joining, now: number) {
   const plan = M.planOf(m);
   if (!plan) return;
   if (!m.codeFor) {
@@ -478,9 +572,16 @@ export async function settleCheckouts(now = Date.now()): Promise<{ joined: numbe
   if (!squareOn()) return out;
   const hourly = Math.floor(now / (10 * MINUTE)) % 6 === 0;
   const run: Run = {};
+  const began = Date.now();
   for (const q of await Store.allCheckouts()) {
     const age = now - Date.parse(q.at);
     if (q.member || !(age < 2 * M.DAY) || (age > 2 * 60 * MINUTE && !hourly)) continue;
+    // Far more pages than people join with (somebody is making them): the rest wait for the next run, so the
+    // members whose weekly payment is due, below, are always read.
+    if (Date.now() - began > 2 * MINUTE) {
+      console.warn("member square: the sweep stopped looking at payment pages after two minutes");
+      break;
+    }
     try {
       if (await settle(q, now, run)) out.joined++;
     } catch (e) {
@@ -492,8 +593,7 @@ export async function settleCheckouts(now = Date.now()): Promise<{ joined: numbe
     if (m.billing !== "square" || m.status === "cancelled") continue;
     if (!m.welcomed || !m.told) {
       try {
-        await finishJoin(m, now);
-        out.finished++;
+        if (await finishJoin(m, now)) out.finished++;
       } catch (e) {
         console.error("member square: joining", m.id, e);
       }
@@ -507,8 +607,7 @@ export async function settleCheckouts(now = Date.now()): Promise<{ joined: numbe
     const noCode = M.isLive(m) && payDayOf(m.expiration) >= today && m.codeFor !== m.expiration;
     if (!dueNow && !noCode) continue;
     try {
-      await syncMember(m, now);
-      out.read++;
+      if (await syncMember(m, now)) out.read++;
     } catch (e) {
       console.error("member square: sweep member", m.id, e);
     }
@@ -549,9 +648,31 @@ type Counts = { renewed: number; stopped: number; ended: number; back: number; r
  * one), a new code for a week newly paid, a payment that didn't go through, an ending, and what was
  * promised and is now due (the cancel after the last payment of the minimum term; the note that a hold
  * is ending). Run by the morning check for every member and by a webhook for one.
+ * false: another run had the member the whole time this one waited, so nothing was read (see inTurn).
  */
-export async function syncMember(m: Member, now = Date.now(), found?: Counts): Promise<void> {
-  if (m.billing !== "square" || !m.subId) return;
+export async function syncMember(m: Member, now = Date.now(), found?: Counts): Promise<boolean> {
+  if (m.billing !== "square" || !m.subId) return true;
+  // In turn, and from the member as they are by then: an earlier run may just have counted this payment and made its code.
+  try {
+    await inTurn(
+      m.id,
+      async () => {
+        const row = await Store.getRow<Member>(m.id);
+        if (row?.billing === "square" && row.subId) await syncNow(row, now, found);
+      },
+      "leave it",
+    );
+    return true;
+  } catch (e) {
+    if (!(e instanceof Kept)) throw e;
+    // false: not read this time. Another run is reading them right now, and is slow at it.
+    console.warn("member square: a member is being read by another run, so this one left them", m.id);
+    return false;
+  }
+}
+
+async function syncNow(m: Member, now: number, found?: Counts): Promise<void> {
+  if (!m.subId) return;
   const sub = await readSub(m.subId);
   if (!sub?.id) throw new Error(`Square subscription ${m.subId} not found`);
   const today = M.perthDay(now);
@@ -580,7 +701,9 @@ export async function syncMember(m: Member, now = Date.now(), found?: Counts): P
     paid++;
     if (due && m.holdFrom && m.holdResume && due >= m.holdFrom && due < m.holdResume) chargedOnHold = due;
     // They asked to cancel, were told the day it ends, and a payment due on or after that day was taken.
-    if (due && m.status === "cancel-requested" && m.cancelEnds && due >= m.cancelEnds) chargedAfter = due;
+    // (Notice given before the term was finished: only a payment beyond the term's own. One of the term's, taken later
+    // than planned because a week went unpaid on the way, was owed.)
+    if (due && m.status === "cancel-requested" && m.cancelEnds && due >= m.cancelEnds && (!m.cancelAt || m.weeksPaid + paid > m.weeks)) chargedAfter = due;
     const next = due ? M.addDays(due, 7) : "";
     if (next && next > payDayOf(expiration)) expiration = `${next} 23:59`;
   }
@@ -618,8 +741,10 @@ export async function syncMember(m: Member, now = Date.now(), found?: Counts): P
       if (found) found.stopped++;
       await studioStopped(counted, "ended");
     }
-  } else if (m.status === "stopped" && !late) {
+  } else if (m.status === "stopped" && (!late || (Boolean(m.cancelRequestedAt) && weeksPaid >= m.weeks))) {
     // The payment has been made (or the studio started it again in Square). Notice they had given to cancel still stands.
+    // With that notice, the term's last payment now made is enough, whatever Square has invoiced since: the term is
+    // paid, so the cancel they were promised goes to Square (below) and nothing later is theirs to pay.
     status = m.cancelRequestedAt ? "cancel-requested" : "active";
     if (found) found.back++;
   } else if (late && (m.status === "active" || owing)) {
@@ -742,6 +867,36 @@ async function studioStopped(m: Member, why: "unpaid" | "ended") {
 }
 
 /**
+ * The morning check, before it looks for memberships with no member: the payment pages older than the two days
+ * the sweep looks at them. Square lets a page be paid for as long as it exists, so one left open and paid a week
+ * later was a weekly charge with no member. Each is looked at once a morning for as long as it is kept, and one
+ * still unpaid when it is about to be forgotten here is taken down in Square, so it can't be paid after that.
+ */
+async function oldPages(now: number) {
+  const run: Run = {};
+  const began = Date.now();
+  for (const q of await Store.allCheckouts()) {
+    if (q.member || now - Date.parse(q.at) < 2 * M.DAY) continue;
+    // Never so long that the look for memberships with no member, after this, isn't reached.
+    if (Date.now() - began > 90_000) {
+      console.warn("member square: the morning check stopped looking at old payment pages after 90 seconds");
+      break;
+    }
+    try {
+      if ((await settle(q, now, run)) || run.begun) continue;
+      // Forgotten here within two days (the table deletes late, never early), and nothing paid on it.
+      if (q.linkId && q.expires - Math.floor(now / 1000) < 2 * 86_400) {
+        await square(`online-checkout/payment-links/${encodeURIComponent(q.linkId)}`, undefined, "DELETE");
+        // No page any more: asked again in this visit, a new one is made.
+        await Store.updateRow(q.id, { linkId: "", url: "" });
+      }
+    } catch (e) {
+      console.error("member square: an old payment page", q.id, e);
+    }
+  }
+}
+
+/**
  * The morning check: a weekly membership in Square that no member here has. Someone is being charged
  * every week and has no member page, so someone has to look. Said once for each (an alarm), and only
  * while memberships are paid on Square.
@@ -750,6 +905,7 @@ export async function strays(now = Date.now(), found?: Counts): Promise<number> 
   if (!squareOn()) return 0;
   const ours = new Set(PLANS.map(variationOf).filter(Boolean));
   if (!ours.size) return 0;
+  await oldPages(now);
   const known = new Set((await Store.allMembers()).map((m) => m.subId).filter(Boolean));
   const location = await squareLocation();
   let cursor = "", n = 0;
@@ -797,20 +953,45 @@ export async function squareHook(raw: string, signature: string, now = Date.now(
   const subId = String(o.subscription?.id ?? o.invoice?.subscription_id ?? "");
   const customer = String(o.subscription?.customer_id ?? o.invoice?.primary_recipient?.customer_id ?? o.payment?.customer_id ?? "");
   if (!/^(invoice|subscription|payment)\./.test(type) || (!subId && !customer)) return M.ok({ note: `ignored: ${type.slice(0, 60)}` });
-  const theirs = (await Store.allMembers()).filter((m) => m.billing === "square" && m.status !== "cancelled" && (subId ? m.subId === subId : m.customerId === customer));
+  const everyone = await Store.allMembers();
+  const theirs = everyone.filter((m) => m.billing === "square" && m.status !== "cancelled" && (subId ? m.subId === subId : m.customerId === customer));
   if (!theirs.length) {
+    // A membership that has ended here: what Square still sends about it (its last invoice, its ending) is nobody's new payment.
+    if (subId && everyone.some((m) => m.subId === subId)) return M.ok({ note: "ended" });
     // Nobody's yet: the first payment of someone who hasn't come back to the Join page.
     let joined = 0;
     if (type.startsWith("subscription.") || type.startsWith("invoice.")) {
       const run: Run = {};
-      for (const q of await Store.allCheckouts()) {
-        if (q.member || !(now - Date.parse(q.at) < 2 * M.DAY)) continue;
-        if (await settle(q, now, run)) joined++;
+      const waiting = (await Store.allCheckouts()).filter((q) => !q.member);
+      const old = (q: Checkout) => !(now - Date.parse(q.at) < 2 * M.DAY);
+      // A payment page left open and paid days later (Square lets a page be paid for as long as it exists): looked
+      // at when this subscription keeps it as its order. Square is asked for that only if there is such an old page.
+      const kept = subId && waiting.some(old) ? templatesOf((await readSub(subId).catch(() => undefined)) ?? { id: subId }) : [];
+      const named = (q: Checkout) => [q.orderId, ...(q.orders ?? [])].some((id) => kept.includes(id));
+      const began = Date.now();
+      let failed: unknown;
+      // The page this subscription keeps first (however old), then every page of the last two days, as before.
+      for (const q of [...waiting.filter(named), ...waiting.filter((q) => !named(q) && !old(q))]) {
+        // Square waits ten seconds for its answer. Pages not reached by then are the sweep's, within ten minutes.
+        if (Date.now() - began > 8_000) break;
+        try {
+          if (await settle(q, now, run)) joined++;
+        } catch (e) {
+          // One page that can't be read doesn't keep the pages after it from being looked at.
+          failed ??= e;
+          console.warn("member square: a payment page couldn't be looked at for a webhook", q.id, String((e as Error)?.message ?? e));
+        }
       }
+      // Nobody joined and a page couldn't be read: a failure, as before (answered 500, so Square sends this again).
+      if (failed && !joined) throw failed;
     }
     return M.ok({ note: joined ? "member" : "no member" });
   }
-  for (const m of theirs) await syncMember(m, now);
+  let left = 0;
+  for (const m of theirs) if (!(await syncMember(m, now))) left++;
+  // A member another run is reading, and slowly: not read here. Square sends a webhook again that isn't answered
+  // with a 2xx (a minute on at the soonest; seen in its documents), and by then that run is done.
+  if (left) return M.bad(409, "This member is being read by another run. Send this again.");
   return M.ok({ note: "read again", members: theirs.length });
 }
 
@@ -830,7 +1011,13 @@ async function dropPause(m: Member) {
     if (!pause && !resume) return;
   }
   const drop = (id: string) => square(`subscriptions/${encodeURIComponent(m.subId!)}/actions/${encodeURIComponent(id)}`, undefined, "DELETE");
-  if (pause) await drop(pause);
+  // Gone from Square already (taken off there, or by an earlier try here whose answer never arrived): the same result.
+  // (Both callers take off a hold that hasn't started, so one Square doesn't have is one that isn't booked.)
+  if (pause)
+    await drop(pause).catch((e) => {
+      if (!/^Square 404\b/.test(String((e as Error)?.message))) throw e;
+      console.warn("member square: the pause of a hold was already gone from Square", m.id);
+    });
   // With the pause gone there is nothing to start again from: if this one is already gone too, that is the same result.
   if (resume)
     await drop(resume).catch((e) => {
@@ -845,6 +1032,16 @@ async function dropPause(m: Member) {
  * of the last one) tells Square once the last is taken. A call that fails is made again by the morning check.
  */
 export async function memberCancel(m: Member, email: string, now = Date.now()): Promise<Result> {
+  // In turn (see inTurn), and as the member is by then. Asked twice at once (two tabs): the second finds it done, and is answered as the route answers that.
+  return inTurn(m.id, async () => {
+    const row = (await Store.getRow<Member>(m.id)) ?? m;
+    if (row.status === "cancel-requested") return M.ok(await M.memberView(email));
+    if (row.status !== "active") return M.bad(400, "This membership has already ended.");
+    return cancelNow(row, email, now);
+  });
+}
+
+async function cancelNow(m: Member, email: string, now: number): Promise<Result> {
   const today = M.perthDay(now), at = iso(now);
   const plan = M.planOf(m);
   const name = M.nameOf(m);
@@ -945,6 +1142,11 @@ export async function memberCancel(m: Member, email: string, now = Date.now()): 
  * day it ends.
  */
 export async function memberHold(m: Member, email: string, b: Record<string, unknown>, now = Date.now()): Promise<Result> {
+  // In turn, and as the member is by then: asked twice at once, the second is told the hold is already theirs, and Square is asked once.
+  return inTurn(m.id, async () => holdNow((await Store.getRow<Member>(m.id)) ?? m, email, b, now));
+}
+
+async function holdNow(m: Member, email: string, b: Record<string, unknown>, now: number): Promise<Result> {
   if (m.status !== "active") return M.bad(400, m.status === "cancel-requested" ? "This membership is being cancelled, so it can’t go on hold." : "This membership isn’t running, so it can’t go on hold.");
   if (m.holdFrom) return M.bad(400, "Each membership includes one hold, and this one already has it.");
   const today = M.perthDay(now);
@@ -1017,6 +1219,10 @@ export async function memberHold(m: Member, email: string, b: Record<string, unk
 
 /** POST /api/gift/member/hold-cancel, for one of these members: the pause is taken off Square, and the hold isn't used up. */
 export async function memberHoldCancel(m: Member, email: string, now = Date.now()): Promise<Result> {
+  return inTurn(m.id, async () => holdCancelNow((await Store.getRow<Member>(m.id)) ?? m, email, now));
+}
+
+async function holdCancelNow(m: Member, email: string, now: number): Promise<Result> {
   if (!m.holdFrom) return M.ok(await M.memberView(email));
   if (M.perthDay(now) >= m.holdFrom) return M.bad(400, "Your hold has already started. To change it, please call us on 0432 569 077.");
   try {

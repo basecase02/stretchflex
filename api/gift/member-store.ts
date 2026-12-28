@@ -109,6 +109,8 @@ export type Checkout = {
   url: string;
   /** What the link was made from: asked again with the same details, the same link is given. */
   key: string;
+  /** How many payment pages Square has been asked for in this visit: each is asked for under a key of its own. */
+  made?: number;
   firstName: string;
   lastName: string;
   email: string;

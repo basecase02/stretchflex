@@ -1,0 +1,31 @@
+// Square and Acuity, as ./services.ts calls them, with a time limit. For the membership code only
+// (./membership.ts, ./member-square.ts): every other caller uses ./services.ts as it always has.
+//
+// ./services.ts waits for an answer for as long as it takes. A call that never answers kept its run of this
+// server going until the server's own limit, five minutes, while the visitor had been told "try again"
+// after thirty seconds and had tried again. The account runs a small number of servers at once, and the
+// site's pages are served by them too, so a Square or Acuity that hangs could have taken the whole site
+// down with it.
+//
+// A call that only reads is given up after 12 seconds; one that changes something (a booking, a code, a
+// pause, a cancel) after 30, which is as long as any visitor is kept waiting anyway: no answer a visitor
+// would have seen is lost. Given up, it is an error like any other from Square or Acuity, and is handled
+// where those already are. (The call itself isn't stopped, only no longer waited for.)
+import { acuity as askAcuity, square as askSquare } from "./services";
+
+export const READ_MS = 12_000, WRITE_MS = 30_000;
+
+export function inTime<T>(work: Promise<T>, who: string, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, no) => {
+    timer = setTimeout(() => no(Object.assign(new Error(`${who} didn't answer in ${Math.round(ms / 1000)} seconds`), { status: 504 })), ms);
+  });
+  // Whatever the call brings after it was given up is nobody's to handle (an answer, or an error nobody is waiting for).
+  work.catch(() => {});
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/** Square: a GET or a search only reads. */
+export const square: typeof askSquare = (path, body, method) => inTime(askSquare(path, body, method), "Square", (!body && !method) || /\/search$/.test(path) ? READ_MS : WRITE_MS);
+/** Acuity: a call with nothing to send only reads. */
+export const acuity: typeof askAcuity = (path, init) => inTime(askAcuity(path, init), "Acuity", init ? WRITE_MS : READ_MS);
