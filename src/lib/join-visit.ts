@@ -2,11 +2,13 @@
  * One visit to the Join page, for the studio's Members page (saveJoinVisit in
  * api/gift/membership.ts): which membership, how far it got, and the name, phone
  * and email typed on the way, as the booking page saves them
- * (src/lib/booking-visit.ts), and the answer to the gender question. Kept for this
+ * (src/lib/booking-visit.ts), the answer to the gender question, and the tag of the link
+ * they came in by (src/lib/source.ts). Kept for this
  * tab, so a reload carries on with the same visit and the typed details.
  */
 import type { Details } from "@/lib/booking-visit";
 import { giveBookingPageGender, isGender } from "@/lib/gender-answer";
+import { currentTag } from "@/lib/source";
 
 /** What the details step asks: name, phone and email, and the studio's gender question ("" until answered). */
 export type Joiner = Details & { gender: string };
@@ -75,7 +77,7 @@ export function saveJoin(plan: string, step: number, details?: Joiner) {
   keep(visit);
   last = Math.max(last + 1, Date.now());
   const typed = visit.step >= JOIN_STEP.details ? visit : { ...visit, ...NONE };
-  post({ ...typed, n: last, device: window.matchMedia("(max-width: 700px)").matches ? "phone" : "computer" });
+  post({ ...typed, ...currentTag(), n: last, device: window.matchMedia("(max-width: 700px)").matches ? "phone" : "computer" });
 }
 
 /** It was paid for. `order`: Acuity's order id, or "page". The next join in this tab is a new visit. */

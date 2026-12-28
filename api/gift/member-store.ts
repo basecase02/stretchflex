@@ -219,6 +219,9 @@ export type JoinVisit = {
   email?: string;
   /** One of GENDERS (src/lib/session-questions.ts), or "". */
   gender?: string;
+  /** The tag of the link they came in by (?source=instagram&campaign=…, src/lib/source.ts). */
+  source?: string;
+  campaign?: string;
   /** The page's count of what it has sent: the latest wins. */
   n?: number;
   /** The Acuity order that paid, or "page" when the page heard it from the server. */
@@ -238,16 +241,18 @@ export const allJoins = () => allOf<JoinVisit>("join");
 export const allCheckouts = () => allOf<Checkout>("checkout");
 
 /** Saves a visit as the page has it now. The page sends the whole visit each time, so only the latest (`n`) is kept: a late or repeated request changes nothing. */
-export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "firstName" | "lastName" | "phone" | "email" | "gender" | "updatedAt" | "expires">, n: number): Promise<boolean> {
+export async function saveJoin(id: string, v: Pick<JoinVisit, "plan" | "step" | "device" | "firstName" | "lastName" | "phone" | "email" | "gender" | "updatedAt" | "expires" | "source" | "campaign">, n: number): Promise<boolean> {
+  // The tag of the link they came in by: once a visit has one it keeps it.
+  const tag: { set: string; names: Record<string, string>; values: Record<string, string> } = v.source ? { set: ", #so = :so, #ca = :ca", names: { "#so": "source", "#ca": "campaign" }, values: { ":so": v.source, ":ca": v.campaign ?? "" } } : { set: "", names: {}, values: {} };
   try {
     await db.send(
       new UpdateCommand({
         TableName: TABLE(),
         Key: { id },
-        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #fn = :fn, #ln = :ln, #ph = :ph, #em = :em, #g = :g, #u = :u, #e = :e, #n = :n, #b = if_not_exists(#b, :u)",
+        UpdateExpression: "SET #k = :k, #p = :p, #s = :s, #d = :d, #fn = :fn, #ln = :ln, #ph = :ph, #em = :em, #g = :g, #u = :u, #e = :e, #n = :n, #b = if_not_exists(#b, :u)" + tag.set,
         ConditionExpression: "attribute_not_exists(#n) OR #n < :n",
-        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#fn": "firstName", "#ln": "lastName", "#ph": "phone", "#em": "email", "#g": "gender", "#u": "updatedAt", "#e": "expires", "#n": "n", "#b": "startedAt" },
-        ExpressionAttributeValues: { ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":fn": v.firstName ?? "", ":ln": v.lastName ?? "", ":ph": v.phone ?? "", ":em": v.email ?? "", ":g": v.gender ?? "", ":u": v.updatedAt, ":e": v.expires, ":n": n },
+        ExpressionAttributeNames: { "#k": "kind", "#p": "plan", "#s": "step", "#d": "device", "#fn": "firstName", "#ln": "lastName", "#ph": "phone", "#em": "email", "#g": "gender", "#u": "updatedAt", "#e": "expires", "#n": "n", "#b": "startedAt", ...tag.names },
+        ExpressionAttributeValues: { ...tag.values, ":k": "join", ":p": v.plan, ":s": v.step, ":d": v.device, ":fn": v.firstName ?? "", ":ln": v.lastName ?? "", ":ph": v.phone ?? "", ":em": v.email ?? "", ":g": v.gender ?? "", ":u": v.updatedAt, ":e": v.expires, ":n": n },
       }),
     );
     return true;

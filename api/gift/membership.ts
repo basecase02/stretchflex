@@ -30,6 +30,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { MEMBER_PAGE, PLANS, factsOf, type Plan } from "../../src/content/memberships";
 import { BOOKABLE } from "../../src/content/site";
 import { GENDERS, STRETCH_TYPES } from "../../src/lib/session-questions";
+import { isTestTag, tidyTag } from "../../src/lib/source-tag";
 import { therapistFor } from "../../src/lib/therapist";
 import { saveGender } from "./answers";
 import { letter, type Letter } from "./member-emails";
@@ -1440,7 +1441,7 @@ const QUIET_MINUTES = 30;
 
 /**
  * POST /api/gift/membership-visit, from the Join page:
- *   { id, n, plan, step, device, firstName, lastName, phone, email, gender }  the visit as it is now: how far it got and what is typed (the latest `n` wins)
+ *   { id, n, plan, step, device, firstName, lastName, phone, email, gender, source?, campaign? }  the visit as it is now: how far it got and what is typed (the latest `n` wins)
  *   { id, joined }                                                     it was paid for: Acuity's order id, or "page"
  * Nothing is read back here: the studio sees the list on its Members page, behind its sign-in.
  */
@@ -1460,6 +1461,7 @@ export async function saveJoinVisit(raw: string): Promise<Result> {
   if (!plan || !JOIN_STEPS.some((s) => s.step === step) || !Number.isSafeInteger(n) || n < 1) return bad(400, "Bad request");
   // Details are asked at step 2: nothing typed is kept from a visit that never got there.
   const typed = (v: unknown, max: number) => (step >= 2 ? text(v, max) : "");
+  const source = tidyTag(input.source);
   await Store.saveJoin(
     `j#${id}`,
     {
@@ -1472,6 +1474,7 @@ export async function saveJoinVisit(raw: string): Promise<Result> {
       email: typed(input.email, 120),
       // Only one of the studio's own answers is kept.
       gender: step >= 2 && isGender(input.gender) ? input.gender : "",
+      ...(source ? { source, campaign: tidyTag(input.campaign) } : {}),
       updatedAt: now,
       expires: seconds() + VISIT_DAYS * 86_400,
     },
@@ -1495,6 +1498,23 @@ export const contactedLead = (id: string, undo: boolean) => (isVisitId(id) ? Sto
 /** Deletes a visit and the details typed in it, for good. */
 export const removeLead = (id: string) => (isVisitId(id) ? Store.removeJoin(id) : Promise.resolve(false));
 
+type Joined = Pick<Member, "email" | "phone" | "plan" | "status" | "joinedAt">;
+const joinedOn = (r: Store.JoinVisit, members: Joined[]) =>
+  Boolean(r.joined) ||
+  members.some((m) => {
+    const gap = Date.parse(m.joinedAt) - Date.parse(r.updatedAt);
+    return m.plan === r.plan && samePerson(m, r) && gap >= -10 * 60_000 && gap <= 60 * 60_000;
+  });
+
+/** Visits to the Join page for the Sources page (./unfinished-report.ts), with the tag of the link they came in by. Joined: the first week's price. Tests are left out. */
+export async function joinSources(days: number, now = Date.now(), members: Joined[] = []) {
+  const rows = (await Store.allJoins()).filter((r) => Number(r.expires) * 1000 > now && !isTest(r) && !isTestTag(r) && Date.parse(r.updatedAt) >= now - days * DAY);
+  return rows.map((r) => {
+    const booked = joinedOn(r, members);
+    return { source: r.source ?? "", campaign: r.campaign ?? "", details: booked || Boolean(r.firstName || r.lastName || r.email || r.phone), booked, taken: booked ? (PLANS.find((p) => p.slug === r.plan)?.weekly ?? 0) : 0 };
+  });
+}
+
 /**
  * The numbers for the Members page: visits, where they stopped, by membership, by device and over
  * time (shaped as the bookings report), and the people who typed their details and left
@@ -1510,12 +1530,7 @@ export async function joinReport(days: number, now = Date.now(), members: Pick<M
   const rows = (await Store.allJoins()).filter((r) => Number(r.expires) * 1000 > now && (withTests || !isTest(r))).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const quiet = (r: Store.JoinVisit) => now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000;
   // Joined on this visit: the page said so, or a member with their email or phone joined that membership just then (the page's message never came).
-  const done = (r: Store.JoinVisit) =>
-    Boolean(r.joined) ||
-    members.some((m) => {
-      const gap = Date.parse(m.joinedAt) - Date.parse(r.updatedAt);
-      return m.plan === r.plan && samePerson(m, r) && gap >= -10 * 60_000 && gap <= 60 * 60_000;
-    });
+  const done = (r: Store.JoinVisit) => joinedOn(r, members);
   const memberNow = (r: Store.JoinVisit) => members.some((m) => (m.status === "active" || m.status === "cancel-requested") && samePerson(m, r));
 
   // Memberships paid on Square: the visits that went as far as Square's payment page (read only when that is on).

@@ -363,16 +363,17 @@ export async function madeKnown(): Promise<Map<string, string>> {
 }
 
 /** Arrivals by tagged links, a row a day per tag (./arrivals.ts). */
-export type Arrival = { day: string; source: string; campaign: string; count: number; phone?: number; computer?: number };
+/** `at:<page>`: how many of them opened that page (from 28 December 2026). */
+export type Arrival = { day: string; source: string; campaign: string; count: number; phone?: number; computer?: number; [page: `at:${string}`]: number };
 
 /** One more arrival by a tagged link on this Perth day. */
-export async function countArrival(a: { day: string; source: string; campaign: string; device: "phone" | "computer"; expires: number }) {
+export async function countArrival(a: { day: string; source: string; campaign: string; page: string; device: "phone" | "computer"; expires: number }) {
   await db.send(
     new UpdateCommand({
       TableName: env("UNFINISHED_TABLE"),
       Key: { id: `arrive#${a.day}#${a.source}#${a.campaign}` },
-      UpdateExpression: "ADD #c :one, #d :one SET #day = :day, #s = :s, #k = :k, #e = if_not_exists(#e, :e)",
-      ExpressionAttributeNames: { "#c": "count", "#d": a.device, "#day": "day", "#s": "source", "#k": "campaign", "#e": "expires" },
+      UpdateExpression: "ADD #c :one, #d :one, #p :one SET #day = :day, #s = :s, #k = :k, #e = if_not_exists(#e, :e)",
+      ExpressionAttributeNames: { "#c": "count", "#d": a.device, "#p": `at:${a.page}`, "#day": "day", "#s": "source", "#k": "campaign", "#e": "expires" },
       ExpressionAttributeValues: { ":one": 1, ":day": a.day, ":s": a.source, ":k": a.campaign, ":e": a.expires },
     }),
   );

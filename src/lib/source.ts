@@ -3,10 +3,10 @@
  *
  * - Remembered for 30 days in this browser, so someone who taps an Instagram ad today and comes
  *   back tomorrow to book still counts as Instagram. A later tagged link takes over.
- * - Each arrival by a tagged link is counted once a day for the studio's page (POST
+ * - Each arrival by a tagged link is counted once a day per link (the tag and the page it opens) for the studio's page (POST
  *   /api/gift/arrival, api/gift/arrivals.ts), whether or not they go on to book.
- * - Booking visits carry it (src/lib/booking-visit.ts), so the studio sees which bookings each
- *   platform brought.
+ * - Booking visits (src/lib/booking-visit.ts) and visits to the Join page (src/lib/join-visit.ts)
+ *   carry it, so the studio sees which bookings and memberships each platform brought.
  *
  * Only the tag is kept: nothing about the person. Link previews (Facebook's, LinkedIn's) and other
  * robots aren't counted.
@@ -36,7 +36,13 @@ export function currentTag(): SourceTag | null {
   }
 }
 
-/** On each page load: a tagged link's tag is kept, and the arrival counted (once a day per tag). Never gets in the way: a failure is ignored. */
+/** The page the link opened, as the studio's link maker writes it: /membership, /book-your-session?session=revive-stretch. */
+const landing = () => {
+  const session = new URLSearchParams(window.location.search).get("session");
+  return `${window.location.pathname.replace(/\/+$/, "") || "/"}${session ? `?session=${session}` : ""}`;
+};
+
+/** On each page load: a tagged link's tag is kept, and the arrival counted (once a day per link). Never gets in the way: a failure is ignored. */
 export function noteArrival() {
   try {
     const tag = tagFrom(window.location.search);
@@ -44,11 +50,12 @@ export function noteArrival() {
     localStorage.setItem(KEY, JSON.stringify({ ...tag, at: Date.now() } satisfies Kept));
     if (ROBOT.test(navigator.userAgent)) return;
     const day = perthDay();
-    const mark = `${day} ${tag.source} ${tag.campaign}`;
+    const page = landing();
+    const mark = `${day} ${tag.source} ${tag.campaign} ${page}`;
     const counted = (JSON.parse(localStorage.getItem(COUNTED_KEY) ?? "[]") as string[]).filter((m) => m.startsWith(`${day} `));
     if (counted.includes(mark)) return;
     localStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, mark]));
-    const body = JSON.stringify({ ...tag, device: window.matchMedia("(max-width: 700px)").matches ? "phone" : "computer" });
+    const body = JSON.stringify({ ...tag, page, device: window.matchMedia("(max-width: 700px)").matches ? "phone" : "computer" });
     if (navigator.sendBeacon?.("/api/gift/arrival", body)) return;
     fetch("/api/gift/arrival", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});
   } catch {}

@@ -225,22 +225,43 @@ export function bookingList(appointments: Appointment[], made: MadeBy, visits: U
 
 /* ───────────────────────────── sources ───────────────────────────── */
 
-/** One tag's numbers (one campaign of a source, or all of them). */
-export type SourceRow = { source: string; campaign: string; arrivals: number; phone: number; computer: number; visits: number; details: number; booked: number; taken: number };
+/** The pages a tagged link can open on, for the link maker and the Sources table. */
+export const LINK_PAGES: [string, string][] = [
+  ["/", "Home page"],
+  ["/book-your-session", "Booking page: choose a session"],
+  ...BOOKABLE.filter((s) => s.acuityId).map((s): [string, string] => [`/book-your-session?session=${s.id}`, `Book: ${s.name}`]),
+  ["/first-time-visitors/intro-offer", "$45 intro offer"],
+  ["/first-time-visitors", "First time visitors"],
+  ["/our-packages", "All sessions and prices"],
+  ["/membership", "Memberships"],
+  ["/gift-certificates", "Gift certificates"],
+];
+const PAGE_NAMES = new Map([...LINK_PAGES, ["/membership/join", "Join a membership"], ["other", "Another page"]]);
+/** The page a tagged link opened, as it is counted: one the studio links to, or "other". */
+export const linkPage = (page: unknown) => (typeof page === "string" && PAGE_NAMES.has(page) ? page : "other");
+/** "Memberships", or with how many opened each when there are several: "Home page (3), Memberships (2)". */
+export const pagesOf = (r: SourceRow) => {
+  const all = Object.entries(r.pages).sort((a, b) => b[1] - a[1]);
+  return all.map(([page, n]) => `${PAGE_NAMES.get(page) ?? "Another page"}${all.length > 1 ? ` (${n})` : ""}`).join(", ");
+};
+
+/** One tag's numbers (one campaign of a source, or all of them). `pages`: how many opened each page. */
+export type SourceRow = { source: string; campaign: string; arrivals: number; phone: number; computer: number; visits: number; details: number; booked: number; taken: number; pages: Record<string, number> };
+/** A visit to the Join page (joinSources in ./membership.ts). */
+export type JoinSource = { source: string; campaign: string; details: boolean; booked: boolean; taken: number };
 export type SourceGroup = SourceRow & { campaigns: SourceRow[] };
 
 /**
  * Where visitors came from, by the tag on the link they followed (src/lib/source.ts): for each source
  * (and each campaign under it), how many arrived on the site, started booking (opened the booking
- * page and chose a time), gave their details, booked on that visit, and what was paid for those
- * bookings in Acuity. Visits without a tag are one row of their own; their arrivals aren't counted.
+ * page's times, or the page to join a membership), gave their details, booked or joined on that
+ * visit, and what was paid for it. Counted at once, also while they are still on the page. Visits without a tag are one row of their own; their arrivals aren't counted.
  */
-export function sourceReport(all: Unfinished[], arrivals: Arrival[], now: number, days: number, appointments: Appointment[] = [], made: MadeBy = new Map()) {
+export function sourceReport(all: Unfinished[], arrivals: Arrival[], now: number, days: number, appointments: Appointment[] = [], made: MadeBy = new Map(), joins: JoinSource[] = []) {
   const since = now - days * 864e5;
   const fromDay = new Date(since).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
   const done = doneWith(appointments, made);
-  const quiet = (r: Unfinished) => now - Date.parse(r.updatedAt) >= QUIET_MINUTES * 60_000;
-  const visits = all.filter((r) => Number(r.expires) * 1000 > now && !isTest(r) && Date.parse(r.updatedAt) >= since && (done(r) || quiet(r)));
+  const visits = all.filter((r) => Number(r.expires) * 1000 > now && !isTest(r) && Date.parse(r.updatedAt) >= since);
   const gave = (r: Unfinished) => done(r) || shownStep(r) >= 5 || Boolean(nameOf(r) || r.email || r.phone);
   /** What was paid in Acuity for the booking made on this visit ($0 for a gift or package code). */
   const paid = (r: Unfinished) => {
@@ -248,10 +269,11 @@ export function sourceReport(all: Unfinished[], arrivals: Arrival[], now: number
     return a && !a.canceled ? Number(a.amountPaid ?? 0) || 0 : 0;
   };
 
+  const none = () => ({ arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0, pages: {} });
   const rows = new Map<string, SourceRow>();
   const row = (source: string, campaign: string) => {
     const key = `${source}\t${campaign}`;
-    if (!rows.has(key)) rows.set(key, { source, campaign, arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0 });
+    if (!rows.has(key)) rows.set(key, { source, campaign, ...none() });
     return rows.get(key)!;
   };
   for (const a of arrivals) {
@@ -260,6 +282,7 @@ export function sourceReport(all: Unfinished[], arrivals: Arrival[], now: number
     r.arrivals += Number(a.count) || 0;
     r.phone += Number(a.phone) || 0;
     r.computer += Number(a.computer) || 0;
+    for (const [k, n] of Object.entries(a)) if (k.startsWith("at:")) r.pages[k.slice(3)] = (r.pages[k.slice(3)] ?? 0) + (Number(n) || 0);
   }
   for (const v of visits) {
     const r = row(v.source ?? "", v.source ? (v.campaign ?? "") : "");
@@ -267,20 +290,27 @@ export function sourceReport(all: Unfinished[], arrivals: Arrival[], now: number
     if (gave(v)) r.details++;
     if (done(v)) (r.booked++, (r.taken += paid(v)));
   }
+  for (const j of joins) {
+    const r = row(j.source, j.source ? j.campaign : "");
+    r.visits++;
+    if (j.details) r.details++;
+    if (j.booked) (r.booked++, (r.taken += j.taken));
+  }
 
   const add = (a: SourceRow, b: SourceRow): SourceRow => ({
     ...a, arrivals: a.arrivals + b.arrivals, phone: a.phone + b.phone, computer: a.computer + b.computer,
     visits: a.visits + b.visits, details: a.details + b.details, booked: a.booked + b.booked, taken: a.taken + b.taken,
+    pages: Object.fromEntries([...new Set([...Object.keys(a.pages), ...Object.keys(b.pages)])].map((k) => [k, (a.pages[k] ?? 0) + (b.pages[k] ?? 0)])),
   });
   const most = (x: SourceRow, y: SourceRow) => y.arrivals - x.arrivals || y.visits - x.visits || x.campaign.localeCompare(y.campaign);
   const groups: SourceGroup[] = [...new Set([...rows.values()].map((r) => r.source))].map((source) => {
     const campaigns = [...rows.values()].filter((r) => r.source === source).sort(most);
-    const total = campaigns.reduce(add, { source, campaign: "", arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0 });
+    const total = campaigns.reduce(add, { source, campaign: "", ...none() });
     // Campaigns are shown under a source only when it has some.
     return { ...total, campaigns: campaigns.some((c) => c.campaign) ? campaigns : [] };
   });
   const tagged = groups.filter((g) => g.source).sort(most);
-  const untagged = groups.find((g) => !g.source) ?? { source: "", campaign: "", arrivals: 0, phone: 0, computer: 0, visits: 0, details: 0, booked: 0, taken: 0, campaigns: [] };
+  const untagged = groups.find((g) => !g.source) ?? { source: "", campaign: "", ...none(), campaigns: [] };
   const sum = (key: "arrivals" | "booked" | "taken") => tagged.reduce((n, g) => n + g[key], 0);
   return { tagged, untagged, arrivals: sum("arrivals"), booked: sum("booked"), taken: sum("taken") };
 }
@@ -327,9 +357,9 @@ const cell = (v: string | number) => {
 
 /** The Sources page as a CSV file: a row for each source, then one for each of its campaigns, and the visits without a tag. */
 export function sourcesSheet(r: Sources, acuityDown = false) {
-  const lines: (string | number)[][] = [["Source", "Campaign", "Arrived", "On phones", "On computers", "Started booking", "Gave details", "Booked", "Taken ($)", "Booked per arrival"]];
+  const lines: (string | number)[][] = [["Source", "Campaign", "Page the link opened", "Arrived", "On phones", "On computers", "Started booking", "Gave details", "Booked", "Taken ($)", "Booked per arrival"]];
   const line = (g: SourceRow, campaign: string) =>
-    lines.push([g.source ? tagName(g.source) : "No tag", campaign, ...(g.source ? [g.arrivals, g.phone, g.computer] : ["", "", ""]), g.visits, g.details, g.booked, g.taken.toFixed(2), g.source && g.arrivals ? `${Math.round((g.booked / g.arrivals) * 100)}%` : ""]);
+    lines.push([g.source ? tagName(g.source) : "No tag", campaign, pagesOf(g), ...(g.source ? [g.arrivals, g.phone, g.computer] : ["", "", ""]), g.visits, g.details, g.booked, g.taken.toFixed(2), g.source && g.arrivals ? `${Math.round((g.booked / g.arrivals) * 100)}%` : ""]);
   for (const g of r.tagged) {
     line(g, g.campaigns.length ? "All campaigns" : "");
     for (const c of g.campaigns) line(c, c.campaign || "No campaign");
