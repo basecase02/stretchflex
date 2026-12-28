@@ -124,6 +124,8 @@ export type Checkout = {
   member?: string;
   /** Paid, with no subscription in Square ten minutes on: said once (an alarm), not at every look. */
   warned?: boolean;
+  /** Not paid, and a membership with no member is under the same phone number: said once. */
+  phoneTold?: boolean;
   expires: number;
 };
 

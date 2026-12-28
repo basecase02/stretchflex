@@ -29,8 +29,8 @@ import { BOOKABLE } from "../../src/content/site";
 import * as M from "./membership";
 import * as Store from "./member-store";
 import type { Checkout, Member } from "./member-store";
-import { acuity, square } from "./in-time";
-import { dropLock, param, squareLocation, takeLock } from "./services";
+import { acuity, square, squareLocation } from "./in-time";
+import { dropLock, param, takeLock } from "./services";
 
 type Result = M.Result;
 
@@ -135,8 +135,12 @@ const nextDue = (m: Pick<Member, "expiration" | "holdFrom" | "holdResume">) => {
 
 /* ───────────────────────────── one at a time ───────────────────────────── */
 
-/** A turn: kept for a minute at most (a run that dies gives it back that way), and waited for 8 seconds (Square waits 10 for a webhook's answer). In one place so that the tests can shorten both. */
-export const TURN = { seconds: 60, waitMs: 8_000 };
+/**
+ * A turn: kept for five and a half minutes at most, longer than a run can live (300 seconds), so a slow run is never
+ * overtaken and one that died gives it back; and waited for 8 seconds (Square waits 10 for a webhook's answer).
+ * In one place so that the tests can shorten both.
+ */
+export const TURN = { seconds: 330, waitMs: 8_000 };
 /** The member is another run's just now, and this run's work can wait for the next look. */
 class Kept extends Error {}
 /**
@@ -162,8 +166,8 @@ async function inTurn<T>(id: string, work: () => Promise<T>, without: "go ahead"
   const until = Date.now() + TURN.waitMs;
   let mine = false, asked = true, took = 0;
   try {
-    while (!(mine = await takeLock(name, TURN.seconds)) && Date.now() < until) await new Promise((done) => setTimeout(done, 150 + Math.random() * 150));
-    took = Date.now();
+    // (Counted from before the ask, as the lock itself is.)
+    while (((took = Date.now()), !(mine = await takeLock(name, TURN.seconds))) && Date.now() < until) await new Promise((done) => setTimeout(done, 150 + Math.random() * 150));
   } catch (e) {
     asked = false;
     console.warn("member square: the turn couldn't be asked for, so this run went ahead without it", id, String((e as Error)?.message ?? e));
@@ -175,7 +179,7 @@ async function inTurn<T>(id: string, work: () => Promise<T>, without: "go ahead"
   try {
     return await work();
   } finally {
-    // Given back only while it is still this run's: kept past its minute it has run out, and may be the next run's by now.
+    // Given back only while it is still this run's: kept past its time it has run out, and may be the next run's by now.
     if (mine && Date.now() - took < (TURN.seconds - 5) * 1000) await dropLock(name);
   }
 }
@@ -227,8 +231,8 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
   // The name, phone and email go with it, so Square's page opens with them filled in and asks only for the card
   // (seen on Square's own page, 27 December 2026: the name boxes are filled from buyer_address).
   // Paid, Square sends its page to /membership-paid (public/membership-paid.html), which hands over to the Join page.
-  const body = (withPhone: boolean) => ({
-    idempotency_key: withPhone ? ask : `${ask}-p`,
+  const body = (as: string, withPhone: boolean) => ({
+    idempotency_key: withPhone ? as : `${as}-p`,
     quick_pay: { name: squareNameOf(plan), price_money: { amount: Math.round(plan.weekly * 100), currency: "AUD" }, location_id: location },
     checkout_options: { subscription_plan_id: variation, redirect_url: `${M.SITE()}/membership-paid?plan=${plan.slug}&paid=${visit}`, ask_for_shipping_address: false, merchant_support_email: M.STUDIO },
     pre_populated_data: { buyer_email: email, ...(withPhone ? { buyer_phone_number: phone } : {}), buyer_address: { first_name: firstName, last_name: lastName } },
@@ -236,20 +240,30 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
   });
   // Square checks the email address itself and refuses one it can't write to (seen with a made-up domain): theirs to put right, before they pay.
   const badEmail = (e: unknown) => /invalid email/i.test(String((e as Error)?.message));
-  let link: Record<string, any> | undefined;
-  try {
-    link = (await square("online-checkout/payment-links", body(/^\+\d{8,15}$/.test(phone)))).payment_link;
-  } catch (e) {
-    if (badEmail(e)) return M.bad(400, "Check your email address.");
-    if (!/^\+\d{8,15}$/.test(phone)) throw e;
-    console.warn("member square: payment page without the phone number", String((e as Error).message));
+  const make = async (as: string): Promise<Record<string, any> | "bad email" | undefined> => {
     try {
-      link = (await square("online-checkout/payment-links", body(false))).payment_link;
-    } catch (again) {
-      if (badEmail(again)) return M.bad(400, "Check your email address.");
-      throw again;
+      return (await square("online-checkout/payment-links", body(as, /^\+\d{8,15}$/.test(phone)))).payment_link;
+    } catch (e) {
+      if (badEmail(e)) return "bad email";
+      if (!/^\+\d{8,15}$/.test(phone)) throw e;
+      console.warn("member square: payment page without the phone number", String((e as Error).message));
+      try {
+        return (await square("online-checkout/payment-links", body(as, false))).payment_link;
+      } catch (again) {
+        if (badEmail(again)) return "bad email";
+        throw again;
+      }
     }
+  };
+  let link = await make(ask);
+  // Nothing is kept of this visit any more (14 days), and Square answered its key with the page of then: taken down
+  // before it was forgotten here (see oldPages). A page of today is asked for, and that one's order is looked at too.
+  let ofThen = "";
+  if (!had && link && link !== "bad email" && Date.parse(String(link.created_at ?? "")) < now - M.DAY) {
+    ofThen = String(link.order_id ?? "");
+    link = await make(`${key}-${M.perthDay(now)}`);
   }
+  if (link === "bad email") return M.bad(400, "Check your email address.");
   if (!link?.url || !link.order_id) throw new Error("Square made no payment page");
   // The details changed since this visit's last payment page: that page is taken down so it can't be paid as
   // well, and its order is still looked at, in case it was paid in another tab first.
@@ -263,7 +277,7 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
     variation,
     linkId: String(link.id ?? ""),
     orderId: String(link.order_id),
-    ...(before ? { orders: [before.orderId, ...(before.orders ?? [])].slice(0, 5) } : {}),
+    ...(before ? { orders: [before.orderId, ...(before.orders ?? [])].slice(0, 5) } : ofThen && ofThen !== String(link.order_id) ? { orders: [ofThen] } : {}),
     // The page itself (long_url), not the short link that hops to it: the Join page shows it in a frame, and the
     // short link's hop says it may not be framed.
     url: String(link.long_url || link.url),
@@ -374,8 +388,22 @@ async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joi
       const theirs = !customers.length ? [] : (run.subs.all ? recent : (await subsOf(customers)).subs.filter(since).sort(newestFirst)).filter((s) => customers.includes(String(s.customer_id ?? "")) && !templatesOf(s).length);
       // Nobody's yet. Or, with nothing paid on this visit's own page, the one this same person became a member with
       // a moment ago (they paid in another tab): this visit is that membership's too, and has nothing more to pay.
-      sub = theirs.find((s) => !owner.has(s.id)) ?? (paid ? undefined : theirs.find((s) => owner.get(s.id)?.email === q.email));
+      // (Not for a page the sweep no longer looks at: that visit was left, and its page is still to be taken down.)
+      const left = !(now - Date.parse(q.at) < 2 * M.DAY);
+      sub = theirs.find((s) => !owner.has(s.id)) ?? (paid || left ? undefined : theirs.find((s) => owner.get(s.id)?.email === q.email));
       by = "the customer";
+      // Nothing here shows a payment, and Square has nobody under the email typed. If a membership begun since then, and
+      // with no member, is under the phone number typed, it may be theirs (Square knew them by another email). It is
+      // never handed over on a number anyone can type: someone has to look (said once).
+      if (!sub && !paid && !customers.length && !q.phoneTold && /^\+\d{8,15}$/.test(q.phone)) {
+        const lone = recent.filter((s) => !owner.has(s.id) && !templatesOf(s).length && Date.parse(String(s.created_at ?? "")) < now - 10 * MINUTE);
+        const known = lone.length ? new Set(((await square("customers/search", { limit: 10, query: { filter: { phone_number: { exact: q.phone } } } })).customers ?? []).map((c: { id?: string }) => c.id)) : null;
+        const maybe = known && lone.find((s) => known.has(s.customer_id));
+        if (maybe) {
+          await Store.updateRow(q.id, { phoneTold: true });
+          console.error("member square: a membership in Square may be this visit's (the phone number is the same, the email isn't)", q.id, maybe.id);
+        }
+      }
     }
     const theirOwn = sub ? (owner.get(sub.id) as Joining | undefined) : undefined;
     if (theirOwn) m = theirOwn;
@@ -561,6 +589,9 @@ export async function paidOnSquare(planSlug: string, visit: string): Promise<boo
 /** Whether a visit to the Join page went as far as Square's payment page (for the studio's "didn't finish joining" email). */
 export const wentToSquare = async (visit: string) => squareOn() && Boolean(await Store.getRow(`q#${visit}`).catch(() => null));
 
+/** In another order each time: a run that is out of time before the end doesn't leave the same ones every time. */
+const mixed = <T>(list: T[]): T[] => list.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+
 /**
  * The 10-minute sweep: payment pages that were paid for whose buyer never came back to the Join page
  * (closed the tab on Square's "thank you"), new members whose code or emails didn't go at the time, and
@@ -573,7 +604,7 @@ export async function settleCheckouts(now = Date.now()): Promise<{ joined: numbe
   const hourly = Math.floor(now / (10 * MINUTE)) % 6 === 0;
   const run: Run = {};
   const began = Date.now();
-  for (const q of await Store.allCheckouts()) {
+  for (const q of mixed(await Store.allCheckouts())) {
     const age = now - Date.parse(q.at);
     if (q.member || !(age < 2 * M.DAY) || (age > 2 * 60 * MINUTE && !hourly)) continue;
     // Far more pages than people join with (somebody is making them): the rest wait for the next run, so the
@@ -801,7 +832,10 @@ async function syncNow(m: Member, now: number, found?: Counts): Promise<void> {
   const running = (status === "active" || status === "cancel-requested") && Boolean(payDayOf(expiration)) && payDayOf(expiration) >= today;
   if (running && m.codeFor !== expiration) {
     try {
-      Object.assign(fields, await newCode({ ...counted, certId: m.certId }));
+      const coded = await newCode({ ...counted, certId: m.certId });
+      Object.assign(fields, coded);
+      // Kept at once: a run cut off before the save below would make this week's code a second time.
+      await Store.updateRow(m.id, coded).catch(() => {});
     } catch (e) {
       if (found) found.errors++;
       console.error("member square: code", m.id, e);
@@ -875,7 +909,8 @@ async function studioStopped(m: Member, why: "unpaid" | "ended") {
 async function oldPages(now: number) {
   const run: Run = {};
   const began = Date.now();
-  for (const q of await Store.allCheckouts()) {
+  // The ones about to be forgotten first, so each is looked at (and taken down) before it is.
+  for (const q of (await Store.allCheckouts()).sort((a, b) => a.expires - b.expires)) {
     if (q.member || now - Date.parse(q.at) < 2 * M.DAY) continue;
     // Never so long that the look for memberships with no member, after this, isn't reached.
     if (Date.now() - began > 90_000) {
@@ -886,7 +921,10 @@ async function oldPages(now: number) {
       if ((await settle(q, now, run)) || run.begun) continue;
       // Forgotten here within two days (the table deletes late, never early), and nothing paid on it.
       if (q.linkId && q.expires - Math.floor(now / 1000) < 2 * 86_400) {
-        await square(`online-checkout/payment-links/${encodeURIComponent(q.linkId)}`, undefined, "DELETE");
+        await square(`online-checkout/payment-links/${encodeURIComponent(q.linkId)}`, undefined, "DELETE").catch((e) => {
+          // Gone from Square already: the same result.
+          if (!/^Square 404\b/.test(String((e as Error)?.message))) throw e;
+        });
         // No page any more: asked again in this visit, a new one is made.
         await Store.updateRow(q.id, { linkId: "", url: "" });
       }
@@ -964,14 +1002,14 @@ export async function squareHook(raw: string, signature: string, now = Date.now(
       const run: Run = {};
       const waiting = (await Store.allCheckouts()).filter((q) => !q.member);
       const old = (q: Checkout) => !(now - Date.parse(q.at) < 2 * M.DAY);
-      // A payment page left open and paid days later (Square lets a page be paid for as long as it exists): looked
-      // at when this subscription keeps it as its order. Square is asked for that only if there is such an old page.
-      const kept = subId && waiting.some(old) ? templatesOf((await readSub(subId).catch(() => undefined)) ?? { id: subId }) : [];
+      // The page this subscription keeps as its order, if it does: also one left open and paid days later (Square lets
+      // a page be paid for as long as it exists), which nothing else here looks at before the next morning.
+      const kept = subId && waiting.length ? templatesOf((await readSub(subId).catch(() => undefined)) ?? { id: subId }) : [];
       const named = (q: Checkout) => [q.orderId, ...(q.orders ?? [])].some((id) => kept.includes(id));
       const began = Date.now();
       let failed: unknown;
       // The page this subscription keeps first (however old), then every page of the last two days, as before.
-      for (const q of [...waiting.filter(named), ...waiting.filter((q) => !named(q) && !old(q))]) {
+      for (const q of [...waiting.filter(named), ...mixed(waiting.filter((q) => !named(q) && !old(q)))]) {
         // Square waits ten seconds for its answer. Pages not reached by then are the sweep's, within ten minutes.
         if (Date.now() - began > 8_000) break;
         try {
@@ -1164,8 +1202,13 @@ async function holdNow(m: Member, email: string, b: Record<string, unknown>, now
     // Taken, and the answer doesn't say what was booked: read from the subscription.
     if (!actions.some((a) => a.type === "PAUSE")) actions = (await readSub(m.subId!).catch(() => undefined))?.actions ?? actions;
   } catch (e) {
-    console.error("member square: pause", m.id, from, days, e);
-    return M.bad(502, "We couldn’t book your hold just now. Please try again, or call us on 0432 569 077.");
+    // No answer, or a refusal: Square may hold exactly this pause all the same (its answer was lost, now or at an earlier try).
+    actions = (await readSub(m.subId!).catch(() => undefined))?.actions ?? [];
+    if (!actions.some((a) => a.type === "PAUSE" && a.effective_date === from) || !actions.some((a) => a.type === "RESUME" && a.effective_date === resume)) {
+      console.error("member square: pause", m.id, from, days, e);
+      return M.bad(502, "We couldn’t book your hold just now. Please try again, or call us on 0432 569 077.");
+    }
+    console.warn("member square: Square already has this hold booked", m.id, from, String((e as Error)?.message ?? e));
   }
   const paused = actions.find((a) => a.type === "PAUSE"), restart = actions.find((a) => a.type === "RESUME");
   // Any other days than the ones asked for: taken off again, and nothing is kept. A member is never told dates Square doesn't hold.
