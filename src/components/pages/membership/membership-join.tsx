@@ -152,7 +152,7 @@ export function MembershipJoin() {
   /** The step on screen: 1 how it works and the box to agree, 2 the details, 3 Acuity's checkout. */
   const [stage, setStage] = useState<1 | 2 | 3>(1);
   const [details, setDetails] = useState<Joiner>(NO_DETAILS);
-  /** The details as they were handed to Acuity; null while they are still being asked. */
+  /** The details as they were handed to the payment page; null while they are still being asked, or changed since: "Payment" in the steps then opens only once they are given again. */
   const [given, setGiven] = useState<Joiner | null>(null);
   /** Acuity's screen: its product with "Add to cart", then (after the first move it reports) the cart and payment. */
   const [inCart, setInCart] = useState(false);
@@ -630,7 +630,7 @@ export function MembershipJoin() {
                   </p>
                 </div>
               ) : stage === 2 ? (
-                <JoinDetails value={details} onChange={setDetails} onSave={(typed) => saveJoin(plan.slug, JOIN_STEP.details, typed)} onContinue={toPay} />
+                <JoinDetails value={details} onChange={(typed) => (setDetails(typed), setGiven(null))} onSave={(typed) => saveJoin(plan.slug, JOIN_STEP.details, typed)} onContinue={toPay} />
               ) : stage === 1 ? (
                 /* Before any details are asked: the member card, how it works and the box to agree.
                    Acuity's own screen (step 3) has no place for a picture or a box to agree. */
