@@ -294,7 +294,6 @@ export function MemberAccount() {
                       autoComplete="one-time-code"
                       inputMode="numeric"
                       pattern="[0-9]*"
-                      maxLength={6}
                       value={code}
                       onChange={(e) => (setCode(e.target.value.replace(/\D/g, "").slice(0, 6)), setError(""))}
                     />
