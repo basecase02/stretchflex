@@ -698,13 +698,6 @@ export function MembershipJoin() {
               {square && stage === 3 && !joined ? (
                 /* Paying on Square: its payment page in the checkout window (as Acuity's is); once paid, the wait while the payment is confirmed. */
                 <div className="mjoin__pay" ref={pay}>
-                  <p className="mjoin__secure">
-                    <span className="mjoin__secure-name">
-                      <Draw name="lock" />
-                      Secure checkout
-                    </span>
-                    <span>Membership sign up</span>
-                  </p>
                   <ul className="mjoin__trust">
                     <li>
                       <Draw name="shield" />
@@ -783,13 +776,6 @@ export function MembershipJoin() {
                 /* Once paid, Acuity's window is shown only with its confirmation in it: never its cart under the welcome.
                    It stays loaded out of sight meanwhile, so a confirmation that arrives late still shows. */
                 <div className={`mjoin__pay${joined && !confirmed ? " mjoin__pay--wait" : ""}`} ref={pay}>
-                  <p className="mjoin__secure">
-                    <span className="mjoin__secure-name">
-                      <Draw name="lock" />
-                      Secure checkout
-                    </span>
-                    <span>Membership sign up</span>
-                  </p>
                   {/* Before paying: where the card details go, and who the studio is (privacy policy, section 1; the terms' first line). */}
                   {joined ? null : (
                     <ul className="mjoin__trust">
