@@ -76,6 +76,9 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 .tag.src{background:#fff;box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-deep)}.camp{display:inline-block;margin-left:6px;font-size:.8125rem;color:var(--soft)}
 .src{margin-top:10px}.src th,.src td{padding:12px 14px 12px 0;border-bottom:1px solid var(--rule)}.src td:last-child,.src th:last-child{padding-right:0}.src .n{text-align:right;font-variant-numeric:tabular-nums}.src td.n small{display:block;color:var(--soft);font-size:.8125rem}.src tr.sub td{color:var(--soft);font-size:.95rem}.src tr.sub td:first-child{padding-left:22px}.src tr.untagged td{color:var(--soft)}.src tr.untagged td:first-child b{color:var(--navy)}
 .maker{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-top:16px}.maker label{display:grid;gap:6px;align-content:start;font-weight:600}.maker label em{font-style:normal;font-weight:400}.made{display:flex;gap:10px;margin-top:14px}.made input{flex:1;min-width:0;background:var(--tint)}
+.maker .ask{display:grid;gap:6px;align-content:start;min-width:0}.combo{position:relative;font-weight:600}.combo input{padding-right:40px;text-overflow:ellipsis}.combo>.i{position:absolute;right:13px;top:13px;pointer-events:none}
+.combo ul{position:absolute;z-index:4;left:0;right:0;top:calc(100% + 6px);max-height:300px;overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:#fff;box-shadow:0 14px 40px -8px rgb(6 49 78/.28),0 0 0 1px var(--rule)}.combo ul.up{top:auto;bottom:calc(100% + 6px)}
+.combo li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:6px 12px;border-radius:10px;font-weight:400;cursor:pointer}.combo li span{min-width:0;overflow-wrap:anywhere}.combo li.on{background:var(--ground)}.combo li .i{display:none;color:var(--blue-deep)}.combo li.is{font-weight:600}.combo li.is .i{display:block}
 .note{display:flex;gap:10px;margin-top:20px;padding:13px 16px;border-radius:14px;background:#fff4e0;color:#6b4300}.note.bad{background:#fdeeed;color:#8c1d12}.note.good{background:#e4f4ea;color:#14552f}
 .toast{position:fixed;z-index:9;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;gap:14px;max-width:calc(100vw - 32px);padding:8px 8px 8px 18px;border-radius:28px;background:var(--navy);color:#fff;box-shadow:0 14px 36px -8px rgb(6 49 78/.5);animation:up .3s var(--ease)}.toast .btn{min-height:40px;background:rgb(255 255 255/.16)}.toast .btn:hover{background:rgb(255 255 255/.28)}@keyframes up{from{transform:translateY(14px)}}
 .enter{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100dvh;background:#fff}.enter .pic{background:var(--navy) url(/_img/images/team/stretchflex-team-reception-tall.jpg.1440.webp) 62% 60%/cover}.enter .side{display:grid;align-content:center;padding:40px 24px}.enter .in{width:100%;max-width:400px;margin:0 auto}.enter img{display:block;width:190px;height:auto;margin-bottom:44px}.enter h1+p{margin-top:8px;color:var(--soft)}
@@ -164,8 +167,32 @@ const mk=$(".maker");
 if(mk){
  const AL=${JSON.stringify(TAG_ALIASES)},tidy=v=>{const t=String(v||"").toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+/,"").slice(0,${TAG_MAX}).replace(/-+$/,"");return AL[t]||t};
  const site=mk.dataset.site,pg=$("#m-page"),so=$("#m-source"),ca=$("#m-campaign"),out=$("#m-link"),cp=$("#m-copy");
- const make=()=>{const s=tidy(so.value),c=tidy(ca.value),[path,query]=pg.value.split("?"),p=new URLSearchParams(query||"");if(s)p.set("source",s);if(c)p.set("campaign",c);const link=site+path+(String(p)?"?"+p:"");out.value=s?link:"";cp.dataset.copy=link;cp.disabled=!s};
- [pg,so,ca].forEach(e=>e.addEventListener("input",make));mk.addEventListener("submit",e=>e.preventDefault());make();
+ const box=$(".combo"),menu=$("#m-sources"),all=$$("li",menu),own=all.pop();
+ let tag=tidy(so.value),name=so.value,before=[tag,name],shown=[],on=null;
+ const make=()=>{const c=tidy(ca.value),[path,query]=pg.value.split("?"),p=new URLSearchParams(query||"");if(tag)p.set("source",tag);if(c)p.set("campaign",c);const link=site+path+(String(p)?"?"+p:"");out.value=tag?link:"";cp.dataset.copy=link;cp.disabled=!tag};
+ const mark=o=>{on=o;[...all,own].forEach(x=>{x.classList.toggle("on",x===o);x.setAttribute("aria-selected",x===o)});if(!o)return so.removeAttribute("aria-activedescendant");so.setAttribute("aria-activedescendant",o.id);const t=o.offsetTop-6,b=o.offsetTop+o.offsetHeight+6;if(t<menu.scrollTop)menu.scrollTop=t;else if(b>menu.scrollTop+menu.clientHeight)menu.scrollTop=b-menu.clientHeight};
+ const take=o=>{tag=o.dataset.tag;name=o.dataset.name;make()};
+ const fill=()=>{const typed=so.value.trim(),t=tidy(typed),rank=o=>{const k=o.dataset.tag;return k===t?0:k.startsWith(t)?1:k.includes(t)?2:3};
+  shown=t?all.filter(o=>rank(o)<3).sort((x,y)=>rank(x)-rank(y)):[...all];
+  if(!shown.length){own.dataset.tag=t;own.dataset.name=typed;own.firstChild.textContent="Use \u201c"+typed+"\u201d";shown=[own]}
+  [...all,own].forEach(o=>{o.hidden=!shown.includes(o);o.classList.toggle("is",o.dataset.tag===before[0])});menu.append(...shown);
+  if(t){take(shown[0]);mark(shown[0])}else{[tag,name]=before;make();mark(all.find(o=>o.dataset.tag===tag)||null)}};
+ const place=()=>{const v=window.visualViewport,r=so.getBoundingClientRect(),top=v?v.offsetTop:0,below=top+(v?v.height:innerHeight)-r.bottom-16,above=r.top-top-84,want=menu.scrollHeight,up=below<want&&above>below;menu.classList.toggle("up",up);menu.style.maxHeight=Math.max(144,Math.min(want,up?above:below))+"px"};
+ const show=()=>{if(!menu.hidden)return;before=[tag,name];so.value="";so.placeholder=name;menu.hidden=false;so.setAttribute("aria-expanded","true");menu.scrollTop=0;fill();place()};
+ const shut=()=>{if(menu.hidden)return;menu.hidden=true;so.setAttribute("aria-expanded","false");so.removeAttribute("aria-activedescendant");so.value=name;so.placeholder=""};
+ so.addEventListener("focus",show);so.addEventListener("click",show);so.addEventListener("blur",shut);
+ so.addEventListener("input",()=>{if(menu.hidden){const v=so.value;show();so.value=v}fill()});
+ so.addEventListener("keydown",e=>{if(e.isComposing)return;const k=e.key;
+  if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();if(menu.hidden)return show();const n=shown.length,i=shown.indexOf(on),o=shown[i<0?(k==="ArrowDown"?0:n-1):(i+(k==="ArrowDown"?1:n-1))%n];take(o);mark(o)}
+  else if(k==="Enter"){e.preventDefault();if(menu.hidden)return;if(on)take(on);shut();if(matchMedia("(pointer:coarse)").matches)so.blur()}
+  else if(k==="Escape"&&!menu.hidden){e.preventDefault();[tag,name]=before;shut();make()}
+  else if(menu.hidden&&k.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey)show()});
+ menu.addEventListener("mousedown",e=>e.preventDefault());
+ menu.addEventListener("mouseover",e=>{const o=e.target.closest("li");if(o&&o!==on)mark(o)});
+ menu.addEventListener("click",e=>{const o=e.target.closest("li");if(!o)return;take(o);shut();so.blur()});
+ addEventListener("pointerdown",e=>{if(!box.contains(e.target))shut()});
+ if(window.visualViewport)visualViewport.addEventListener("resize",()=>{if(!menu.hidden)place()});
+ [pg,ca].forEach(e=>e.addEventListener("input",make));mk.addEventListener("submit",e=>e.preventDefault());make();
 }`;
 
 export const document = (nonce: string, body: string, title = "Unfinished bookings") =>
@@ -346,6 +373,9 @@ const LINK_PAGES: [string, string][] = [
   ["/gift-certificates", "Gift certificates"],
 ];
 const PLATFORMS = ["instagram", "facebook", "linkedin", "google", "tiktok", "email"];
+/** One line of the list under "Where the ad runs". The last, with no tag, is for a place that is not on the list. */
+const placeOption = (id: number | string, tag: string) =>
+  `<li role="option" id="m-at-${id}" aria-selected="false" data-tag="${esc(tag)}" data-name="${esc(tagName(tag))}"><span>${esc(tagName(tag))}</span>${icon("check")}</li>`;
 
 /** Where visitors came from, by the tags on the studio's links, and a way to make those links. */
 export function sourcesPage(r: Sources, a: Ask, o: { email: string; now: number; acuityDown: boolean; site: string }) {
@@ -368,9 +398,8 @@ ${rows.length || untagged ? table : '<div class="none"><h2>Nothing yet</h2><p>Vi
 <p class="soft small" style="margin-top:14px">Arrived: opened the site by a tagged link, counted once a day per phone or computer. Started booking: opened a session’s times on the booking page. Gave details: ticked the box and typed their name, phone or email. Booked: booked on that visit. Taken: what those bookings paid in Acuity (gift and package codes count as $0). A tag is remembered for 30 days on the same phone or computer. Bookings by phone, in person or on Acuity’s own page have no tag.</p></section>
 <section class="panel" id="make"><h2>Make a tagged link</h2><p class="soft" style="margin-top:6px">Use a link like this in each ad, so its visits and bookings show here: one tag per platform, and a campaign to tell ads on the same platform apart.</p>
 <form class="maker" data-site="${esc(o.site)}"><label>Page<select id="m-page">${LINK_PAGES.map(([path, name]) => `<option value="${esc(path)}">${esc(name)}</option>`).join("")}</select></label>
-<label>Where the ad runs<input id="m-source" list="m-sources" value="instagram" autocomplete="off" spellcheck="false"></label>
+<div class="ask"><label for="m-source">Where the ad runs</label><div class="combo"><input id="m-source" value="${esc(tagName(PLATFORMS[0]))}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m-sources" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${icon("down")}<ul id="m-sources" role="listbox" aria-label="Where the ad runs" hidden>${[...new Set([...PLATFORMS, ...r.tagged.map((g) => g.source)])].map((t, i) => placeOption(i, t)).join("")}${placeOption("own", "")}</ul></div></div>
 <label><span>Campaign <em class="soft">(optional)</em></span><input id="m-campaign" placeholder="e.g. jan-intro" autocomplete="off" spellcheck="false"></label></form>
-<datalist id="m-sources">${PLATFORMS.map((t) => `<option value="${t}">`).join("")}</datalist>
 <div class="made"><label class="sr" for="m-link">Your link</label><input id="m-link" readonly value="${esc(first)}"><button type="button" class="btn" id="m-copy" data-copy="${esc(first)}" hidden>${icon("copy")}Copy link</button></div></section></main>
 <span id="said" class="sr" aria-live="polite"></span><template id="tick">${icon("check")}</template>`;
 }

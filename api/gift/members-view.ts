@@ -184,7 +184,7 @@ function leads(r: JoinReport, tab: MemberTab, o: { days: number; lead: LeadTab; 
   const back = membersQuery(tab, o.days, o.lead);
   const list = r.people.filter((p) => p.tab === o.lead);
   const empty: Record<LeadTab, [string, string]> = {
-    contact: ["Nobody to contact", "People who type their details on the Join page and leave without paying show here 30 minutes later."],
+    contact: ["Nobody to contact", "People who type their details on the Join page, tick the box to agree and leave without paying show here 30 minutes later."],
     contacted: ["Nobody marked as contacted yet", "When you’ve called or emailed someone, mark them and they move here."],
     later: ["Nobody yet", "Someone who joins after leaving moves here by itself."],
   };
