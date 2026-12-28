@@ -493,7 +493,7 @@ function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; on
                     </p>
                     {each ? (
                       <p className="mweek__each">
-                        {each} session{each === 1 ? "" : "s"} a week
+                        {room} of {each} left
                       </p>
                     ) : null}
                   </div>
