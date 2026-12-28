@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { isTestTag, tagFrom, tidyTag } from "../../src/lib/source-tag";
-import { bookingList, bookingMatches, linkTo, matches, NO_TAG, payOf, readAsk, sourceReport, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
+import { bookingList, bookingMatches, linkTo, matches, NO_TAG, payOf, readAsk, sourceReport, sourcesSheet, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
 import type { Arrival, Unfinished } from "./services";
 
 const NOW = Date.parse("2027-01-10T03:00:00Z");
@@ -218,6 +218,16 @@ test("sources: arrivals, started booking, details, booked and money taken, by so
   assert.deepEqual([li.arrivals, li.visits, li.booked, li.taken, li.campaigns.length], [2, 1, 1, 95, 0]);
   assert.deepEqual([r.untagged.visits, r.untagged.booked, r.untagged.taken], [1, 1, 45]);
   assert.deepEqual([r.arrivals, r.booked, r.taken], [10, 2, 160]);
+  // The same numbers as a spreadsheet: each source, its campaigns under it, then the visits without a tag.
+  const sheet = sourcesSheet(r).replace("\ufeff", "").split("\r\n").map((l) => l.slice(1, -1).split('","'));
+  assert.deepEqual(sheet.slice(1), [
+    ["Instagram", "All campaigns", "8", "7", "1", "3", "2", "1", "65.00", "13%"],
+    ["Instagram", "jan", "5", "4", "1", "2", "2", "1", "65.00", "20%"],
+    ["Instagram", "No campaign", "3", "3", "0", "1", "0", "0", "0.00", "0%"],
+    ["LinkedIn", "", "2", "0", "2", "1", "1", "1", "95.00", "50%"],
+    ["No tag", "", "", "", "", "1", "1", "1", "45.00", ""],
+  ]);
+  assert.match(sourcesSheet(r, true), /Acuity could not be reached/);
 });
 
 test("bookings carry the tag of the visit they were made on; the people list filters by tag", () => {

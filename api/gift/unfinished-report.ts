@@ -2,7 +2,7 @@
 // (./unfinished-page.ts): who to contact, where each visit stopped, and the
 // spreadsheet. No HTML here (./unfinished-view.ts).
 import { BOOKABLE } from "../../src/content/site";
-import { isTestTag, tidyTag } from "../../src/lib/source-tag";
+import { isTestTag, tagName, tidyTag } from "../../src/lib/source-tag";
 import type { Arrival, Unfinished } from "./services";
 
 /** Someone who did something this recently may still be booking. */
@@ -324,6 +324,20 @@ const cell = (v: string | number) => {
   const s = String(v);
   return `"${(/^[=+\-@\t]/.test(s) && !/^\+[\d ]+$/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
 };
+
+/** The Sources page as a CSV file: a row for each source, then one for each of its campaigns, and the visits without a tag. */
+export function sourcesSheet(r: Sources, acuityDown = false) {
+  const lines: (string | number)[][] = [["Source", "Campaign", "Arrived", "On phones", "On computers", "Started booking", "Gave details", "Booked", "Taken ($)", "Booked per arrival"]];
+  const line = (g: SourceRow, campaign: string) =>
+    lines.push([g.source ? tagName(g.source) : "No tag", campaign, ...(g.source ? [g.arrivals, g.phone, g.computer] : ["", "", ""]), g.visits, g.details, g.booked, g.taken.toFixed(2), g.source && g.arrivals ? `${Math.round((g.booked / g.arrivals) * 100)}%` : ""]);
+  for (const g of r.tagged) {
+    line(g, g.campaigns.length ? "All campaigns" : "");
+    for (const c of g.campaigns) line(c, c.campaign || "No campaign");
+  }
+  if (r.untagged.visits) line(r.untagged, "");
+  if (acuityDown) lines.push(["Acuity could not be reached, so bookings and money taken may be missing."]);
+  return "\ufeff" + lines.map((l) => l.map(cell).join(",")).join("\r\n");
+}
 
 /** The people on the page as it is filtered and sorted, as a CSV file. */
 export function spreadsheet(people: Person[], a: Ask) {
