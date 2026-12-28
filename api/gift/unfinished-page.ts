@@ -5,7 +5,7 @@
 //   GET  /api/gift/unfinished             the page, or the sign-in form (readAsk: dates, tab, filters, sorting)
 //   GET  /api/gift/unfinished?view=bookings  the bookings clients made, and how (website, Acuity's page)
 //   GET  /api/gift/unfinished?view=sources   where visitors came from, by the tags on links (?source=instagram), and a link maker
-//   GET  /api/gift/unfinished/download    the people as shown, as a spreadsheet (CSV)
+//   GET  /api/gift/unfinished/download    the people as shown, as a spreadsheet (CSV); with ?view=sources, the Sources table
 //   GET  /api/gift/unfinished/members     the members, and visits to the Join page (./members-view.ts)
 //   POST /api/gift/unfinished/members/lead  someone who didn't finish joining: contacted, put back, or deleted
 //   POST /api/gift/unfinished/contacted   ticks someone off, or puts them back
@@ -21,7 +21,7 @@ import albert400 from "../../infra/gift-assets/albert-400.ttf";
 import albert600 from "../../infra/gift-assets/albert-600.ttf";
 import { acuity, allArrivals, allUnfinished, getUnfinished, madeKnown, saveUnfinished } from "./services";
 import { choosePassword, resetPassword, sendCode, signIn, type SignIn } from "./studio-signin";
-import { bookingList, linkTo, readAsk, sourceReport, spreadsheet, studioReport, type Appointment, type MadeBy } from "./unfinished-report";
+import { bookingList, linkTo, readAsk, sourceReport, sourcesSheet, spreadsheet, studioReport, type Appointment, type MadeBy } from "./unfinished-report";
 import { bookingsPage, dashboard, document, enterPage, field, hidden, note, PATH, sourcesPage } from "./unfinished-view";
 import { inTab, leadsSheet, membersPage, membersQuery, membersSheet, readDays, readLead, readTab } from "./members-view";
 import { contactedLead, joinReport, memberSessions, removeLead, studioMembers } from "./membership";
@@ -201,10 +201,19 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
     const made = await madeBy(booked ?? [], now - ask.days * 864e5);
     if (path === "" && ask.view === "bookings")
       return html(bookingsPage(bookingList(booked ?? [], made, all, now, ask.days), ask, { email: me.email, now, acuityDown: !booked }), "Bookings");
-    if (path === "" && ask.view === "sources") {
+    if (ask.view === "sources") {
       const arrivals = await allArrivals().catch((e) => (console.error("unfinished, arrivals", e), []));
       const site = (process.env.SITE_ORIGIN ?? "https://stretchflex.au").replace(/\/+$/, "");
-      return html(sourcesPage(sourceReport(all, arrivals, now, ask.days, booked ?? [], made), ask, { email: me.email, now, acuityDown: !booked, site }), "Sources");
+      const sources = sourceReport(all, arrivals, now, ask.days, booked ?? [], made);
+      if (path === "/download") {
+        const day = new Date(now).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+        return {
+          statusCode: 200,
+          headers: { ...HEADERS, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="stretchflex-sources-${ask.days}-days-${day}.csv"` },
+          body: sourcesSheet(sources, !booked),
+        };
+      }
+      return html(sourcesPage(sources, ask, { email: me.email, now, acuityDown: !booked, site }), "Sources");
     }
     const report = studioReport(all, now, ask.days, booked ?? [], made);
     if (path === "") return html(dashboard(report, ask, { email: me.email, now, done: report.people.find((p) => p.id === query.get("done")), acuityDown: !booked }));
