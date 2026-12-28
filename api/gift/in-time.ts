@@ -11,7 +11,7 @@
 // pause, a cancel) after 30, which is as long as any visitor is kept waiting anyway: no answer a visitor
 // would have seen is lost. Given up, it is an error like any other from Square or Acuity, and is handled
 // where those already are. (The call itself isn't stopped, only no longer waited for.)
-import { acuity as askAcuity, square as askSquare } from "./services";
+import { acuity as askAcuity, square as askSquare, squareLocation as askLocation } from "./services";
 
 export const READ_MS = 12_000, WRITE_MS = 30_000;
 
@@ -29,3 +29,5 @@ export function inTime<T>(work: Promise<T>, who: string, ms: number): Promise<T>
 export const square: typeof askSquare = (path, body, method) => inTime(askSquare(path, body, method), "Square", (!body && !method) || /\/search$/.test(path) ? READ_MS : WRITE_MS);
 /** Acuity: a call with nothing to send only reads. */
 export const acuity: typeof askAcuity = (path, init) => inTime(askAcuity(path, init), "Acuity", init ? WRITE_MS : READ_MS);
+/** The studio's location in Square: asked for once by a server, on its first call. */
+export const squareLocation: typeof askLocation = () => inTime(askLocation(), "Square", READ_MS);
