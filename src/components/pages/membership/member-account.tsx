@@ -9,6 +9,7 @@ import { giveBookingPageGender } from "@/lib/gender-answer";
 import { givenSignInEmail, setMark } from "@/lib/member-mark";
 import { MemberBook } from "./member-book";
 import { NamedCard } from "./named-card";
+import { dayPart, daysOf, weekOfDay, type Week } from "./week-times";
 
 /** As api/gift/membership.ts (memberView) sends it. */
 type Membership = {
@@ -37,10 +38,32 @@ type Membership = {
   hold: { from: string; to: string; resume: string; state: "booked" | "on" | "done"; canCancel: boolean } | null;
   /** The payment dates a hold can start on, and where each length would take it. */
   holdStarts: { day: string; label: string; ends: { days: number; to: string; resume: string }[] }[];
-  sessions: { id: string; name: string; each: number; left: number | null; href: string }[];
+  /** `booked`: how many are booked with the membership in each open week (as Me.weeks). */
+  sessions: { id: string; name: string; each: number; left: number | null; booked?: number[]; href: string }[];
 };
-type Booking = { id: number; when: string; at: number | null; session: string; with: string; withCode: boolean; past: boolean; manage: string };
-type Me = { email: string; firstName: string; name?: string; initials?: string; gender?: string; acuityDown: boolean; memberships: Membership[]; bookings: Booking[] };
+/** `move`, `cancel`: booked with the membership, so its time is changed and it is cancelled on this page, inside its own week. */
+type Booking = { id: number; when: string; at: number | null; day?: string; sessionId?: string; session: string; with: string; withCode: boolean; past: boolean; manage: string; move?: boolean; cancel?: boolean };
+type Me = {
+  email: string;
+  firstName: string;
+  name?: string;
+  initials?: string;
+  gender?: string;
+  acuityDown: boolean;
+  /** Today in Perth, the weeks open to book (Monday to Sunday: this one, and from its Sunday the next), and the day next week opens ("" once it has). */
+  today?: string;
+  weeks?: Week[];
+  nextOpens?: string;
+  memberships: Membership[];
+  bookings: Booking[];
+};
+type Session = Membership["sessions"][number];
+
+/** How many of a session can still be booked in an open week: no more than the plan gives a week, nor than the code has left. */
+const roomIn = (s: Session, week: number) => {
+  const room = Math.max(0, s.each - (s.booked?.[week] ?? 0));
+  return s.left === null ? room : Math.min(room, s.left);
+};
 
 /** ?book=<session id>: the member page opens on booking that session (after signing in, if need be). */
 const bookAsked = () => {
@@ -99,6 +122,8 @@ export function MemberAccount() {
   const [note, setNote] = useState("");
   /** The session being booked ("" for none), kept in the address as ?book=, so Back closes it. */
   const [book, setBook] = useState("");
+  /** The booking whose time is being changed (0 for none). */
+  const [moving, setMoving] = useState(0);
   const codeInput = useRef<HTMLInputElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   /** Counts sign-outs: an answer to a question asked before one is never shown after it. */
@@ -147,13 +172,27 @@ export function MemberAccount() {
     setBook(id);
   };
   const closeBook = () => {
-    window.history.pushState(null, "", window.location.pathname);
+    if (!moving) window.history.pushState(null, "", window.location.pathname);
     setBook("");
+    setMoving(0);
     requestAnimationFrame(() => document.getElementById("account")?.scrollIntoView({ block: "start" }));
   };
   /** The running membership that pays for the session being booked, and that session in it. */
   const paying = book && me ? me.memberships.find((m) => isLive(m) && m.sessions.some((x) => x.id === book)) : undefined;
   const booking = paying?.sessions.find((x) => x.id === book);
+  const weeks = me?.weeks ?? [];
+  /** The open weeks that still have one of this session to book. */
+  const roomy = booking ? weeks.filter((w, i) => !w.onHold && roomIn(booking, i) > 0) : [];
+  const none =
+    !booking || !paying || roomy.length
+      ? ""
+      : weeks.length && weeks.every((w) => w.onHold)
+        ? `Your membership is on hold.${weeks[0].resume ? ` You can book again from ${weeks[0].resume}.` : ""}`
+        : booking.left === 0 && (booking.booked?.[0] ?? 0) < booking.each
+        ? `Your new sessions arrive with your next weekly payment${paying.weekEnds ? `, on ${paying.weekEnds}` : ""}.`
+        : `You’ve booked ${booking.each === 2 ? "both of your" : booking.each === 1 ? "your" : `all ${booking.each} of your`} session${booking.each === 1 ? "" : "s"} for this week.${me?.nextOpens ? ` Next week opens to book on ${me.nextOpens}.` : ""}`;
+  /** The booking being moved, while it can be. */
+  const toMove = moving && me ? me.bookings.find((b) => b.id === moving && b.sessionId && b.day && typeof b.at === "number") : undefined;
 
   // The gender answer they gave when they joined goes to the booking page, which picks their therapist
   // from it (src/lib/gender-answer.ts): a member booking from here isn't asked it again. An answer
@@ -224,30 +263,45 @@ export function MemberAccount() {
         <header className="booking__head">
           <div>
             <p className="booking__label">StretchFLEX</p>
-            <h1 className="booking__title">{phase !== "in" ? "Members" : paying && booking ? "Book your session" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
+            <h1 className="booking__title">{phase !== "in" ? "Members" : toMove ? "Change your time" : paying && booking ? "Book your session" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
           </div>
           <p className="booking__note">Your bookings, and your membership if you have one, any time.</p>
         </header>
 
         {/* Booking as a member: laid out as the booking page is, its bar above its own frame. */}
-        {phase === "in" && me && paying && booking ? (
+        {phase === "in" && me && toMove ? (
+          <MemberBook
+            key={`move ${toMove.id}`}
+            sessionId={toMove.sessionId!}
+            plan=""
+            weeks={[weekOfDay(toMove.day!, "This booking’s week")]}
+            today={me.today ?? ""}
+            none=""
+            move={{ id: toMove.id, time: new Date(toMove.at!).toLocaleString("sv-SE", { timeZone: "Australia/Perth" }).replace(" ", "T") + "+0800", day: toMove.day! }}
+            gender={me.gender ?? ""}
+            onBooked={(now) => show(now as unknown as Me)}
+            onSignedOut={() => ((signOuts.current += 1), setMark(null), setMe(null), setPhase("email"))}
+            onClose={closeBook}
+          />
+        ) : phase === "in" && me && paying && booking ? (
           <MemberBook
             key={`${paying.id} ${booking.id}`}
             sessionId={booking.id}
             plan={paying.name}
-            left={booking.left}
-            resets={paying.status === "active" ? paying.weekEnds : ""}
+            weeks={roomy}
+            today={me.today ?? ""}
+            none={none}
             gender={me.gender ?? ""}
             onBooked={(now) => show(now as unknown as Me)}
             onSignedOut={() => ((signOuts.current += 1), setMark(null), setMe(null), setPhase("email"))}
             onClose={closeBook}
           />
         ) : null}
-        <div className="booking__frame" hidden={Boolean(phase === "in" && me && paying && booking)}>
+        <div className="booking__frame" hidden={Boolean(phase === "in" && me && (toMove || (paying && booking)))}>
           {phase === "loading" ? (
             <div className="booking__loading" aria-hidden="true" />
-          ) : phase === "in" && me && paying && booking ? null : phase === "in" && me ? (
-            <Account me={me} onChange={show} onSignOut={signOut} onBook={openBook} busy={busy} />
+          ) : phase === "in" && me && (toMove || (paying && booking)) ? null : phase === "in" && me ? (
+            <Account me={me} onChange={show} onSignOut={signOut} onBook={openBook} onMove={setMoving} busy={busy} />
           ) : (
             <form
               className="macc macc--sign"
@@ -363,11 +417,17 @@ const isLive = (m: Membership) => m.status === "active" || m.status === "cancel-
  * greeting, each membership in one card (its code and this week's sessions), the bookings as
  * date cards, then payments, pause and cancel, each in a box of its own.
  */
-function Account({ me, onChange, onSignOut, onBook, busy }: { me: Me; onChange: (me: Me) => void; onSignOut: () => void; onBook: (session: string) => void; busy: boolean }) {
+function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; onChange: (me: Me) => void; onSignOut: () => void; onBook: (session: string) => void; onMove: (booking: number) => void; busy: boolean }) {
   const [older, setOlder] = useState(false);
   const upcoming = me.bookings.filter((b) => !b.past);
   const past = me.bookings.filter((b) => b.past);
   const live = me.memberships.filter(isLive);
+  // A member sees their week, Monday to Sunday, and books from their membership: no all-time list and no link to the public booking page.
+  const weeks = live.length ? (me.weeks ?? []) : [];
+  const inWeeks = (b: Booking) => weeks.some((w) => Boolean(b.day) && b.day! >= w.from && b.day! <= w.to);
+  const later = upcoming.filter((b) => !inWeeks(b));
+  const each = live.reduce((n, m) => n + m.sessions.reduce((k, s) => k + s.each, 0), 0);
+  const card = (b: Booking) => <BookingCard key={b.id} b={b} onMove={onMove} onChange={onChange} />;
   const next = upcoming.find((b) => typeof b.at === "number");
   return (
     <div className="bf mb macc">
@@ -394,43 +454,83 @@ function Account({ me, onChange, onSignOut, onBook, busy }: { me: Me; onChange: 
       ) : null}
 
       {me.memberships.map((m) => (
-        <Plan key={m.id} m={m} name={me.name || me.firstName || ""} onBook={onBook} />
+        <Plan key={m.id} m={m} name={me.name || me.firstName || ""} weeks={weeks} nextOpens={me.nextOpens ?? ""} onBook={onBook} />
       ))}
 
-      <section className="macc__sec">
-        <h3 className="macc__h">Your bookings</h3>
-        {upcoming.length ? (
-          <ul className="mb__list">
-            {upcoming.map((b) => (
-              <BookingCard key={b.id} b={b} />
-            ))}
-          </ul>
-        ) : me.acuityDown ? null : (
-          <p className="bf__lead">You have no sessions booked.</p>
-        )}
-        <div className="macc__go">
-          <a className="btn" href="/book-your-session">
-            {upcoming.length ? "Book another session" : "Book a session"}
-          </a>
-          {past.length ? (
-            <button type="button" className="booking__all" aria-expanded={older} onClick={() => setOlder(!older)}>
-              {older ? "Hide past bookings" : `Show past bookings (${past.length})`}
-            </button>
-          ) : null}
-        </div>
-        {older && past.length ? (
-          <ul className="mb__list">
-            {past.map((b) => (
-              <BookingCard key={b.id} b={b} />
-            ))}
-          </ul>
-        ) : null}
-        {upcoming.length ? (
-          <p className="macc__soft">
-            Change or cancel online until 24 hours before your session. After that, call <a href={PHONE.href}>{PHONE.label}</a>.
+      {weeks.length ? (
+        <>
+          {weeks.map((w, i) => {
+            const mine = me.bookings.filter((b) => Boolean(b.day) && b.day! >= w.from && b.day! <= w.to).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+            return (
+              <section key={w.from} className="macc__sec mweek">
+                <h3 className="macc__h">{w.name}</h3>
+                <p className="mweek__range">{w.label}</p>
+                {w.onHold ? (
+                  <p className="mweek__rule">
+                    <strong>You’re on hold.</strong> Nothing to book {w.name.toLowerCase()}.{w.resume ? ` Booking opens again on ${w.resume}.` : ""}
+                  </p>
+                ) : i === 0 && each ? (
+                  <p className="mweek__rule">
+                    <strong>
+                      {each} session{each === 1 ? "" : "s"} a week.
+                    </strong>{" "}
+                    You can book this week’s days only, Monday to Sunday.
+                  </p>
+                ) : null}
+                {w.onHold ? null : (
+                <ol className="mweek__days" aria-label={`${w.name}, day by day`}>
+                  {daysOf(w.from).map((d) => {
+                    const on = mine.filter((b) => b.day === d);
+                    return (
+                      <li key={d} className={`mweek__day${d === me.today ? " is-today" : ""}${me.today && d < me.today ? " is-past" : ""}${on.length ? " is-booked" : ""}`}>
+                        <span>{dayPart(d, { weekday: "short" })}</span>
+                        <strong>{dayPart(d, { day: "numeric" })}</strong>
+                        {on.map((b) => (
+                          <em key={b.id}>{typeof b.at === "number" ? day(b.at, { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "") : "Booked"}</em>
+                        ))}
+                      </li>
+                    );
+                  })}
+                </ol>
+                )}
+                {/* On hold: only a session already booked for the week still shows, so it can be cancelled. */}
+                {mine.length ? <ul className="mb__list">{mine.map(card)}</ul> : me.acuityDown || w.onHold ? null : <p className="bf__lead">{i ? "Nothing booked for next week yet." : "Nothing booked this week yet."}</p>}
+              </section>
+            );
+          })}
+          <p className="macc__soft mweek__next">
+            {me.nextOpens ? `Next week opens to book on ${me.nextOpens}. We’ll email you that morning.` : "Next week is open to book now."} Change or cancel a session until 24 hours before it. After that, call{" "}
+            <a href={PHONE.href}>{PHONE.label}</a>.
           </p>
-        ) : null}
-      </section>
+          {later.length ? (
+            <section className="macc__sec">
+              <h3 className="macc__h">Later bookings</h3>
+              <ul className="mb__list">{later.map(card)}</ul>
+            </section>
+          ) : null}
+        </>
+      ) : (
+        <section className="macc__sec">
+          <h3 className="macc__h">Your bookings</h3>
+          {upcoming.length ? <ul className="mb__list">{upcoming.map(card)}</ul> : me.acuityDown ? null : <p className="bf__lead">You have no sessions booked.</p>}
+          <div className="macc__go">
+            <a className="btn" href="/book-your-session">
+              {upcoming.length ? "Book another session" : "Book a session"}
+            </a>
+            {past.length ? (
+              <button type="button" className="booking__all" aria-expanded={older} onClick={() => setOlder(!older)}>
+                {older ? "Hide past bookings" : `Show past bookings (${past.length})`}
+              </button>
+            ) : null}
+          </div>
+          {older && past.length ? <ul className="mb__list">{past.map(card)}</ul> : null}
+          {upcoming.length ? (
+            <p className="macc__soft">
+              Change or cancel online until 24 hours before your session. After that, call <a href={PHONE.href}>{PHONE.label}</a>.
+            </p>
+          ) : null}
+        </section>
+      )}
 
       {live.map((m) => (
         <Manage key={m.id} m={m} named={live.length > 1} onChange={onChange} />
@@ -448,8 +548,24 @@ function Account({ me, onChange, onSignOut, onBook, busy }: { me: Me; onChange: 
 }
 
 /** One booking, as the bookings page draws it: the date block, the session, when, and the way to change it. */
-function BookingCard({ b }: { b: Booking }) {
+function BookingCard({ b, onMove, onChange }: { b: Booking; onMove: (booking: number) => void; onChange: (me: Me) => void }) {
   const at = typeof b.at === "number" ? b.at : null;
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const unbook = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const { status, data } = await call("/unbook", { id: b.id });
+      if (status === 200) return onChange(data as unknown as Me);
+      setError(errorOf(data, "Something went wrong. Please call us."));
+    } catch {
+      setError("We couldn’t reach StretchFLEX just now. Please try again or call us.");
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <li className={`mb__item${b.past ? " is-off" : ""}`}>
       {at !== null ? (
@@ -475,7 +591,42 @@ function BookingCard({ b }: { b: Booking }) {
             </a>
           </div>
         ) : null}
-        {!b.past && !b.manage ? (
+        {!b.past && (b.move || b.cancel) ? (
+          asking ? (
+            <>
+              <p className="mb__note">
+                <strong>Cancel this session?</strong> It goes back to your week, so you can book another time.
+              </p>
+              {error ? (
+                <p className="sq__alert" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <div className="mb__actions">
+                <button type="button" className="booking__all mb__btn" onClick={unbook} disabled={busy}>
+                  {busy ? "Cancelling…" : "Yes, cancel it"}
+                </button>
+                <button type="button" className="booking__all mb__btn" onClick={() => (setAsking(false), setError(""))} disabled={busy}>
+                  Keep it
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="mb__actions">
+              {b.move && b.sessionId ? (
+                <button type="button" className="booking__all mb__btn" onClick={() => onMove(b.id)}>
+                  Change time
+                </button>
+              ) : null}
+              {b.cancel ? (
+                <button type="button" className="booking__all mb__btn" onClick={() => setAsking(true)}>
+                  Cancel
+                </button>
+              ) : null}
+            </div>
+          )
+        ) : null}
+        {!b.past && !b.manage && !b.move && !b.cancel ? (
           <p className="mb__note">
             {at !== null && at - Date.now() < 24 * 3_600_000 ? "It’s less than 24 hours away, so changes" : "Changes to this booking"} are by phone: <a href={PHONE.href}>{PHONE.label}</a>.
           </p>
@@ -492,7 +643,7 @@ const shortDay = (iso: string) => {
 };
 
 /** One membership in a card: what it is, the code, and the sessions left this week with a way to book each. */
-function Plan({ m, name, onBook }: { m: Membership; name: string; onBook: (session: string) => void }) {
+function Plan({ m, name, weeks, nextOpens, onBook }: { m: Membership; name: string; weeks: Week[]; nextOpens: string; onBook: (session: string) => void }) {
   const [copied, setCopied] = useState(false);
   /** The code stays out of sight until it's asked for: booking from this page doesn't need it. */
   const [shown, setShown] = useState(false);
@@ -558,31 +709,46 @@ function Plan({ m, name, onBook }: { m: Membership; name: string; onBook: (sessi
             )}
           </div>
           <div>
-            <h4 className="macc__label">Sessions this week</h4>
+            <h4 className="macc__label">Your sessions</h4>
             <ul className="macc__sessions">
-              {m.sessions.map((s) => {
-                const left = s.left ?? null;
-                return (
-                  <li key={s.id}>
-                    <span className="macc__what">
-                      <strong>{left === null ? `${s.each} a week` : left === 0 ? "None left this week" : `${left} of ${s.each} left this week`}</strong>
-                      <span>{s.name}</span>
-                    </span>
-                    {left !== 0 ? (
-                      <button type="button" className="btn macc__book" onClick={() => onBook(s.id)}>
-                        Book<span className="sr-only"> {s.name}</span>
-                      </button>
-                    ) : null}
-                  </li>
-                );
-              })}
+              {m.sessions.flatMap((s) =>
+                (weeks.length ? weeks : [null]).map((w, i) => {
+                  const when = (w?.name ?? "This week").toLowerCase();
+                  const booked = s.booked?.[i] ?? 0;
+                  const room = w?.onHold ? 0 : roomIn(s, i);
+                  const arrives = m.weekEnds.replace(/ \d{4}$/, "");
+                  return (
+                    <li key={`${s.id} ${i}`}>
+                      <span className="macc__what">
+                        <strong>
+                          {w?.onHold
+                            ? `On hold ${when}`
+                            : room
+                              ? `${room} of ${s.each} left ${when}`
+                              : booked >= s.each
+                                ? `${s.each === 2 ? "Both" : `All ${s.each}`} booked ${when}`
+                                : arrives
+                                  ? `New sessions on ${arrives}, with your weekly payment`
+                                  : "None to book right now"}
+                        </strong>
+                        <span>{s.name}</span>
+                      </span>
+                      {room ? (
+                        <button type="button" className="btn macc__book" onClick={() => onBook(s.id)}>
+                          Book<span className="sr-only"> {s.name}</span>
+                        </button>
+                      ) : null}
+                    </li>
+                  );
+                }),
+              )}
             </ul>
-            {m.weekEnds ? (
-              <p className="macc__soft">
-                {/* Asked to cancel inside the minimum term, with payments still to come: the weeks carry on, so this is not their last. */}
-                {m.status === "cancel-requested" && !(m.cancelAt && m.paymentsLeft) ? `Your last week ends ${m.weekEnds}.` : `New sessions on ${m.weekEnds}, when your next payment is taken. Unused sessions don’t carry over.`}
-              </p>
-            ) : null}
+            <p className="macc__soft">
+              {/* Asked to cancel inside the minimum term, with payments still to come: the weeks carry on, so this is not their last. */}
+              {m.status === "cancel-requested" && m.weekEnds && !(m.cancelAt && m.paymentsLeft)
+                ? `Your last week ends ${m.weekEnds}.`
+                : `A week is Monday to Sunday. ${nextOpens ? `Next week opens to book on ${nextOpens}.` : "Next week is open to book now."} Unused sessions don’t carry over.`}
+            </p>
           </div>
         </div>
       ) : null}
@@ -804,23 +970,16 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
           {m.status === "active" ? (
             asking ? (
               <>
-                {m.termDone ? (
-                  <p>
-                    <strong>Cancel {m.name}?</strong>{" "}
-                    {onHold ? (
-                      <>You’re on hold, so it ends today, and you won’t be charged again.</>
-                    ) : (
-                      <>
-                        It ends at the end of this week{m.weekEnds ? `, ${m.weekEnds}` : ""}, and you won’t be charged after that. You can still use any sessions left this week.
-                      </>
-                    )}
-                  </p>
-                ) : (
-                  <p>
-                    <strong>Cancel {m.name}?</strong> It ends on {m.minimumEnd}, at the end of your minimum term. {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} remain
-                    {m.paymentsLeft === 1 ? "s" : ""}, the last on {m.cancelFrom}, and you won’t be charged after that.
-                  </p>
-                )}
+                <p>
+                  <strong>Cancel {m.name}?</strong>{" "}
+                  {onHold ? (
+                    <>You’re on hold, so it ends today. You won’t be charged again.</>
+                  ) : (
+                    <>
+                      It ends {m.weekEnds ? `on ${m.weekEnds}` : "at the end of this week"}. You won’t be charged again, and you can still use this week’s sessions.
+                    </>
+                  )}
+                </p>
                 {error ? (
                   <p className="sq__alert" role="alert">
                     {error}
@@ -835,24 +994,22 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
                   </button>
                 </p>
               </>
-            ) : (
+            ) : m.termDone ? (
               <>
-                {m.termDone ? (
-                  <p>Your minimum term is complete, so you can cancel any time. It ends at the end of the week you cancel in.</p>
-                ) : (
-                  <>
-                    <p>
-                      You can cancel here any time. Your minimum term ends <strong>{m.minimumEnd}</strong>, so your membership ends then.
-                    </p>
-                    <p className="macc__soft">
-                      Serious illness, injury or a permanent move? <a href={PHONE.href}>Talk to us</a>.
-                    </p>
-                  </>
-                )}
+                <p>Your minimum term is done. You can cancel any time, and it ends at the end of that week.</p>
                 <p className="macc__actions">
                   <button type="button" className="booking__all macc__stop" onClick={() => setAsking(true)}>
                     Cancel membership
                   </button>
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  You can cancel after your last minimum-term payment, on <strong>{m.cancelFrom}</strong>.
+                </p>
+                <p className="macc__soft">
+                  {m.paymentsLeft} weekly payment{m.paymentsLeft === 1 ? "" : "s"} to go. Serious illness, injury or a permanent move? <a href={PHONE.href}>Talk to us</a>.
                 </p>
               </>
             )

@@ -68,6 +68,8 @@ export type Member = {
   stoppedAt?: string;
   /** Last time the daily check looked. */
   checkedAt?: string;
+  /** The week (its Monday, Perth) they were last emailed is open to book: one email a week (tellNewWeek). */
+  weekTold?: string;
   updatedAt: string;
   /**
    * Who takes the weekly payment: nothing here means Acuity's own subscription (as every membership was
