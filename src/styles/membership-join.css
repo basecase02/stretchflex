@@ -364,6 +364,17 @@
   color: var(--blue);
 }
 
+/* The studio's own rule on cancelling, across the box and a little darker: Square's page under it
+   carries small print of its own. */
+.mjoin__trust .mjoin__trust-rule {
+  grid-column: 1 / -1;
+  color: var(--navy);
+}
+
+.mjoin__trust-rule strong {
+  font-weight: 700;
+}
+
 .mjoin__window {
   position: relative;
 }

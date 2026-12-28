@@ -709,6 +709,18 @@ export function MembershipJoin() {
                         StretchFLEX is operated by {COMPANY.name}, ABN {COMPANY.abn}. {ADDRESS}.
                       </span>
                     </li>
+                    {/* Square's page, just under this, has small print of its own ("You may cancel at any time"). The
+                        studio's rule on cancelling, agreed to at step 1, is said again here in the same words. */}
+                    {factsOf(plan, true)
+                      .filter((fact) => fact.key === "cancel")
+                      .map((fact) => (
+                        <li key={fact.key} className="mjoin__trust-rule">
+                          <Draw name={fact.key} />
+                          <span>
+                            <strong>{fact.label}:</strong> {fact.text}
+                          </span>
+                        </li>
+                      ))}
                   </ul>
                   {payUrl && !returned ? (
                     <>
