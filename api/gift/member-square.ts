@@ -1262,7 +1262,7 @@ async function holdNow(m: Member, email: string, b: Record<string, unknown>, now
     buttons: [[`${M.SITE()}${MEMBER_PAGE}`, "Member log in"]],
     after: [
       "This is the one hold included with your membership. Time on hold doesn’t count towards your minimum term.",
-      "Plans changed? You can cancel the hold from your member page until the day before it starts. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+      "A booked hold can’t be cancelled or changed. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
     ],
   }).catch((e) => console.error("hold email", e));
   return M.ok(await M.memberView(email));

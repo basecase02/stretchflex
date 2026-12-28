@@ -906,3 +906,44 @@
     gap: 4px;
   }
 }
+
+/* ───────── "Are you sure?" before a hold is booked: a pop-up over the page. ───────── */
+.macc__modal {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--white);
+  color: var(--navy);
+  box-shadow: 0 24px 60px rgb(6 49 78 / 0.35);
+  overflow: auto;
+}
+
+.macc__modal::backdrop {
+  background: rgb(6 49 78 / 0.6);
+}
+
+.macc__modal-in {
+  display: grid;
+  gap: 10px;
+  padding: 22px 20px 20px;
+}
+
+.macc__modal-in p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.macc__modal-title {
+  margin: 0;
+  font-family: var(--font-display), "Arial Black", sans-serif;
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.macc__modal .macc__actions {
+  margin-top: 6px;
+}

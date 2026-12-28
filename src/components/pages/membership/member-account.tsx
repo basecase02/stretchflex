@@ -734,8 +734,15 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  // The hold's own form: closed, open (choosing), or taking a booked hold back.
-  const [holding, setHolding] = useState<"" | "choose" | "undo">("");
+  // The hold's own form: closed, open (choosing), or asked "are you sure?" in a pop-up before it is booked (a booked hold can't be taken back).
+  const [holding, setHolding] = useState<"" | "choose" | "sure">("");
+  const sure = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = sure.current;
+    if (!d) return;
+    if (holding === "sure" && !d.open) d.showModal();
+    if (holding !== "sure" && d.open) d.close();
+  }, [holding]);
   const [holdDay, setHoldDay] = useState("");
   const [holdLength, setHoldLength] = useState(7);
   const [holdError, setHoldError] = useState("");
@@ -759,11 +766,11 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
     }
   };
 
-  const hold = async (path: "/hold" | "/hold-cancel") => {
+  const hold = async () => {
     setBusy(true);
     setHoldError("");
     try {
-      const { status, data } = await call(path, path === "/hold" ? { id: m.id, from: start?.day, days: end?.days } : { id: m.id });
+      const { status, data } = await call("/hold", { id: m.id, from: start?.day, days: end?.days });
       if (status === 200) {
         setHolding("");
         onChange(data as unknown as Me);
@@ -822,25 +829,6 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
                 <p>
                   Your one hold has been used ({m.hold.from} to {m.hold.to}).
                 </p>
-              ) : holding === "undo" ? (
-                <>
-                  <p>
-                    <strong>Cancel your hold?</strong> Your membership and weekly payments carry on as usual, and your hold stays yours to use another time.
-                  </p>
-                  {holdError ? (
-                    <p className="sq__alert" role="alert">
-                      {holdError}
-                    </p>
-                  ) : null}
-                  <p className="macc__actions">
-                    <button type="button" className="btn" onClick={() => hold("/hold-cancel")} disabled={busy}>
-                      {busy ? "Sending…" : "Yes, cancel my hold"}
-                    </button>
-                    <button type="button" className="booking__all" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
-                      Keep my hold
-                    </button>
-                  </p>
-                </>
               ) : (
                 <>
                   <dl className="macc__facts">
@@ -866,18 +854,11 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
                       <dd>{m.hold.resume}</dd>
                     </div>
                   </dl>
-                  <p className="macc__soft">No payments are taken while you’re on hold.</p>
-                  {m.hold.canCancel ? (
-                    <p className="macc__actions">
-                      <button type="button" className="booking__all" onClick={() => setHolding("undo")}>
-                        Cancel this hold
-                      </button>
-                    </p>
-                  ) : null}
+                  <p className="macc__soft">No payments are taken while you’re on hold. A booked hold can’t be cancelled.</p>
                 </>
               )
             ) : start && end ? (
-              holding === "choose" ? (
+              holding ? (
                 <>
                   <p className="macc__fields">
                     <label>
@@ -905,24 +886,54 @@ function Manage({ m, named, onChange }: { m: Membership; named: boolean; onChang
                   <p>
                     On hold <strong>{start.label}</strong> to <strong>{end.to}</strong>. No payments in that time; your next one is on {end.resume}.
                   </p>
-                  {holdError ? (
-                    <p className="sq__alert" role="alert">
-                      {holdError}
-                    </p>
-                  ) : null}
                   <p className="macc__actions">
-                    <button type="button" className="btn" onClick={() => hold("/hold")} disabled={busy}>
-                      {busy ? "Sending…" : "Book my hold"}
+                    <button type="button" className="btn" onClick={() => (setHoldError(""), setHolding("sure"))} disabled={busy}>
+                      Book my hold
                     </button>
                     <button type="button" className="booking__all" onClick={() => (setHolding(""), setHoldError(""))} disabled={busy}>
                       Not now
                     </button>
                   </p>
+                  {/* Asked once more, in a pop-up, before it is booked: a booked hold can't be cancelled. */}
+                  <dialog
+                    ref={sure}
+                    className="macc__modal"
+                    aria-labelledby={`sure-${m.id}`}
+                    onCancel={(e) => busy && e.preventDefault()}
+                    onClose={() => setHolding((now) => (now === "sure" ? "choose" : now))}
+                    onClick={(e) => e.target === e.currentTarget && !busy && setHolding("choose")}
+                  >
+                    <div className="macc__modal-in">
+                      <h4 className="macc__modal-title" id={`sure-${m.id}`}>
+                        Are you sure you want to book this hold?
+                      </h4>
+                      <p>
+                        You’ll be on hold from <strong>{start.label}</strong> to <strong>{end.to}</strong>.
+                      </p>
+                      <p>
+                        <strong>Once it’s booked, you can’t cancel or lift it.</strong> You can’t book sessions on those days, and this is your one hold.
+                      </p>
+                      <p className="macc__soft">No payments in that time. Your next one is on {end.resume}.</p>
+                      {holdError ? (
+                        <p className="sq__alert" role="alert">
+                          {holdError}
+                        </p>
+                      ) : null}
+                      <p className="macc__actions">
+                        <button type="button" className="btn" onClick={hold} disabled={busy}>
+                          {busy ? "Booking…" : "Yes, book my hold"}
+                        </button>
+                        <button type="button" className="booking__all" onClick={() => setHolding("choose")} disabled={busy}>
+                          No, go back
+                        </button>
+                      </p>
+                    </div>
+                  </dialog>
                 </>
               ) : (
                 <>
                   <p>You can put your membership on hold once, for up to 30 days. No payments while you’re on hold.</p>
-                  <p className="macc__soft">It needs 7 days’ notice. Time on hold doesn’t count towards your minimum term.</p>
+                  <p className="macc__soft">It needs 7 days’ notice, and once booked it can’t be cancelled. Time on hold doesn’t count towards your minimum term.</p>
                   <p className="macc__actions">
                     <button type="button" className="booking__all" onClick={() => setHolding("choose")}>
                       Pause my membership

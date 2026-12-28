@@ -748,6 +748,8 @@ async function studioCancelNow(m: Member, paidUntil: number) {
 }
 
 /** A member row with its hold taken off. */
+/** A hold, once booked, stays booked: the member can't take it back (the studio's rule, 28 December 2026). */
+export const HOLD_IS_FINAL = true;
 export const NO_HOLD = { holdFrom: "", holdTo: "", holdResume: "", holdAskedAt: "", holdStudio: "" as const, holdEndTold: false };
 export const holdRange = (m: Member) => `${dayText(m.holdFrom)} to ${dayText(m.holdTo)}`;
 /** Where the studio changes a subscription's next payment date. */
@@ -1099,7 +1101,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
       buttons: [[`${SITE()}${MEMBER_PAGE}`, "Member log in"]],
       after: [
         "This is the one hold included with your membership. Time on hold doesn’t count towards your minimum term.",
-        "Plans changed? You can cancel the hold from your member page until the day before it starts. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
+        "A booked hold can’t be cancelled or changed. Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
       ],
     }).catch((e) => console.error("hold email", e));
     return ok(await memberView(email));
@@ -1114,6 +1116,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     const m = /^m#\d{1,12}$/.test(id) ? await Store.getRow<Member>(id) : null;
     if (!m || m.email !== email) return bad(422, "We couldn’t find that membership.");
     if (!m.holdFrom) return ok(await memberView(email));
+    if (HOLD_IS_FINAL) return bad(409, "A booked hold can’t be cancelled. Questions? Call us on 0432 569 077.");
     if (m.billing === "square") return Sq.memberHoldCancel(m, email);
     const now = Date.now();
     if (perthDay(now) >= m.holdFrom) return bad(400, "Your hold has already started. To change it, please call us on 0432 569 077.");
@@ -1261,7 +1264,7 @@ export async function memberView(email: string, now = Date.now()) {
         /** Their one hold, if asked for: booked (to come), on (now) or done. */
         hold:
           m.holdFrom && m.holdTo && m.holdResume
-            ? { from: dayText(m.holdFrom), to: dayText(m.holdTo), resume: dayText(m.holdResume), state: perthDay(now) < m.holdFrom ? "booked" : perthDay(now) < m.holdResume ? "on" : "done", canCancel: m.status === "active" && perthDay(now) < m.holdFrom }
+            ? { from: dayText(m.holdFrom), to: dayText(m.holdTo), resume: dayText(m.holdResume), state: perthDay(now) < m.holdFrom ? "booked" : perthDay(now) < m.holdResume ? "on" : "done", canCancel: !HOLD_IS_FINAL && m.status === "active" && perthDay(now) < m.holdFrom }
             : null,
         /** The payment dates a hold can start on (none: one is booked or used, or the membership isn't running). */
         holdStarts: m.status === "active" && !m.holdFrom ? holdStarts(acuityTime(m.expiration), now).map((d) => ({ day: d, label: dayText(d), ends: (m.billing === "square" ? Sq.HOLD_WEEKS : HOLD_LENGTHS).map((n) => ({ days: n, to: dayText(addDays(d, n - 1)), resume: dayText(addDays(d, n)) })) })) : [],
