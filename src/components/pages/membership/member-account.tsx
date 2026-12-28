@@ -262,7 +262,7 @@ export function MemberAccount() {
             <p className="booking__label">StretchFLEX</p>
             <h1 className="booking__title">{phase !== "in" ? "Members" : toMove ? "Change your time" : paying && booking ? "Book your session" : me?.memberships.length ? "Your membership" : "Your bookings"}</h1>
           </div>
-          <p className="booking__note">Your bookings, and your membership if you have one, any time.</p>
+          <p className="booking__note">Your membership and your bookings, any time.</p>
         </header>
 
         {/* Booking as a member: laid out as the booking page is, its bar above its own frame. */}
@@ -313,7 +313,7 @@ export function MemberAccount() {
                 <>
                   <h2 className="macc__title">{book ? "Sign in to book" : "Member log in"}</h2>
                   <p className="macc__lead">
-                    {book ? "Sign in once on this device. After that, booking is just picking a time. " : ""}Use the email you booked or joined with. We’ll email you a 6-digit code. No password needed.
+                    {book ? "Sign in once on this device. After that, booking is just picking a time. " : ""}Use the email you joined with. We’ll email you a 6-digit code. No password needed.
                   </p>
                   <label className="bf__field">
                     <span>Email</span>
@@ -333,7 +333,7 @@ export function MemberAccount() {
                 <>
                   <h2 className="macc__title">Check your email</h2>
                   <p className="macc__lead">
-                    If <strong>{email}</strong> has a booking or membership with us, a code is on its way. It works for 10 minutes.
+                    We’ve emailed a code to <strong>{email}</strong>. It works for 10 minutes.
                   </p>
                   <label className="bf__field">
                     <span>6-digit code</span>

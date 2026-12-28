@@ -4,8 +4,8 @@
 //                                       made or moved (a membership code used by someone else)
 //   GET  /api/gift/membership-paid      ?p=<plan>&o=<order> or &since=<ms>&v=<visit>: has the Join
 //                                       page's membership been paid? (paid or not, and nothing else)
-//   POST /api/gift/member/code          { email } → a 6-digit sign-in code, emailed to a member, or to
-//                                       anyone Acuity has a booking for (the page shows them their bookings)
+//   POST /api/gift/member/code          { email } → a 6-digit sign-in code, emailed to a member only; anyone
+//                                       else is told at once that the email isn't a member (409, nothing sent)
 //   POST /api/gift/member/verify        { email, code } → signed in for 30 days (cookie)
 //   GET  /api/gift/member/me            the signed-in client's memberships (if any) and bookings, live from Acuity
 //   POST /api/gift/member/book          { session, time } → a signed-in member books a session their membership
@@ -59,6 +59,8 @@ export type Result = { status: number; body: Record<string, unknown>; cookies?: 
 export const ok = (body: Record<string, unknown> = {}): Result => ({ status: 200, body: { ok: true, ...body } });
 export const bad = (status: number, error: string): Result => ({ status, body: { error } });
 
+/** Said on the member page's sign-in to an email that has no membership. */
+export const NOT_A_MEMBER = "This email isn’t a StretchFLEX member. Check the spelling, or use the email you joined with.";
 export const EMAIL = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/i;
 export const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f\u007f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 export const lower = (v: unknown) => text(v, 120).toLowerCase();
@@ -890,30 +892,22 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     const email = lower(readJson(o.raw).email);
     if (!EMAIL.test(email)) return bad(400, "Check your email address.");
     if (!(await underLimit(o.ip, 10, "member-code")) || !(await underLimit(email, 5, "member-code-email"))) return bad(429, "Too many codes asked for. Please try again in an hour, or call us on 0432 569 077.");
-    // The same answer for everyone, member or not.
-    // (null: Acuity couldn't be asked.)
-    const theirs = (await Store.allMembers()).some((m) => m.email === email) || (await hasBookings(email));
-    if (theirs) {
-      const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-      await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${code}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
-      await tellMember(
-        email,
-        `${code} is your StretchFLEX sign-in code`,
-        {
-          title: "Your sign-in code",
-          big: { label: "Enter this code", value: code },
-          intro: `Here is your code to sign in and see your StretchFLEX bookings. It works for ${CODE_MINUTES} minutes.`,
-          after: ["Please don’t share this code with anyone. Didn’t ask for it? You can ignore this email: nobody can sign in without the code."],
-          why: "You're receiving this because someone asked to sign in at stretchflex.au with this email address.",
-        },
-        false,
-      );
-    } else if (theirs === false) {
-      // Not a client: nothing is sent. A code nobody can know is kept all the same, so typing one afterwards is
-      // answered exactly as it is for a client ("that code isn't right"), and can't be used to find out who is one.
-      // (Never when Acuity couldn't be asked: it would take the place of a code a client was emailed a moment ago.)
-      await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${randomBytes(16).toString("hex")}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
-    }
+    // Members only (the studio's rule, 28 December 2026): anyone else is told so straight away, and no code is emailed.
+    if (!(await Store.allMembers()).some((m) => m.email === email)) return bad(409, NOT_A_MEMBER);
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${code}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
+    await tellMember(
+      email,
+      `${code} is your StretchFLEX sign-in code`,
+      {
+        title: "Your sign-in code",
+        big: { label: "Enter this code", value: code },
+        intro: `Here is your code to sign in and see your StretchFLEX bookings. It works for ${CODE_MINUTES} minutes.`,
+        after: ["Please don’t share this code with anyone. Didn’t ask for it? You can ignore this email: nobody can sign in without the code."],
+        why: "You're receiving this because someone asked to sign in at stretchflex.au with this email address.",
+      },
+      false,
+    );
     return ok({ sent: true });
   }
 
@@ -1149,17 +1143,6 @@ const CHANGE_CLOSES_MS = 24 * 3_600_000;
 type AcuityAppointment = { id: number; datetime: string; email?: string; type?: string; calendar?: string; canceled?: boolean; certificate?: string | null; appointmentTypeID?: number; confirmationPage?: string; firstName?: string; lastName?: string; canClientCancel?: boolean; canClientReschedule?: boolean };
 /** Acuity's email filter is exact (checked 23 December 2026), but an empty one returns everyone: only rows that carry this email are ever used. */
 const theirOwn = (email: string) => (a: { email?: string }) => Boolean(email) && lower(a.email) === email;
-
-/** Whether Acuity has a booking for this email, in the last year or to come: then they can sign in to see it. null: Acuity couldn't be asked. */
-async function hasBookings(email: string, now = Date.now()): Promise<boolean | null> {
-  try {
-    const list = await acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${perthDay(now - 365 * DAY)}&max=1&excludeForms=true`);
-    return Array.isArray(list) && list.some(theirOwn(email));
-  } catch (e) {
-    console.error("member code: Acuity", e);
-    return null;
-  }
-}
 
 /** On hold on a day (Perth): from the hold's first day until payments start again. No sessions are booked for a day on hold. */
 const heldOn = (m: Member, day: string) => Boolean(m.holdFrom && m.holdResume) && day >= m.holdFrom! && day < m.holdResume!;
