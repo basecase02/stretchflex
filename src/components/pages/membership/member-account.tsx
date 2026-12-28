@@ -458,38 +458,45 @@ function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; on
         <>
           {weeks.map((w, i) => {
             const mine = me.bookings.filter((b) => Boolean(b.day) && b.day! >= w.from && b.day! <= w.to).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+            // The bracket they can book in: from today (or the week's first day) to its Sunday, without the days on hold.
+            const days = daysOf(w.from).filter((d) => d >= (me.today ?? "") && !w.held?.includes(d));
+            const sessions = live.flatMap((m) => m.sessions);
+            const room = days.length ? sessions.reduce((n, x) => n + roomIn(x, i), 0) : 0;
+            const booked = sessions.length > 0 && sessions.every((x) => (x.booked?.[i] ?? 0) >= x.each);
+            const short = (d: string) => dayPart(d, { weekday: "short", day: "numeric", month: "short" }).replace(",", "");
             return (
               <section key={w.from} className="macc__sec mweek">
                 <h3 className="macc__h">Your bookings {w.name.toLowerCase()}</h3>
-                <p className="mweek__range">{w.label}</p>
                 {w.onHold ? (
                   <p className="mweek__rule">
                     <strong>You’re on hold.</strong> Nothing to book {w.name.toLowerCase()}.{w.resume ? ` Booking opens again on ${w.resume}.` : ""}
                   </p>
-                ) : i === 0 && each ? (
-                  <p className="mweek__rule">
-                    <strong>
-                      {each} session{each === 1 ? "" : "s"} a week.
-                    </strong>{" "}
-                    You can book this week’s days only, Monday to Sunday.
-                  </p>
-                ) : null}
-                {w.onHold ? null : (
-                <ol className="mweek__days" aria-label={`Your bookings ${w.name.toLowerCase()}, day by day`}>
-                  {daysOf(w.from).map((d) => {
-                    const on = mine.filter((b) => b.day === d);
-                    return (
-                      <li key={d} className={`mweek__day${d === me.today ? " is-today" : ""}${me.today && d < me.today ? " is-past" : ""}${on.length ? " is-booked" : ""}`}>
-                        <span>{dayPart(d, { weekday: "short" })}</span>
-                        <strong>{dayPart(d, { day: "numeric" })}</strong>
-                        {on.map((b) => (
-                          <em key={b.id}>{typeof b.at === "number" ? day(b.at, { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "") : "Booked"}</em>
-                        ))}
-                        {!on.length && d === me.today ? <i>Today</i> : null}
-                      </li>
-                    );
-                  })}
-                </ol>
+                ) : (
+                  <div className="mweek__rule mweek__rule--row">
+                    <p className="mweek__free">
+                      {room ? (
+                        <>
+                          <span>You can book from</span>
+                          {short(days[0])} to {short(days[days.length - 1])}
+                        </>
+                      ) : booked ? (
+                        <>
+                          <span>{w.name}</span>
+                          All booked
+                        </>
+                      ) : (
+                        <>
+                          <span>{w.name}</span>
+                          {short(w.from)} to {short(w.to)}
+                        </>
+                      )}
+                    </p>
+                    {each ? (
+                      <p className="mweek__each">
+                        {each} session{each === 1 ? "" : "s"} a week
+                      </p>
+                    ) : null}
+                  </div>
                 )}
                 {/* On hold: only a session already booked for the week still shows, so it can be cancelled. */}
                 {mine.length ? <ul className="mb__list">{mine.map(card)}</ul> : me.acuityDown || w.onHold ? null : <p className="bf__lead">{i ? "Nothing booked for next week yet." : "Nothing booked this week yet."} To book, tap Book under Your sessions.</p>}
