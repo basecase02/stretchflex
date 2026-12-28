@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { isTestTag, tagFrom, tidyTag } from "../../src/lib/source-tag";
-import { bookingList, bookingMatches, linkTo, matches, NO_TAG, payOf, readAsk, sourceReport, sourcesSheet, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
+import { bookingList, bookingMatches, linkPage, linkTo, matches, NO_TAG, payOf, readAsk, sourceReport, sourcesSheet, STEPS, stepOf, studioReport, TRACKS_START, type Appointment } from "./unfinished-report";
 import type { Arrival, Unfinished } from "./services";
 
 const NOW = Date.parse("2027-01-10T03:00:00Z");
@@ -188,7 +188,7 @@ test("tags are tidied one way: small letters, dashes, the platforms' short names
 test("sources: arrivals, started booking, details, booked and money taken, by source and campaign", () => {
   const day = (ago: number) => new Date(NOW - ago * 864e5).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
   const arrivals: Arrival[] = [
-    { day: day(0), source: "instagram", campaign: "jan", count: 5, phone: 4, computer: 1 },
+    { day: day(0), source: "instagram", campaign: "jan", count: 5, phone: 4, computer: 1, "at:/membership": 3, "at:/": 2 },
     { day: day(3), source: "instagram", campaign: "", count: 3, phone: 3 },
     { day: day(1), source: "linkedin", campaign: "", count: 2, computer: 2 },
     { day: day(40), source: "instagram", campaign: "jan", count: 50, phone: 50 },
@@ -221,13 +221,21 @@ test("sources: arrivals, started booking, details, booked and money taken, by so
   // The same numbers as a spreadsheet: each source, its campaigns under it, then the visits without a tag.
   const sheet = sourcesSheet(r).replace("\ufeff", "").split("\r\n").map((l) => l.slice(1, -1).split('","'));
   assert.deepEqual(sheet.slice(1), [
-    ["Instagram", "All campaigns", "8", "7", "1", "3", "2", "1", "65.00", "13%"],
-    ["Instagram", "jan", "5", "4", "1", "2", "2", "1", "65.00", "20%"],
-    ["Instagram", "No campaign", "3", "3", "0", "1", "0", "0", "0.00", "0%"],
-    ["LinkedIn", "", "2", "0", "2", "1", "1", "1", "95.00", "50%"],
-    ["No tag", "", "", "", "", "1", "1", "1", "45.00", ""],
+    ["Instagram", "All campaigns", "Memberships (3), Home page (2)", "8", "7", "1", "3", "2", "1", "65.00", "13%"],
+    ["Instagram", "jan", "Memberships (3), Home page (2)", "5", "4", "1", "2", "2", "1", "65.00", "20%"],
+    ["Instagram", "No campaign", "", "3", "3", "0", "1", "0", "0", "0.00", "0%"],
+    ["LinkedIn", "", "", "2", "0", "2", "1", "1", "1", "95.00", "50%"],
+    ["No tag", "", "", "", "", "", "1", "1", "1", "45.00", ""],
   ]);
   assert.match(sourcesSheet(r, true), /Acuity could not be reached/);
+  // Memberships count too, and a visit counts at once, not only 30 minutes after it stops.
+  const j = sourceReport([visit(1, { source: "facebook", campaign: "mums", firstName: "", lastName: "", email: "", phone: "", step: 1 })], [], NOW, 30, [], new Map(), [
+    { source: "facebook", campaign: "mums", details: true, booked: true, taken: 89 },
+    { source: "facebook", campaign: "mums", details: false, booked: false, taken: 0 },
+    { source: "", campaign: "", details: true, booked: false, taken: 0 },
+  ]);
+  assert.deepEqual([j.tagged[0].visits, j.tagged[0].details, j.tagged[0].booked, j.tagged[0].taken, j.untagged.visits], [3, 1, 1, 89, 1]);
+  assert.deepEqual([linkPage("/membership"), linkPage("/book-your-session?session=revive-stretch"), linkPage("/<b>"), linkPage(undefined)], ["/membership", "/book-your-session?session=revive-stretch", "other", "other"]);
 });
 
 test("bookings carry the tag of the visit they were made on; the people list filters by tag", () => {

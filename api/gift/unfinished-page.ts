@@ -24,7 +24,7 @@ import { choosePassword, resetPassword, sendCode, signIn, type SignIn } from "./
 import { bookingList, linkTo, readAsk, sourceReport, sourcesSheet, spreadsheet, studioReport, type Appointment, type MadeBy } from "./unfinished-report";
 import { bookingsPage, dashboard, document, enterPage, field, hidden, note, PATH, sourcesPage } from "./unfinished-view";
 import { inTab, leadsSheet, membersPage, membersQuery, membersSheet, readDays, readLead, readTab } from "./members-view";
-import { contactedLead, joinReport, memberSessions, removeLead, studioMembers } from "./membership";
+import { contactedLead, joinReport, joinSources, memberSessions, removeLead, studioMembers } from "./membership";
 
 const COOKIE = "sf_unfinished";
 const VIEW_DAYS = 7;
@@ -204,7 +204,7 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
     if (ask.view === "sources") {
       const arrivals = await allArrivals().catch((e) => (console.error("unfinished, arrivals", e), []));
       const site = (process.env.SITE_ORIGIN ?? "https://stretchflex.au").replace(/\/+$/, "");
-      const sources = sourceReport(all, arrivals, now, ask.days, booked ?? [], made);
+      const sources = sourceReport(all, arrivals, now, ask.days, booked ?? [], made, await joinSources(ask.days, now, await studioMembers()));
       if (path === "/download") {
         const day = new Date(now).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
         return {

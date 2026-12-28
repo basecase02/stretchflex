@@ -5,7 +5,7 @@
 // sorting instant.
 import { BOOKABLE } from "../../src/content/site";
 import { TAG_ALIASES, TAG_MAX, tagName } from "../../src/lib/source-tag";
-import { ASKS_DETAILS, TRACKS_START, bookingMatches, DAYS, digits, findable, findBooking, isEmail, linkTo, matches, nameOf, NO_TAG, PAY, payOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, STATE, stepOf, STEPS, TABS, VIEWS, WHO, type Ask, type Booking, type Pay, type Person, type Report, type Sort, type SourceRow, type Sources, type Tab, type View, type Who } from "./unfinished-report";
+import { ASKS_DETAILS, TRACKS_START, bookingMatches, DAYS, digits, findable, findBooking, isEmail, linkTo, LINK_PAGES, matches, nameOf, NO_TAG, pagesOf, PAY, payOf, perth, sessionOf, SORTS, sortPeople, sortValue, START, STATE, stepOf, STEPS, TABS, VIEWS, WHO, type Ask, type Booking, type Pay, type Person, type Report, type Sort, type SourceGroup, type SourceRow, type Sources, type Tab, type View, type Who } from "./unfinished-report";
 
 export const PATH = "/api/gift/unfinished";
 export const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -76,7 +76,7 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 .tag.src{background:#fff;box-shadow:inset 0 0 0 1.5px var(--blue);color:var(--blue-deep)}.camp{display:inline-block;margin-left:6px;font-size:.8125rem;color:var(--soft)}
 .src{margin-top:10px}.src th,.src td{padding:12px 14px 12px 0;border-bottom:1px solid var(--rule)}.src td:last-child,.src th:last-child{padding-right:0}.src .n{text-align:right;font-variant-numeric:tabular-nums}.src td.n small{display:block;color:var(--soft);font-size:.8125rem}.src tr.sub td{color:var(--soft);font-size:.95rem}.src tr.sub td:first-child{padding-left:22px}.src tr.untagged td{color:var(--soft)}.src tr.untagged td:first-child b{color:var(--navy)}
 .fold{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-10px 0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.fold .i,.means .i{flex:none;width:18px;height:18px;color:var(--blue-deep);transition:transform .2s var(--ease)}.fold[aria-expanded=true] .i,.means[open] .i{transform:rotate(180deg)}.fold:hover b,.means summary:hover{color:var(--blue-deep)}.fold span{color:var(--soft);font-size:.875rem}
-.means{margin-top:10px}.means summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer;list-style:none}.means summary::-webkit-details-marker{display:none}
+.at-page{display:block;margin-top:2px;color:var(--soft);font-size:.875rem;font-weight:400}.means dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:2px 0 12px}.means dt{font-weight:600}.means dd{color:var(--soft)}.means{margin-top:10px}.means summary{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:600;cursor:pointer;list-style:none}.means summary::-webkit-details-marker{display:none}
 .maker{display:grid;grid-template-columns:2fr 1fr 1fr;gap:14px;margin-top:16px}.maker label{display:grid;gap:6px;align-content:start;font-weight:600}.maker label em{font-style:normal;font-weight:400}.made{display:flex;gap:10px;margin-top:14px}.made input{flex:1;min-width:0;background:var(--tint)}
 .maker .ask{display:grid;gap:6px;align-content:start;min-width:0}.combo{position:relative;font-weight:600}.combo input{padding-right:40px;text-overflow:ellipsis}.combo>.i{position:absolute;right:13px;top:13px;pointer-events:none}
 .combo ul{position:absolute;z-index:4;left:0;right:0;top:calc(100% + 6px);max-height:300px;overflow-y:auto;overscroll-behavior:contain;padding:6px;border-radius:14px;background:#fff;box-shadow:0 14px 40px -8px rgb(6 49 78/.28),0 0 0 1px var(--rule)}.combo ul.up{top:auto;bottom:calc(100% + 6px)}
@@ -361,20 +361,9 @@ function sourceRow(r: SourceRow, kind: "main" | "sub" | "untagged", name: string
     ["Taken", money(r.taken)],
     ["Booked per arrival", none || !r.arrivals ? "—" : `${percent(r.booked, r.arrivals)}%`],
   ];
-  return `<tr${kind === "main" ? "" : ` class="${kind}"`}${kind === "sub" ? ` data-of="${esc(r.source)}"` : ""}><td>${name}</td>${cells.map(([label, value]) => `<td class="n" data-label="${label}">${value}</td>`).join("")}</tr>`;
+  return `<tr${kind === "main" ? "" : ` class="${kind}"`}${kind === "sub" ? ` data-of="${esc(r.source)}"` : ""}><td><div>${name}${kind !== "untagged" && !("campaigns" in r && (r as SourceGroup).campaigns.length) && pagesOf(r) ? `<small class="at-page">Page: ${esc(pagesOf(r))}</small>` : ""}</div></td>${cells.map(([label, value]) => `<td class="n" data-label="${label}">${value}</td>`).join("")}</tr>`;
 }
 
-/** The pages a tagged link can open on, for the link maker. */
-const LINK_PAGES: [string, string][] = [
-  ["/", "Home page"],
-  ["/book-your-session", "Booking page: choose a session"],
-  ...BOOKABLE.filter((s) => s.acuityId).map((s): [string, string] => [`/book-your-session?session=${s.id}`, `Book: ${s.name}`]),
-  ["/first-time-visitors/intro-offer", "$45 intro offer"],
-  ["/first-time-visitors", "First time visitors"],
-  ["/our-packages", "All sessions and prices"],
-  ["/membership", "Memberships"],
-  ["/gift-certificates", "Gift certificates"],
-];
 const PLATFORMS = ["instagram", "facebook", "linkedin", "google", "tiktok", "email"];
 /** One line of the list under "Where the ad runs". The last, with no tag, is for a place that is not on the list. */
 const placeOption = (id: number | string, tag: string) =>
@@ -398,7 +387,7 @@ export function sourcesPage(r: Sources, a: Ask, o: { email: string; now: number;
 ${o.acuityDown ? note("We couldn’t reach Acuity just now, so bookings and money taken may be missing. Please try again in a minute.", "") : ""}
 <section class="panel"><div class="row"><h2>Where visitors came from</h2>${rows.length || untagged ? `<a class="btn" href="${PATH}/download${linkTo(a)}">${icon("download")}Download spreadsheet</a>` : ""}</div>
 ${rows.length || untagged ? table : '<div class="none"><h2>Nothing yet</h2><p>Visits show here as soon as someone opens the site by a tagged link.</p></div>'}
-<details class="means"><summary>What these numbers mean${icon("down")}</summary><p class="soft small">Arrived: opened the site by a tagged link, counted once a day per phone or computer. Started booking: opened a session’s times on the booking page. Gave details: ticked the box and typed their name, phone or email. Booked: booked on that visit. Taken: what those bookings paid in Acuity (gift and package codes count as $0). A tag is remembered for 30 days on the same phone or computer. Bookings by phone, in person or on Acuity’s own page have no tag.</p></details></section>
+<details class="means"><summary>What these numbers mean${icon("down")}</summary><dl><dt>Arrived</dt><dd>Opened your link</dd><dt>Started booking</dt><dd>Looked at session times or a membership</dd><dt>Gave details</dt><dd>Typed their name, phone or email</dd><dt>Booked</dt><dd>Booked a session or joined</dd><dt>Taken</dt><dd>Money they paid</dd></dl><p class="soft small">Phone and walk-in bookings aren’t in this table.</p></details></section>
 <section class="panel" id="make"><h2>Make a tagged link</h2><p class="soft" style="margin-top:6px">Use a link like this in each ad, so its visits and bookings show here: one tag per platform, and a campaign to tell ads on the same platform apart.</p>
 <form class="maker" data-site="${esc(o.site)}"><label>Page<select id="m-page">${LINK_PAGES.map(([path, name]) => `<option value="${esc(path)}">${esc(name)}</option>`).join("")}</select></label>
 <div class="ask"><label for="m-source">Where the ad runs</label><div class="combo"><input id="m-source" value="${esc(tagName(PLATFORMS[0]))}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="m-sources" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">${icon("down")}<ul id="m-sources" role="listbox" aria-label="Where the ad runs" hidden>${[...new Set([...PLATFORMS, ...r.tagged.map((g) => g.source)])].map((t, i) => placeOption(i, t)).join("")}${placeOption("own", "")}</ul></div></div>
