@@ -220,6 +220,9 @@ export function fromElsewhere(event: HttpEvent): boolean {
   const origin = event.headers?.origin ?? "";
   if (!origin) return false;
   if (origin === SITE()) return false;
+  // The browser's own word that the page is on the address it called (a page can't set it): the site opened at its
+  // CloudFront address, which calls the API under another name. Only ever a reason to answer, never to refuse.
+  if (event.headers?.["sec-fetch-site"] === "same-origin") return false;
   try {
     return new URL(origin).host !== (event.headers?.host ?? event.requestContext?.domainName ?? "");
   } catch {

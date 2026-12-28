@@ -36,7 +36,7 @@ import { letter, type Letter } from "./member-emails";
 import * as Sq from "./member-square";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
-import { acuity } from "./in-time";
+import { acuity, inTime, WRITE_MS } from "./in-time";
 import { param, sendMail, underLimit } from "./services";
 import { digits, isEmail, isTest } from "./unfinished-report";
 
@@ -836,6 +836,7 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (!EMAIL.test(email)) return bad(400, "Check your email address.");
     if (!(await underLimit(o.ip, 10, "member-code")) || !(await underLimit(email, 5, "member-code-email"))) return bad(429, "Too many codes asked for. Please try again in an hour, or call us on 0432 569 077.");
     // The same answer for everyone, member or not.
+    // (null: Acuity couldn't be asked.)
     const theirs = (await Store.allMembers()).some((m) => m.email === email) || (await hasBookings(email));
     if (theirs) {
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
@@ -852,9 +853,10 @@ export async function memberRoute(method: string, path: string, o: { raw: string
         },
         false,
       );
-    } else {
+    } else if (theirs === false) {
       // Not a client: nothing is sent. A code nobody can know is kept all the same, so typing one afterwards is
       // answered exactly as it is for a client ("that code isn't right"), and can't be used to find out who is one.
+      // (Never when Acuity couldn't be asked: it would take the place of a code a client was emailed a moment ago.)
       await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${randomBytes(16).toString("hex")}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
     }
     return ok({ sent: true });
@@ -1083,14 +1085,14 @@ type AcuityAppointment = { id: number; datetime: string; email?: string; type?: 
 /** Acuity's email filter is exact (checked 23 December 2026), but an empty one returns everyone: only rows that carry this email are ever used. */
 const theirOwn = (email: string) => (a: { email?: string }) => Boolean(email) && lower(a.email) === email;
 
-/** Whether Acuity has a booking for this email, in the last year or to come: then they can sign in to see it. */
-async function hasBookings(email: string, now = Date.now()) {
+/** Whether Acuity has a booking for this email, in the last year or to come: then they can sign in to see it. null: Acuity couldn't be asked. */
+async function hasBookings(email: string, now = Date.now()): Promise<boolean | null> {
   try {
     const list = await acuity(`appointments?email=${encodeURIComponent(email)}&minDate=${perthDay(now - 365 * DAY)}&max=1&excludeForms=true`);
     return Array.isArray(list) && list.some(theirOwn(email));
   } catch (e) {
     console.error("member code: Acuity", e);
-    return false;
+    return null;
   }
 }
 
@@ -1330,7 +1332,7 @@ export async function memberBook(email: string, input: Record<string, unknown>, 
     }
     if (!made?.id) return bad(502, "We couldn’t make your booking just now. Please try again, or call us on 0432 569 077.");
     // As the booking page does once Acuity says a stretch booking is made: the answer goes onto the booking for the studio.
-    if (stretch) await saveGender(JSON.stringify({ appointment: String(made.id), gender })).catch((e) => console.error("member book: gender onto booking", made?.id, e));
+    if (stretch) await inTime(saveGender(JSON.stringify({ appointment: String(made.id), gender })), "Acuity", WRITE_MS).catch((e) => console.error("member book: gender onto booking", made?.id, e));
   }
 
   return ok({ booked: { appointment: String(made.id), name: session.name, time: SLOT.test(String(made.datetime)) ? String(made.datetime) : time, typeId }, ...(await memberView(email)) });
@@ -1581,7 +1583,10 @@ export async function alertJoins(now = Date.now(), withTests = false): Promise<{
     if (p.tab !== "contact" || p.alerted || now - Date.parse(p.updatedAt) > ALERT_WITHIN) continue;
     // No more than ten in one run (every 10 minutes): the rest go with the next ones. That many at once is somebody
     // sending made-up visits, and this address is public: the studio's inbox isn't theirs to fill.
-    if (told >= 10) break;
+    if (told >= 10) {
+      console.warn("join visits: ten emails sent in this run, the rest wait for the next one");
+      break;
+    }
     // Marked first, so two runs can't both send; unmarked again if the email doesn't go, for the next run.
     if (!(await Store.alertedJoin(p.id, new Date(now).toISOString()))) continue;
     try {

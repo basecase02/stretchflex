@@ -7,13 +7,14 @@
 // site's pages are served by them too, so a Square or Acuity that hangs could have taken the whole site
 // down with it.
 //
-// A call that only reads is given up after 12 seconds; one that changes something (a booking, a code, a
-// pause, a cancel) after 30, which is as long as any visitor is kept waiting anyway: no answer a visitor
-// would have seen is lost. Given up, it is an error like any other from Square or Acuity, and is handled
-// where those already are. (The call itself isn't stopped, only no longer waited for.)
+// A call that only reads is given up after 12 seconds. So that nothing is made there and not known here, one that
+// changes something (a booking, a code, a pause, a cancel) is waited for much longer, 100 seconds: long after its
+// visitor's own wait is over (30), as before. A payment page is given up after 30: nothing is lost, the same page is
+// answered when it is asked for again. Given up, a call is an error like any other from Square or Acuity, and is
+// handled where those already are. (The call itself isn't stopped, only no longer waited for.)
 import { acuity as askAcuity, square as askSquare } from "./services";
 
-export const READ_MS = 12_000, WRITE_MS = 30_000;
+export const READ_MS = 12_000, PAGE_MS = 30_000, WRITE_MS = 100_000;
 
 export function inTime<T>(work: Promise<T>, who: string, ms: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -25,8 +26,9 @@ export function inTime<T>(work: Promise<T>, who: string, ms: number): Promise<T>
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-/** Square: a GET or a search only reads. */
-export const square: typeof askSquare = (path, body, method) => inTime(askSquare(path, body, method), "Square", (!body && !method) || /\/search$/.test(path) ? READ_MS : WRITE_MS);
+/** How long Square is waited for: a GET or a search only reads. */
+export const squareMs = (path: string, changes: boolean) => (!changes || /\/search$/.test(path) ? READ_MS : /^online-checkout\//.test(path) ? PAGE_MS : WRITE_MS);
+export const square: typeof askSquare = (path, body, method) => inTime(askSquare(path, body, method), "Square", squareMs(path, Boolean(body || method)));
 /** Acuity: a call with nothing to send only reads. */
 export const acuity: typeof askAcuity = (path, init) => inTime(askAcuity(path, init), "Acuity", init ? WRITE_MS : READ_MS);
 let place: Promise<string> | null = null;
