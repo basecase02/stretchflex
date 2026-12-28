@@ -36,7 +36,8 @@ import { letter, type Letter } from "./member-emails";
 import * as Sq from "./member-square";
 import * as Store from "./member-store";
 import type { Member } from "./member-store";
-import { acuity, param, sendMail, underLimit } from "./services";
+import { acuity } from "./in-time";
+import { param, sendMail, underLimit } from "./services";
 import { digits, isEmail, isTest } from "./unfinished-report";
 
 /** The studio's inbox (STUDIO_EMAIL: Basecase's on a test copy of the site, as ./answers.ts). */
@@ -150,8 +151,14 @@ export const cancelFrom = (m: Member) => {
   }
   return perthDay(Date.parse(m.joinedAt) + (m.weeks - 1) * WEEK);
 };
-/** Whether the minimum term has been paid: every weekly payment it asks for taken (or due today). */
-export const termDone = (m: Member, now = Date.now()) => m.weeksPaid >= m.weeks || perthDay(now) >= cancelFrom(m);
+/**
+ * Whether the minimum term has been paid: every weekly payment it asks for taken. In Acuity a payment
+ * shows here only at the next morning's check, so there the day the last one is due counts as well.
+ * Paid on Square, a payment is counted within moments of being taken (its webhook, or the sweep), so only
+ * the count is believed: on the day the last one is due, until Square has taken it, the term isn't done.
+ * (Else a cancel that morning went to Square before the charge, and Square ended it there, a payment short.)
+ */
+export const termDone = (m: Member, now = Date.now()) => m.weeksPaid >= m.weeks || (m.billing !== "square" && perthDay(now) >= cancelFrom(m));
 /** Weekly payments still owed under the minimum term, and what they come to. */
 export const owed = (m: Member) => {
   const left = Math.max(0, m.weeks - m.weeksPaid);
@@ -444,13 +451,16 @@ export async function checkBooking(id: number): Promise<{ note: string }> {
 
 /* ───────────────────────────── the morning check ───────────────────────────── */
 
+/** How long the morning check reads members for, of the five minutes its run has: the rest is for what comes after them. */
+export const MEMBERS_ROOM_MS = 170_000;
 /**
  * Every morning. First the orders a webhook missed. Then each membership's code in Acuity:
  * its expiry moves on a week with each weekly payment. One whose expiry has passed (by a day:
  * Acuity takes the next payment as the week ends) without moving, or that is gone, has stopped:
  * a payment failed, or it was cancelled in Acuity.
  */
-export async function checkMembers(now = Date.now()) {
+export async function checkMembers(now = Date.now(), room = MEMBERS_ROOM_MS) {
+  const began = Date.now();
   const found = { orders: 0, members: 0, renewed: 0, stopped: 0, ended: 0, back: 0, reminded: 0, errors: 0 };
   // The first run saves the memberships bought before this began, without emailing the studio about them.
   const first = !(await Store.getRow("meta#start"));
@@ -599,7 +609,16 @@ export async function checkMembers(now = Date.now()) {
       console.error("members: member", m.id, e);
     }
   }
-  for (const m of everyone.filter((x) => x.billing === "square" && x.status !== "cancelled")) {
+  // The one read longest ago first: if this run is ever out of time, it isn't the same members left each morning.
+  const onSquare = everyone.filter((x) => x.billing === "square" && x.status !== "cancelled").sort((x, y) => String(x.checkedAt ?? "").localeCompare(String(y.checkedAt ?? "")));
+  for (const m of onSquare) {
+    // The run is cut off after five minutes. Stopped here, the look for payment pages paid late and for memberships
+    // with no member (below) is still reached, and somebody is told (the sweep reads each member as a payment falls due).
+    if (Date.now() - began > room) {
+      found.errors++;
+      console.error("members: square, out of time with", onSquare.length - onSquare.indexOf(m), "of", onSquare.length, "members not read this morning");
+      break;
+    }
     found.members++;
     try {
       await Sq.syncMember(m, now, found);
@@ -748,6 +767,9 @@ export async function memberEnded(m: Member) {
 
 /* ───────────────────────────── the Join page ───────────────────────────── */
 
+/** Acuity has no order of that number: it answered 404, or with nothing (see handleOrder). */
+const unknownOrder = (e: unknown) => (e as { status?: number } | null)?.status === 404 || /^Acuity order \d+ not found$/.test((e as Error | null)?.message ?? "");
+
 let recentCheck = 0;
 /**
  * Has this visit's membership been paid? With the order number Acuity's confirmation reported
@@ -762,7 +784,9 @@ export async function paidFor(planSlug: string, order: string, since: string, vi
   // Back from Square's payment page (./member-square.ts): only this visit's own page answers.
   if (onSquare) return ok({ paid: VISIT.test(visit) && (await Sq.paidOnSquare(plan.slug, visit)) });
   if (/^\d{1,12}$/.test(order)) {
-    const r = await handleOrder(Number(order), "page").catch((e) => (console.error("paid?", order, e), { note: "error", plans: [] as string[] }));
+    // The order number comes from the visitor's address bar. One Acuity doesn't have is their mistake (or a
+    // probe), not a fault of ours: noted, without the alarm a console.error rings.
+    const r = await handleOrder(Number(order), "page").catch((e) => ((unknownOrder(e) ? console.warn : console.error)("paid?", order, e), { note: "error", plans: [] as string[] }));
     return ok({ paid: (r.plans ?? []).includes(plan.slug) });
   }
   const from = Number(since);
@@ -828,6 +852,10 @@ export async function memberRoute(method: string, path: string, o: { raw: string
         },
         false,
       );
+    } else {
+      // Not a client: nothing is sent. A code nobody can know is kept all the same, so typing one afterwards is
+      // answered exactly as it is for a client ("that code isn't right"), and can't be used to find out who is one.
+      await Store.putRow({ id: `login#${email}`, kind: "login", hash: hash(`${email}:${randomBytes(16).toString("hex")}`), tries: 0, expires: seconds() + CODE_MINUTES * 60 });
     }
     return ok({ sent: true });
   }
@@ -840,13 +868,18 @@ export async function memberRoute(method: string, path: string, o: { raw: string
     if (!(await underLimit(o.ip, 30, "member-verify"))) return bad(429, "Too many tries. Please try again in an hour.");
     const row = await Store.getRow(`login#${email}`);
     if (!row || Number(row.expires) <= seconds()) return bad(400, "That code has expired. Ask for a new one.");
-    const tries = await Store.addTry(`login#${email}`);
+    // Tries sent in the same moment: the one that reached the limit has taken the code away, and the rest find it gone. Too many, not a fault.
+    const tries = await Store.addTry(`login#${email}`).catch((e) => ((e as Error | null)?.name === "ConditionalCheckFailedException" ? Infinity : Promise.reject(e)));
     if (tries > CODE_TRIES) {
       await Store.deleteRow(`login#${email}`);
       return bad(400, "Too many wrong codes. Ask for a new one.");
     }
     const want = Buffer.from(String(row.hash)), got = Buffer.from(hash(`${email}:${code}`));
-    if (want.length !== got.length || !timingSafeEqual(want, got)) return bad(400, "That code isn’t right. Check the email and try again.");
+    if (want.length !== got.length || !timingSafeEqual(want, got)) {
+      // In the log (not an alarm), so a run of guesses at one person's code can be seen. No address: a short mark of it.
+      console.warn("member sign-in: a wrong code", hash(email).slice(0, 10), `try ${tries} of ${CODE_TRIES}`);
+      return bad(400, "That code isn’t right. Check the email and try again.");
+    }
     await Store.deleteRow(`login#${email}`);
     const key = randomBytes(32).toString("base64url");
     await Store.putRow({ id: `s#${hash(key)}`, kind: "session", email, expires: seconds() + SESSION_DAYS * 86_400 });
@@ -1546,6 +1579,9 @@ export async function alertJoins(now = Date.now(), withTests = false): Promise<{
   let told = 0;
   for (const p of report.people) {
     if (p.tab !== "contact" || p.alerted || now - Date.parse(p.updatedAt) > ALERT_WITHIN) continue;
+    // No more than ten in one run (every 10 minutes): the rest go with the next ones. That many at once is somebody
+    // sending made-up visits, and this address is public: the studio's inbox isn't theirs to fill.
+    if (told >= 10) break;
     // Marked first, so two runs can't both send; unmarked again if the email doesn't go, for the next run.
     if (!(await Store.alertedJoin(p.id, new Date(now).toISOString()))) continue;
     try {
