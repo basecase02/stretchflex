@@ -842,6 +842,8 @@ async function syncNow(m: Member, now: number, found?: Counts): Promise<void> {
       Object.assign(fields, coded);
       // Kept at once: a run cut off before the save below would make this week's code a second time.
       await Store.updateRow(m.id, coded).catch(() => {});
+      // The week's sessions are there to book: the member is told, once for the week (not for the first payment: the welcome says it).
+      await M.tellSessionsReady({ ...counted, ...coded, status } as Member, now).catch((e) => console.error("member square: sessions-ready email", m.id, e));
     } catch (e) {
       if (found) found.errors++;
       console.error("member square: code", m.id, e);

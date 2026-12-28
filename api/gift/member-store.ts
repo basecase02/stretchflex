@@ -68,7 +68,7 @@ export type Member = {
   stoppedAt?: string;
   /** Last time the daily check looked. */
   checkedAt?: string;
-  /** The week (its Monday, Perth) they were last emailed is open to book: one email a week (tellNewWeek). */
+  /** The paid week (its `expiration`) they were last emailed their new sessions are ready for: one email a paid week (tellSessionsReady). */
   weekTold?: string;
   updatedAt: string;
   /**

@@ -496,7 +496,7 @@ function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; on
             );
           })}
           <p className="macc__soft mweek__next">
-            {me.nextOpens ? `Next week opens to book on ${me.nextOpens}. We’ll email you that morning.` : "Next week is open to book now."} Change or cancel a session until 24 hours before it. After that, call{" "}
+            {me.nextOpens ? `Next week opens to book on ${me.nextOpens}.` : "Next week is open to book now."} Change or cancel a session until 24 hours before it. After that, call{" "}
             <a href={PHONE.href}>{PHONE.label}</a>.
           </p>
           {later.length ? (

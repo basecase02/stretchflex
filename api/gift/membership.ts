@@ -546,6 +546,8 @@ export async function checkMembers(now = Date.now(), room = MEMBERS_ROOM_MS) {
           fields.expiration = text(c.expiration, 30);
           if (weeks) found.renewed++;
           const paid = { ...m, weeksPaid: m.weeksPaid + weeks, expiration: text(c.expiration, 30) } as Member;
+          // Their new sessions are there to book: they are told, once for the week.
+          if (weeks) await tellSessionsReady(paid, now).catch((e) => console.error("members: sessions-ready email", m.id, e));
           if (resumed) fields.holdStudio = "moved";
           else if (weeks && duePaused) {
             // The payment the hold was to put off was taken all the same: the date wasn't changed in Acuity.
@@ -652,64 +654,41 @@ export async function checkMembers(now = Date.now(), room = MEMBERS_ROOM_MS) {
     found.errors++;
     console.error("members: square, memberships with no member", e);
   }
-  // Sunday: next week opens to book, and each member is told once.
-  try {
-    await tellNewWeek(now);
-  } catch (e) {
-    found.errors++;
-    console.error("members: next week's email", e);
-  }
   console.log("members", JSON.stringify(found));
   return found;
 }
 
 /**
- * The day before a new week (Sunday morning, in the morning check): each running member is told,
- * once, that next week is open to book. Not one whose membership ends before it or who is on hold
- * for all of it. The week is marked as told before the email goes, so a second run never sends two.
+ * A weekly payment has been taken, so the member's new sessions are there to book: they are told,
+ * once for each paid week. Sent as the payment is counted (paid on Square: within moments of it;
+ * in Acuity: at the next morning's check), which is the moment the sessions really arrive, whatever
+ * day of the week that is. Not for the first payment (the welcome says it), nor on a day on hold.
+ * The week is marked as told before the email goes, so a second run never sends two.
  */
-export async function tellNewWeek(now = Date.now()): Promise<number> {
-  const next = bookWeeks(now).weeks[1];
-  if (!next) return 0;
-  const people = new Map<string, Member[]>();
-  for (const m of await Store.allMembers()) {
-    if (!isLive(m) || m.weekTold === next.from) continue;
-    const ends = m.status === "cancel-requested" ? m.cancelAt || m.cancelEnds || payDay(m) : "";
-    if (ends && ends <= next.from) continue;
-    if (m.holdFrom && m.holdResume && m.holdFrom <= next.from && m.holdResume > next.to) continue;
-    people.set(m.email, [...(people.get(m.email) ?? []), m]);
-  }
-  let told = 0;
-  for (const [email, list] of people) {
-    try {
-      for (const m of list) await Store.updateRow(m.id, { weekTold: next.from });
-      const plans = list.map((m) => planOf(m)).filter((p): p is Plan => Boolean(p));
-      const each = [...new Set(plans.flatMap((p) => p.sessions.map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`)))].join(", ");
-      // The next weekly payment, when it falls inside next week: new sessions come with it.
-      const pay = list.map((m) => payDay(m)).filter((d) => d > next.from && d <= next.to).sort()[0];
-      await tellMember(
-        email,
-        "Next week is open: book your StretchFLEX sessions",
-        {
-          title: "Next week is open to book",
-          intro: `Hi ${list.find((m) => m.firstName)?.firstName || "there"}, you can now book your sessions for next week: ${weekText(next)}.`,
-          rows: [["Membership", plans.map((p) => p.name).join(", ") || "Membership"], ...(each ? ([["Each week", each]] as [string, string][]) : []), ["Next week", weekText(next)]],
-          buttons: [[`${SITE()}${MEMBER_PAGE}`, "Book my sessions"]],
-          after: [
-            "Each week runs Monday to Sunday, and opens to book on the Sunday before. Unused sessions don’t carry over.",
-            ...(pay ? [`New sessions arrive with each weekly payment. Your next one is on ${plainDay(pay)}.`] : []),
-            "Questions? Call us on 0432 569 077 or email info@stretchflex.au.",
-          ],
-        },
-        false,
-      );
-      told++;
-    } catch (e) {
-      console.error("members: next week's email", list[0]?.id, e);
-    }
-  }
-  if (told) console.log("members: told next week is open", told);
-  return told;
+export async function tellSessionsReady(m: Member, now = Date.now()): Promise<boolean> {
+  const { today, weeks } = bookWeeks(now);
+  if (!isLive(m) || m.weeksPaid < 2 || !m.expiration || m.weekTold === m.expiration || heldOn(m, today)) return false;
+  await Store.updateRow(m.id, { weekTold: m.expiration });
+  const plan = planOf(m);
+  const each = (plan?.sessions ?? []).map((x) => `${x.each} × ${BOOKABLE.find((b) => b.id === x.id)?.name ?? x.id}`).join(", ");
+  await tellMember(
+    m.email,
+    "Your new StretchFLEX sessions are ready to book",
+    {
+      title: "Your new sessions are ready",
+      intro: `Hi ${m.firstName || "there"}, your weekly payment has gone through, so your new sessions are ready to book.`,
+      rows: [
+        ["Membership", plan?.name ?? "Membership"],
+        ...(each ? ([["Your sessions", each]] as [string, string][]) : []),
+        ["You can book", weeks.length > 1 ? `This week and next week, until ${plainDay(weeks[1].to)}` : `This week, until ${plainDay(weeks[0].to)}`],
+        ...(weeks.length > 1 ? [] : ([["Next week opens", plainDay(weeks[0].to)]] as [string, string][])),
+      ],
+      buttons: [[`${SITE()}${MEMBER_PAGE}`, "Book my sessions"]],
+      after: ["A week is Monday to Sunday, and opens to book on the Sunday before. Unused sessions don’t carry over.", "Questions? Call us on 0432 569 077 or email info@stretchflex.au."],
+    },
+    false,
+  );
+  return true;
 }
 
 async function studioStopped(m: Member, ended: number) {
