@@ -733,8 +733,9 @@ async function syncNow(m: Member, now: number, found?: Counts): Promise<void> {
     if (due && m.holdFrom && m.holdResume && due >= m.holdFrom && due < m.holdResume) chargedOnHold = due;
     // They asked to cancel, were told the day it ends, and a payment due on or after that day was taken.
     // (Notice given before the term was finished: only a payment beyond the term's own. One of the term's, taken later
-    // than planned because a week went unpaid on the way, was owed.)
-    if (due && m.status === "cancel-requested" && m.cancelEnds && due >= m.cancelEnds && (!m.cancelAt || m.weeksPaid + paid > m.weeks)) chargedAfter = due;
+    // than planned because a week went unpaid on the way, was owed.) Also where that notice had become a stop meanwhile.
+    const leaving = m.status === "cancel-requested" || (m.status === "stopped" && Boolean(m.cancelRequestedAt));
+    if (due && leaving && m.cancelEnds && due >= m.cancelEnds && (!m.cancelAt || m.weeksPaid + paid > m.weeks)) chargedAfter = due;
     const next = due ? M.addDays(due, 7) : "";
     if (next && next > payDayOf(expiration)) expiration = `${next} 23:59`;
   }
@@ -771,6 +772,11 @@ async function syncNow(m: Member, now: number, found?: Counts): Promise<void> {
       status = "stopped";
       if (found) found.stopped++;
       await studioStopped(counted, "ended");
+    } else if (m.status === "stopped" && Boolean(m.cancelRequestedAt) && Boolean(m.cancelAt) && paid && weeksPaid >= m.weeks) {
+      // They had given notice, a payment failed, Square ended it, and they have now paid what was owed: the end they asked for.
+      status = "cancelled";
+      if (found) found.ended++;
+      await M.memberEnded(counted);
     }
   } else if (m.status === "stopped" && (!late || (Boolean(m.cancelRequestedAt) && weeksPaid >= m.weeks))) {
     // The payment has been made (or the studio started it again in Square). Notice they had given to cancel still stands.
