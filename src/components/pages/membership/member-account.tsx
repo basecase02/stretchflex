@@ -460,7 +460,7 @@ function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; on
             const mine = me.bookings.filter((b) => Boolean(b.day) && b.day! >= w.from && b.day! <= w.to).sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
             return (
               <section key={w.from} className="macc__sec mweek">
-                <h3 className="macc__h">{w.name}</h3>
+                <h3 className="macc__h">Your bookings {w.name.toLowerCase()}</h3>
                 <p className="mweek__range">{w.label}</p>
                 {w.onHold ? (
                   <p className="mweek__rule">
@@ -475,7 +475,7 @@ function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; on
                   </p>
                 ) : null}
                 {w.onHold ? null : (
-                <ol className="mweek__days" aria-label={`${w.name}, day by day`}>
+                <ol className="mweek__days" aria-label={`Your bookings ${w.name.toLowerCase()}, day by day`}>
                   {daysOf(w.from).map((d) => {
                     const on = mine.filter((b) => b.day === d);
                     return (
@@ -485,13 +485,14 @@ function Account({ me, onChange, onSignOut, onBook, onMove, busy }: { me: Me; on
                         {on.map((b) => (
                           <em key={b.id}>{typeof b.at === "number" ? day(b.at, { hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "") : "Booked"}</em>
                         ))}
+                        {!on.length && d === me.today ? <i>Today</i> : null}
                       </li>
                     );
                   })}
                 </ol>
                 )}
                 {/* On hold: only a session already booked for the week still shows, so it can be cancelled. */}
-                {mine.length ? <ul className="mb__list">{mine.map(card)}</ul> : me.acuityDown || w.onHold ? null : <p className="bf__lead">{i ? "Nothing booked for next week yet." : "Nothing booked this week yet."}</p>}
+                {mine.length ? <ul className="mb__list">{mine.map(card)}</ul> : me.acuityDown || w.onHold ? null : <p className="bf__lead">{i ? "Nothing booked for next week yet." : "Nothing booked this week yet."} To book, tap Book under Your sessions.</p>}
               </section>
             );
           })}
