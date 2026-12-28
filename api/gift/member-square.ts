@@ -45,6 +45,13 @@ const settings = (name: string): Record<string, unknown> => {
 };
 /** New memberships are paid on Square. Anything else: the Join page pays in Acuity, as before. */
 export const squareOn = () => process.env.MEMBER_BILLING === "square";
+/**
+ * The membership as Square's payment page names it, with its minimum term ("3-month minimum", the
+ * words of the membership page). Square's page has small print of its own under this ("You may cancel
+ * at any time") and no notion of a minimum term, so the name is where its page can say it.
+ */
+export const squareNameOf = (plan: Plan) => `StretchFLEX ${plan.name} membership, weekly, ${plan.facts.find((fact) => /minimum/i.test(fact)) ?? `${plan.weeks}-week minimum`}`;
+
 /** A membership's weekly plan in Square (SQUARE_MEMBER_PLANS: { "revive": "<plan variation id>", … }). */
 const variationOf = (plan: Plan) => String(settings("SQUARE_MEMBER_PLANS")[plan.slug] ?? "");
 /** The package in Acuity a week's code is made under (MEMBER_WEEK_PRODUCTS: { "revive": 123, … }): that week's sessions, running out after a week. */
@@ -161,7 +168,7 @@ export async function startCheckout(raw: string, now = Date.now()): Promise<Resu
   // Paid, Square sends its page to /membership-paid (public/membership-paid.html), which hands over to the Join page.
   const body = (withPhone: boolean) => ({
     idempotency_key: withPhone ? key : `${key}-p`,
-    quick_pay: { name: `StretchFLEX ${plan.name} membership, weekly`, price_money: { amount: Math.round(plan.weekly * 100), currency: "AUD" }, location_id: location },
+    quick_pay: { name: squareNameOf(plan), price_money: { amount: Math.round(plan.weekly * 100), currency: "AUD" }, location_id: location },
     checkout_options: { subscription_plan_id: variation, redirect_url: `${M.SITE()}/membership-paid?plan=${plan.slug}&paid=${visit}`, ask_for_shipping_address: false, merchant_support_email: M.STUDIO },
     pre_populated_data: { buyer_email: email, ...(withPhone ? { buyer_phone_number: phone } : {}), buyer_address: { first_name: firstName, last_name: lastName } },
     payment_note: `StretchFLEX ${plan.name} membership`,
