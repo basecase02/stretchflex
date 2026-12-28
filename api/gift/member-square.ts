@@ -333,8 +333,10 @@ type Joining = Member & { told?: boolean; welcomed?: boolean; firstPaid?: string
  * What one run has read from Square already: a run that looks at many payment pages asks for the subscriptions once.
  * `begun`: what the last page looked at showed. It is paid for, or a weekly membership has begun on it (which
  * can be a moment before its first payment shows): someone paid there, member yet or not.
+ * `ownOnly`: a page is only ever joined for what was paid on it, not for a membership the same person has from
+ * another visit. For the morning's look at old pages (see oldPages), which takes the unpaid ones down.
  */
-type Run = { subs?: { subs: Sub[]; all: boolean }; begun?: boolean };
+type Run = { subs?: { subs: Sub[]; all: boolean }; begun?: boolean; ownOnly?: boolean };
 
 /**
  * A payment page that has been paid becomes a member, once, however often it is asked: the page
@@ -388,9 +390,7 @@ async function settle(q: Checkout, now = Date.now(), run: Run = {}): Promise<Joi
       const theirs = !customers.length ? [] : (run.subs.all ? recent : (await subsOf(customers)).subs.filter(since).sort(newestFirst)).filter((s) => customers.includes(String(s.customer_id ?? "")) && !templatesOf(s).length);
       // Nobody's yet. Or, with nothing paid on this visit's own page, the one this same person became a member with
       // a moment ago (they paid in another tab): this visit is that membership's too, and has nothing more to pay.
-      // (Not for a page the sweep no longer looks at: that visit was left, and its page is still to be taken down.)
-      const left = !(now - Date.parse(q.at) < 2 * M.DAY);
-      sub = theirs.find((s) => !owner.has(s.id)) ?? (paid || left ? undefined : theirs.find((s) => owner.get(s.id)?.email === q.email));
+      sub = theirs.find((s) => !owner.has(s.id)) ?? (paid || run.ownOnly ? undefined : theirs.find((s) => owner.get(s.id)?.email === q.email));
       by = "the customer";
       // Nothing here shows a payment, and Square has nobody under the email typed. If a membership begun since then, and
       // with no member, is under the phone number typed, it may be theirs (Square knew them by another email). It is
@@ -907,7 +907,7 @@ async function studioStopped(m: Member, why: "unpaid" | "ended") {
  * still unpaid when it is about to be forgotten here is taken down in Square, so it can't be paid after that.
  */
 async function oldPages(now: number) {
-  const run: Run = {};
+  const run: Run = { ownOnly: true };
   const began = Date.now();
   // The ones about to be forgotten first, so each is looked at (and taken down) before it is.
   for (const q of (await Store.allCheckouts()).sort((a, b) => a.expires - b.expires)) {
