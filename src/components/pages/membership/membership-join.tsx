@@ -4,7 +4,7 @@ import "@/styles/booking.css";
 import "@/styles/membership-join.css";
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MEMBER_PAGE, PLANS, factsOf, joinHref, planBySlug, type Fact, type Plan } from "@/content/memberships";
+import { MEMBER_PAGE, PLANS, factsOf, joinHref, minimumTotalOf, planBySlug, type Fact, type Plan } from "@/content/memberships";
 import { ADDRESS, BOOKABLE, COMPANY, INTRO_SESSION, PHONE, TAGLINE } from "@/content/site";
 import type { Details } from "@/lib/booking-visit";
 import { finishJoin, JOIN_STEP, keptJoinDetails, saveJoin, type Joiner, joinVisitId } from "@/lib/join-visit";
@@ -555,6 +555,7 @@ export function MembershipJoin() {
                 <span className="booking__meta">
                   {plan.price}/week · {plan.facts.join(" · ")}
                 </span>
+                {joined ? null : <span className="mjoin__total">{minimumTotalOf(plan)}</span>}
               </p>
               <a className="booking__all mjoin__all" href={`/membership#${plan.slug}`}>
                 See all memberships
