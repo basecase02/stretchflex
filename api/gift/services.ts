@@ -102,8 +102,8 @@ function listed<T>(path: string): Promise<T[]> {
 /** Every code under a gift product. */
 export const acuityCodes = (productID: number) => listed<AcuityCode>(`certificates?productID=${productID}`);
 
-/** An order in Acuity's own checkout (packages and gifts): `status` is "paid", "unpaid" or "delivered". */
-export type AcuityOrder = { id: number; status: string; email: string };
+/** An order in Acuity's own checkout (packages and gifts): `status` is "paid", "unpaid" or "delivered"; `total` is what there was to pay. */
+export type AcuityOrder = { id: number; status: string; email: string; total?: number | string };
 
 /** The latest orders, newest or oldest first (Acuity doesn't say which, so they are looked up by id). */
 export const acuityOrders = () => listed<AcuityOrder>("orders?max=100");
@@ -203,6 +203,8 @@ export type Gift = {
   redeem?: string;
   /** Every code of that order, when the buyer raised the quantity in Acuity's cart (it allows up to 99): the gift carries them all. */
   redeemAll?: string[];
+  /** True when there was nothing to pay: a coupon covered the whole order in Acuity. */
+  free?: boolean;
   /** True once the code exists in Acuity (redeemable online). */
   acuity?: boolean;
   /** While a run is emailing the recipient: when its hold on the gift ends (ms). The gift stays "paid" until the email has gone. */
@@ -222,8 +224,8 @@ export const redeemCode = (g: Gift) => g.redeem || g.code;
 /** Every code the gift carries: one, or as many as were bought in Acuity's cart. */
 export const redeemCodes = (g: Gift) => (g.redeemAll?.length ? g.redeemAll : [redeemCode(g)]);
 
-/** What was paid: the price of one, times the number bought. */
-export const paidTotal = (g: Gift) => g.price * redeemCodes(g).length;
+/** What was paid: the price of one, times the number bought (nothing, when a coupon covered the order). */
+export const paidTotal = (g: Gift) => (g.free ? 0 : g.price * redeemCodes(g).length);
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const TABLE = () => env("GIFT_TABLE");

@@ -54,7 +54,7 @@ import { buyerEmail, pdfUrl, recipientEmail, viewUrl } from "./emails";
 import { certificatePdf, landscapePng } from "./render";
 import {
   acuityCertificate, acuityCodes, acuityOrders, claimOrder, claimReceipt, claimSend, dueGifts, dueReceipts, getGift, looseOrder, orderClaimed, param, pendingGifts, putNewGift, redeemCode, redeemCodes, sendMail, underLimit,
-  squareLocation, squareOrderPaid, updateGift, type AcuityCode, type Gift,
+  squareLocation, squareOrderPaid, updateGift, type AcuityCode, type AcuityOrder, type Gift,
 } from "./services";
 
 type HttpEvent = {
@@ -327,17 +327,22 @@ async function checkout(raw: string) {
 
 const sameEmail = (a: string | undefined, b: string) => (a ?? "").trim().toLowerCase() === b.trim().toLowerCase();
 const PAID = new Set(["paid", "delivered"]);
+/**
+ * An order with nothing to pay: a coupon covered all of it. Acuity completes it, makes its code and emails the
+ * buyer, but leaves it "unpaid" for good, since no payment was ever taken. It is a finished order all the same.
+ */
+const isFree = (o: AcuityOrder | undefined) => o?.status === "unpaid" && Number(o.total) === 0;
 
-/** Codes bought and paid for under this gift's product since its checkout began, oldest first, with the buyer's email. */
-async function boughtSince(g: Gift): Promise<(AcuityCode & { orderID: number; buyer: string })[]> {
+/** Codes bought and paid for under this gift's product since its checkout began, oldest first, with the buyer's email. `free`: the order had nothing to pay. */
+async function boughtSince(g: Gift): Promise<(AcuityCode & { orderID: number; buyer: string; free: boolean })[]> {
   if (!g.product || g.certAfter === undefined) return [];
   const codes = (await acuityCodes(g.product)).filter((c) => c.productID === g.product && c.id > g.certAfter! && Number(c.orderID) > 0 && !CODE.test(c.certificate));
   if (!codes.length) return [];
   const orders = new Map((await acuityOrders()).map((o) => [Number(o.id), o]));
   // An order Acuity lists must be paid; one it doesn't list (it shows the latest hundred) has its code, which is only made once paid.
   return codes
-    .filter((c) => !orders.has(Number(c.orderID)) || PAID.has(orders.get(Number(c.orderID))!.status))
-    .map((c) => ({ ...c, orderID: Number(c.orderID), buyer: orders.get(Number(c.orderID))?.email || c.email }))
+    .filter((c) => !orders.has(Number(c.orderID)) || PAID.has(orders.get(Number(c.orderID))!.status) || isFree(orders.get(Number(c.orderID))))
+    .map((c) => ({ ...c, orderID: Number(c.orderID), buyer: orders.get(Number(c.orderID))?.email || c.email, free: isFree(orders.get(Number(c.orderID))) }))
     .sort((a, b) => a.id - b.id);
 }
 
@@ -347,12 +352,12 @@ async function boughtSince(g: Gift): Promise<(AcuityCode & { orderID: number; bu
  * order belongs to one gift only. `codes` are all the codes Acuity made for it,
  * oldest first: one, or more if the buyer raised the quantity in Acuity's cart.
  */
-async function paidInAcuity(g: Gift, reported?: number): Promise<{ orderID: number; codes: string[] } | null> {
+async function paidInAcuity(g: Gift, reported?: number): Promise<{ orderID: number; codes: string[]; free: boolean } | null> {
   const bought = await boughtSince(g);
   const own = bought.filter((c) => c.orderID === reported);
   const byEmail = bought.filter((c) => c.orderID !== reported && sameEmail(c.buyer, g.fromEmail));
   for (const c of [...own, ...byEmail])
-    if (await claimOrder(c.orderID, g.code)) return { orderID: c.orderID, codes: bought.filter((b) => b.orderID === c.orderID).map((b) => b.certificate) };
+    if (await claimOrder(c.orderID, g.code)) return { orderID: c.orderID, codes: bought.filter((b) => b.orderID === c.orderID).map((b) => b.certificate), free: c.free };
   return null;
 }
 
@@ -371,9 +376,10 @@ async function settle(g: Gift, reported?: number): Promise<Gift> {
       ...(many ? { redeemAll: bought.codes } : {}),
       acuityOrder: bought.orderID,
       acuity: true,
+      ...(bought.free ? { free: true } : {}),
       receipt: "due" as const,
     };
-    if (!(await updateGift(g.code, now, "pending", `paid in Acuity, order ${bought.orderID}${many ? `, ${bought.codes.length} codes` : ""}`))) return (await getGift(g.code)) ?? g;
+    if (!(await updateGift(g.code, now, "pending", `${bought.free ? "completed in Acuity with a coupon, nothing to pay" : "paid in Acuity"}, order ${bought.orderID}${many ? `, ${bought.codes.length} codes` : ""}`))) return (await getGift(g.code)) ?? g;
     paid = { ...g, ...now };
   } else {
     // Begun before payment moved to Acuity: paid on Square, and the code is made in Acuity here.
