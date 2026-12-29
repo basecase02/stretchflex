@@ -71,7 +71,7 @@ Parameters:
     Type: String
     Default: "no"
     AllowedValues: ["yes", "no"]
-    Description: yes = a client gets a follow-up 2 hours after a session (9 am to 7 pm Perth, at most once every 28 days) with their next booking or a Book button, a Google review link, and an unsubscribe link.
+    Description: yes = a client gets a thank-you 1 hour after a session starts, once it has ended (8 am to 8 pm Perth, at most once every 28 days) with a Google review button, their next booking or a Book button, and an unsubscribe link.
   Running:
     Type: String
     Default: "no"

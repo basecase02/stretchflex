@@ -1201,12 +1201,12 @@ test("follow-ups are off unless switched on", async () => {
   assert.equal(followUps().length, 0);
 });
 
-test("the follow-up: 2 hours after the session ends, once, with a Book button, a Google review and an unsubscribe link", async () => {
+test("the thank-you: 1 hour after the session starts, once, with a Google review, a Book button and an unsubscribe link", async () => {
   const { w, followUps } = await afterSession();
-  w.clock.now = perthAt("2027-01-12", "12:50");
+  w.clock.now = perthAt("2027-01-12", "10:50");
   await reconcile(w.d);
-  assert.equal(followUps().length, 0, "not before 2 hours after it ended (11:00)");
-  w.clock.now = perthAt("2027-01-12", "13:00");
+  assert.equal(followUps().length, 0, "not before 1 hour after it started (10:00)");
+  w.clock.now = perthAt("2027-01-12", "11:00");
   await reconcile(w.d);
   assert.equal(followUps().length, 1);
   const m = followUps()[0];
@@ -1214,6 +1214,7 @@ test("the follow-up: 2 hours after the session ends, once, with a Book button, a
   assert.deepEqual(m.to, ["jo@example.com"]);
   assert.match(m.text, /Book your next session: https:\/\/stretchflex\.au\/book-your-session/);
   assert.match(m.html, /search\.google\.com\/local\/writereview\?placeid=ChIJeVqjE9GlMioRGoEGr-Y4_WI/);
+  assert.ok(m.html.indexOf("Leave a Google review") < m.html.indexOf("Book your next session"), "the review is the main ask");
   assert.match(m.html, /Unsubscribe from these emails/);
   const unsub = m.headers?.find((h) => h.name === "List-Unsubscribe")?.value ?? "";
   assert.match(unsub, /^<https:\/\/notify\.example\/email\/unsubscribe\?h=[0-9a-f]{64}&t=[\w-]{24}>$/);
@@ -1224,23 +1225,50 @@ test("the follow-up: 2 hours after the session ends, once, with a Book button, a
   assert.equal(followUps().length, 1, "once");
 });
 
-test("a session ending in the evening is followed up the next morning at 9, not at night", async () => {
+/** A world with follow-ups on and one session booked; n() counts the thank-yous sent. */
+async function oneSession(id: number, datetime: string, duration: string) {
   const w = world({ clientEmails: true, followUps: true, unsubscribeBase: UNSUB });
   await seed(w.d);
   w.clock.now += 60_000;
-  w.book({ id: 301, datetime: "2027-01-12T18:00:00+0800", duration: "60", scheduledBy: "stretchflexperth@gmail.com" });
-  await hook(w, "scheduled", 301);
+  w.book({ id, datetime, duration, scheduledBy: "stretchflexperth@gmail.com" });
+  await hook(w, "scheduled", id);
   const n = () => w.outbox.filter((m) => m.subject.startsWith("Thanks")).length;
-  for (const t of ["21:00", "23:50"]) {
-    w.clock.now = perthAt("2027-01-12", t);
-    await reconcile(w.d);
-  }
-  w.clock.now = perthAt("2027-01-13", "08:50");
-  await reconcile(w.d);
-  assert.equal(n(), 0);
-  w.clock.now = perthAt("2027-01-13", "09:00");
-  await reconcile(w.d);
-  assert.equal(n(), 1);
+  const at = async (day: string, t: string) => ((w.clock.now = perthAt(day, t)), await reconcile(w.d), n());
+  return { w, n, at };
+}
+
+test("a 30-minute session: the thank-you goes 1 hour after it started, not as it ends", async () => {
+  const { at } = await oneSession(306, "2027-01-12T10:00:00+0800", "30");
+  assert.equal(await at("2027-01-12", "10:30"), 0, "ended, but not yet an hour since it started");
+  assert.equal(await at("2027-01-12", "10:50"), 0);
+  assert.equal(await at("2027-01-12", "11:00"), 1);
+});
+
+test("a session longer than an hour: the thank-you waits until it has ended", async () => {
+  const { at } = await oneSession(307, "2027-01-12T10:00:00+0800", "74");
+  assert.equal(await at("2027-01-12", "11:00"), 0, "an hour in, still on the table");
+  assert.equal(await at("2027-01-12", "11:10"), 0);
+  assert.equal(await at("2027-01-12", "11:20"), 1, "ended at 11:14");
+});
+
+test("the last Thursday session (6 pm) is thanked at 7 pm the same evening", async () => {
+  const { at } = await oneSession(308, "2027-01-14T18:00:00+0800", "30");
+  assert.equal(await at("2027-01-14", "18:50"), 0);
+  assert.equal(await at("2027-01-14", "19:00"), 1);
+});
+
+test("a thank-you due after 8 pm goes the next morning at 8, not at night", async () => {
+  const { at } = await oneSession(301, "2027-01-12T19:30:00+0800", "60");
+  assert.equal(await at("2027-01-12", "20:30"), 0);
+  assert.equal(await at("2027-01-12", "23:50"), 0);
+  assert.equal(await at("2027-01-13", "07:50"), 0);
+  assert.equal(await at("2027-01-13", "08:00"), 1);
+});
+
+test("a thank-you missed for more than 16 hours is dropped, not sent late (e.g. when first switched on)", async () => {
+  const { at } = await oneSession(309, "2027-01-12T10:00:00+0800", "60");
+  assert.equal(await at("2027-01-13", "09:00"), 0, "23 hours after it started");
+  assert.equal(await at("2027-01-13", "12:00"), 0);
 });
 
 test("no follow-up for a cancelled session (a no-show is cancelled in Acuity too)", async () => {
