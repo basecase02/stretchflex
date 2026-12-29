@@ -27,7 +27,6 @@ export const page: PageContent = {
       intro:
         "Thirty minutes, one-on-one with a qualified therapist who does the work for you. Walk in tight. Walk out looser, lighter and moving freely.",
       note: "[Save up to $85 with a pack](#packs)",
-      trust: ["One-on-one session", "We match you with your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
       image: {
         src: "/images/stretch/stretch-side-reach.jpg",
         alt: "StretchFLEX therapist guiding a client through an assisted shoulder stretch",

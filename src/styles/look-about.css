@@ -1,0 +1,230 @@
+/* The About page in the new look: the blocks look-blocks.tsx leaves to blocks.tsx (philosophy notes, the team). Looks only. */
+
+/* The script word of a title is red on the light sections, as in the look's own blocks. */
+.hm-pg .blk--notes .blk__title .hand,
+.hm-pg .blk:has(.people) .blk__title .hand,
+.hm-pg .blk:has(.partner) .blk__title .hand {
+  color: var(--hm-red);
+}
+
+/* ───────── Our philosophy: one white card, three columns (was three taped, tilted notes) ───────── */
+
+.hm-pg .blk--notes .notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row;
+  gap: 0;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hm-tile-deep);
+  border-radius: clamp(22px, 2.4vw, 32px);
+  background: var(--hm-card);
+  box-shadow: 0 24px 48px -36px rgb(6 49 78 / 0.45);
+}
+
+.hm-pg .blk--notes .note {
+  margin-top: 0;
+  padding: clamp(22px, 2.6vw, 38px) clamp(20px, 2.6vw, 38px) clamp(24px, 2.8vw, 40px);
+  border-radius: 0;
+  background: none;
+  color: var(--hm-ink);
+  box-shadow: none;
+  transform: none;
+  transition: none;
+}
+
+.hm-pg .blk--notes .note::before {
+  content: none;
+}
+
+.hm-pg .blk--notes .note + .note {
+  border-left: 1px solid var(--hm-tile-deep);
+}
+
+.hm-pg .blk--notes .note h3 {
+  font-size: clamp(1.7rem, 1.1rem + 1.5vw, 2.5rem);
+  line-height: 1;
+  color: var(--hm-head);
+}
+
+.hm-pg .blk--notes .note p {
+  margin-top: 10px;
+  max-width: 30ch;
+  font-size: 1.02rem;
+  line-height: 1.45;
+  color: var(--hm-ink-soft);
+}
+
+@media (max-width: 719.98px) {
+  .hm-pg .blk--notes .notes {
+    grid-template-columns: minmax(0, 1fr);
+    margin-inline: 0;
+  }
+
+  .hm-pg .blk--notes .note {
+    padding: 18px 20px 20px;
+  }
+
+  .hm-pg .blk--notes .note + .note {
+    border-top: 1px solid var(--hm-tile-deep);
+    border-left: 0;
+  }
+
+  .hm-pg .blk--notes .note p {
+    margin-top: 6px;
+    max-width: none;
+  }
+}
+
+/* ───────── Meet the team: the cards and photos keep their size and shape (the user's word); only the skin is the look's ───────── */
+
+/* The old panel sat in from the screen's edges by the frame; the same room here keeps the cards their width. */
+.hm-pg .blk:has(> .wrap > .people) > .wrap {
+  padding-inline: var(--frame);
+}
+
+/* The hairline is a shadow, not a border, so the photo inside keeps its exact size. */
+.hm-pg .people > .person {
+  background: var(--hm-card);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -36px rgb(6 49 78 / 0.45);
+  transition:
+    transform 0.4s var(--ease),
+    box-shadow 0.4s var(--ease);
+}
+
+/* The partner card on Ray's page: the same hairline and soft shadow. */
+.hm-pg .partner {
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -36px rgb(6 49 78 / 0.45);
+}
+
+.hm-pg .people > .person:has(.person__link:hover) {
+  transform: translateY(-3px);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 30px 54px -34px rgb(6 49 78 / 0.55);
+}
+
+.hm-pg .person__role {
+  color: var(--hm-red-deep);
+}
+
+.hm-pg .person__name {
+  color: var(--hm-ink);
+}
+
+.hm-pg .person__body {
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .person .tile__more {
+  color: var(--hm-red);
+}
+
+/* ───────── A founder's page: the first panel ─────────
+   The look's navy panel, but the portrait keeps the frame it always had
+   (same width, height and place: a tall rounded tile on the right on laptops,
+   the square close-up on phones), so the photo is never enlarged or cut. */
+
+.hm .hero--page.hero--portrait {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.75fr);
+  gap: clamp(10px, 1.2vw, 18px);
+  height: auto;
+  min-height: clamp(560px, 82svh, 860px);
+  max-height: none;
+  padding: calc(var(--header-h) + clamp(4px, 0.8vh, 10px)) clamp(12px, 1.6vw, 24px) clamp(12px, 1.6vw, 24px);
+  background:
+    radial-gradient(120% 90% at 0% 100%, rgb(15 117 188 / 0.32), rgb(15 117 188 / 0) 60%),
+    var(--hm-ink);
+}
+
+.hm .hero--page.hero--portrait .hero__media,
+.hm .hero--page.hero--portrait .hero__media[data-shape] {
+  position: relative;
+  inset: auto;
+  order: 0;
+  border-radius: var(--r-card);
+}
+
+.hm .hero--page.hero--portrait .hero__media::after {
+  content: none;
+}
+
+.hm .hero--page.hero--portrait .hero__photo,
+.hm .hero--page.hero--portrait .hero__media img {
+  opacity: 1;
+}
+
+.hm .hero--page.hero--portrait .hero__card {
+  order: 0;
+  align-self: stretch;
+  align-content: center;
+  width: auto;
+  margin: 0;
+  padding: clamp(22px, min(4vw, 5svh), 64px);
+}
+
+@media (min-width: 900px) and (min-height: 640px) {
+  .hm .hero--page.hero--portrait {
+    height: calc(100svh - 2 * var(--frame) - var(--bar-space));
+    min-height: 0;
+    max-height: 1000px;
+  }
+}
+
+@media (min-width: 900px) {
+  .hm .hero--page.hero--portrait .hero__title {
+    font-size: clamp(3rem, min(6.2vw, 12svh), 6.4rem);
+  }
+}
+
+/* Tablets: words and portrait side by side, half each, as before. */
+@media (min-width: 700px) and (max-width: 899.98px) {
+  .hm .hero--page.hero--portrait {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: min(76svh, 720px);
+  }
+
+  .hm .hero--page.hero--portrait .hero__media,
+  .hm .hero--page.hero--portrait .hero__media[data-shape] {
+    align-self: stretch;
+    justify-self: stretch;
+    width: 100%;
+    min-height: 360px;
+  }
+
+  .hm .hero--page.hero--portrait .hero__card {
+    padding: 40px 16px 32px;
+  }
+
+  .hm .hero--page.hero--portrait .hero__title {
+    font-size: clamp(2.4rem, 7vw, 3.4rem);
+  }
+}
+
+/* Phones: the square close-up, full width, under the menu; the words follow. */
+@media (max-width: 699.98px) {
+  .hm .hero--page.hero--portrait {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .hm .hero--page.hero--portrait .hero__media,
+  .hm .hero--page.hero--portrait .hero__media[data-shape] {
+    order: 1;
+    width: 100%;
+    aspect-ratio: 1;
+    justify-self: center;
+  }
+
+  .hm .hero--page.hero--portrait .hero__card {
+    order: 2;
+    padding: 10px 6px 8px;
+  }
+}

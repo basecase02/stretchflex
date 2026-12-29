@@ -1,0 +1,700 @@
+/* The gift certificates page (/gift-certificates) in the home page's look.
+   Looks only: gift-shop.tsx and what it does are as they were (gift.css holds
+   the layout this file dresses). One navy panel carries the title and the
+   five steps; the checkout is a white card lifted onto it. */
+
+.hm-pg .gco {
+  --lift: clamp(54px, 9vh, 92px);
+  margin: 0;
+  padding: var(--frame) 0 clamp(26px, 4.4vh, 52px);
+  border-radius: 0;
+  background: none !important;
+}
+
+.hm-pg .gco__wrap {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+/* ───────── The top: the name and the steps, on navy ───────── */
+
+.hm-pg .gco__head {
+  display: grid;
+  gap: clamp(16px, 2.6vh, 26px);
+  margin: 0 var(--frame);
+  padding: calc(var(--header-h) + clamp(22px, 4.4vh, 46px)) calc(max(var(--gutter), (100% - 1180px) / 2) - var(--frame)) calc(var(--lift) + clamp(20px, 3vh, 32px));
+  border-radius: var(--hm-r);
+  background:
+    radial-gradient(70% 130% at 92% -10%, rgb(15 117 188 / 0.55) 0%, rgb(15 117 188 / 0) 68%),
+    var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .gco__head > div {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+/* The line over the title, in the brand's script (as on every page's first screen). */
+.hm-pg .gco__label {
+  font-family: var(--font-hand), cursive;
+  font-size: clamp(2rem, 9vw, 3.4rem);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 0.82;
+  text-transform: none;
+  color: #fff;
+  transform: rotate(-3deg);
+  transform-origin: left bottom;
+}
+
+.hm-pg .gco__title {
+  margin: 0;
+  font-size: clamp(2.5rem, 11.6vw, 5.6rem);
+  line-height: 1;
+  color: #fff;
+}
+
+.hm-pg .gco__title .hand {
+  display: inline;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--hm-red);
+  transform: none;
+}
+
+/* The five steps: a line that fills as you go, each part named under it. */
+.hm-pg .gco__crumbs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 640px;
+  margin: 0;
+  font-size: 0.7rem;
+}
+
+.hm-pg .gco__crumbs li + li::before {
+  content: none;
+}
+
+.hm-pg .gco__crumb {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 0 0 4px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-align: left;
+  color: rgb(255 255 255 / 0.62);
+  transition: color 0.25s;
+}
+
+.hm-pg .gco__crumb::before {
+  content: "";
+  height: 4px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.2);
+  transition: background-color 0.35s;
+}
+
+.hm-pg .gco__crumb:hover {
+  text-decoration: none;
+  color: #fff;
+}
+
+.hm-pg .gco__crumb--done {
+  color: rgb(255 255 255 / 0.88);
+}
+
+.hm-pg .gco__crumb--done::before {
+  background: #fff;
+}
+
+.hm-pg .gco__crumb--on {
+  font-weight: 700;
+  color: #fff;
+}
+
+.hm-pg .gco__crumb--on::before {
+  background: var(--hm-red);
+}
+
+.hm-pg .gco__crumb:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* ───────── The checkout: one white card, lifted onto the navy ───────── */
+
+.hm-pg .gco__grid {
+  position: relative;
+  z-index: 1;
+  grid-template-columns: minmax(0, 1.28fr) minmax(330px, 0.72fr);
+  width: min(100% - 2 * var(--gutter), 1180px);
+  margin: calc(-1 * var(--lift)) auto 0;
+  border: 0;
+  border-radius: clamp(22px, 2.4vw, 34px);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgb(6 49 78 / 0.06),
+    0 44px 70px -48px rgb(6 49 78 / 0.6);
+}
+
+.hm-pg .gco__body {
+  padding: clamp(20px, 2.6vw, 38px);
+}
+
+.hm-pg .gco__h2 {
+  font-size: clamp(1.7rem, 1.3rem + 1.2vw, 2.4rem);
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco__note {
+  margin: 10px 0 16px;
+  font-size: 0.95rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .gco__note a {
+  color: var(--hm-head-deep);
+  text-underline-offset: 3px;
+}
+
+/* Experiences | Gift value. */
+.hm-pg .gco__tabs {
+  padding: 5px;
+  background: var(--hm-tile);
+}
+
+.hm-pg .gco__tab {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: 0.72rem;
+  letter-spacing: 0.13em;
+  color: var(--hm-ink);
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    box-shadow 0.25s;
+}
+
+.hm-pg .gco__tab[aria-selected="true"] {
+  background: var(--hm-ink);
+  box-shadow: 0 10px 16px -10px rgb(6 49 78 / 0.8);
+  color: #fff;
+}
+
+.hm-pg .gco__group + .gco__group {
+  margin-top: 20px;
+}
+
+.hm-pg .gco .gcol__title {
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgb(6 49 78 / 0.12);
+  font-size: 0.68rem;
+  letter-spacing: 0.16em;
+  color: var(--hm-head-deep);
+}
+
+/* A gift: a quiet tile that turns white and blue-edged when it is the one chosen. */
+.hm-pg .gco .gopt__box {
+  gap: 14px;
+  padding: 15px 18px;
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  background: var(--hm-page);
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    box-shadow 0.25s,
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+.hm-pg .gco .gopt:hover .gopt__box {
+  border-color: rgb(15 117 188 / 0.4);
+  background: #fff;
+}
+
+.hm-pg .gco .gopt > input:checked + .gopt__box {
+  border-color: var(--hm-head);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--hm-head),
+    0 20px 30px -22px rgb(15 117 188 / 0.7);
+}
+
+.hm-pg .gco .gopt__radio {
+  border-color: rgb(6 49 78 / 0.22);
+}
+
+.hm-pg .gco .gopt > input:checked + .gopt__box .gopt__radio {
+  border-color: var(--hm-head);
+}
+
+.hm-pg .gco .gopt__main {
+  justify-items: start;
+  gap: 5px;
+}
+
+/* "30 minutes": a small tag. */
+.hm-pg .gco .gopt__meta {
+  padding: 3px 9px 2px;
+  border-radius: 99px;
+  background: var(--hm-tile);
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: var(--hm-head-deep);
+}
+
+.hm-pg .gco .gopt > input:checked + .gopt__box .gopt__meta {
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .gco .gopt__name {
+  font-size: 1.28rem;
+  line-height: 1.04;
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco .gopt__lead {
+  font-size: 0.86rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .gco .gopt__price {
+  font-size: 1.8rem;
+  color: var(--hm-head);
+}
+
+/* Gift values: four tiles, the amount in the middle. */
+.hm-pg .gco .gvals {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.hm-pg .gco .gval .gopt__box {
+  min-height: 150px;
+  padding: 26px 12px 20px;
+}
+
+.hm-pg .gco .gval .gopt__price {
+  font-size: clamp(2.4rem, 1.6rem + 1.8vw, 3.2rem);
+}
+
+.hm-pg .gco .gval .gopt__meta,
+.hm-pg .gco .gval > input:checked + .gopt__box .gopt__meta {
+  padding: 0;
+  background: none;
+  font-size: 0.62rem;
+  color: var(--hm-ink-soft);
+}
+
+/* ───────── The form steps ───────── */
+
+.hm-pg .gco .cform {
+  gap: 15px;
+}
+
+.hm-pg .gco .cform label {
+  font-size: 0.7rem;
+  letter-spacing: 0.13em;
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco .cform input:not([type="radio"]),
+.hm-pg .gco .cform textarea {
+  border: 1.5px solid rgb(6 49 78 / 0.12);
+  background: var(--hm-page);
+  color: var(--hm-ink);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.hm-pg .gco .cform input:not([type="radio"]):focus,
+.hm-pg .gco .cform textarea:focus {
+  border-color: var(--hm-head);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(15 117 188 / 0.14);
+}
+
+.hm-pg .gco .cform textarea {
+  border-radius: 20px;
+}
+
+/* "For" and "From": a word and a hairline. */
+.hm-pg .gco .giftForm__legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 -2px;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  color: var(--hm-head);
+}
+
+.hm-pg .gco .giftForm__legend::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgb(6 49 78 / 0.12);
+}
+
+/* Send now | Schedule it. */
+.hm-pg .gco .cform .giftWhen__opt {
+  padding: 18px;
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  background: var(--hm-page);
+  font-size: 0.92rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.4;
+  text-transform: none;
+  color: var(--hm-ink-soft);
+  transition:
+    border-color 0.25s,
+    background-color 0.25s,
+    box-shadow 0.25s;
+}
+
+.hm-pg .gco .cform .giftWhen__opt strong {
+  margin-bottom: 3px;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 400;
+  letter-spacing: 0.012em;
+  line-height: 1.04;
+  text-transform: uppercase;
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco .cform .giftWhen__opt:hover {
+  border-color: rgb(15 117 188 / 0.4);
+}
+
+.hm-pg .gco .cform .giftWhen__opt:has(input:checked) {
+  border-color: var(--hm-head);
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--hm-head),
+    0 20px 30px -22px rgb(15 117 188 / 0.7);
+}
+
+/* Review: the gift read back, each line with its Edit. */
+.hm-pg .gco__dl {
+  margin-top: 14px;
+  padding: 4px 20px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--hm-page);
+}
+
+.hm-pg .gco__dl > div {
+  padding: 15px 0;
+}
+
+.hm-pg .gco__dl > div + div {
+  border-top: 1px solid rgb(6 49 78 / 0.1);
+}
+
+.hm-pg .gco__dl dt {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--hm-head-deep);
+}
+
+.hm-pg .gco__dl dd {
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco__edit,
+.hm-pg .gco__back {
+  font-size: 0.86rem;
+  color: var(--hm-head-deep);
+}
+
+/* ───────── Back / Continue / Pay ───────── */
+
+.hm-pg .gco__foot {
+  border-top: 1px solid rgb(6 49 78 / 0.1);
+  box-shadow: 0 -14px 24px -22px rgb(6 49 78 / 0.5);
+}
+
+.hm-pg .gco__foot .btn {
+  min-height: 50px;
+  padding: 0 26px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  box-shadow: 0 16px 22px -16px rgb(239 64 54 / 0.9);
+}
+
+.hm-pg .gco__foot .btn:hover {
+  box-shadow: 0 16px 22px -16px rgb(6 49 78 / 0.9);
+}
+
+.hm-pg .gco__foot .btn[disabled] {
+  box-shadow: none;
+}
+
+/* ───────── The order, beside the steps ───────── */
+
+.hm-pg .gco__cart {
+  border-left: 1px solid rgb(6 49 78 / 0.08);
+  background: linear-gradient(180deg, #f5f9fd 0%, #eaf2fa 100%);
+}
+
+.hm-pg .gco__thumb {
+  border-color: rgb(6 49 78 / 0.12);
+}
+
+.hm-pg .gco__linetext strong,
+.hm-pg .gco__amt {
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco__rows,
+.hm-pg .gco__rows .gco__total {
+  border-top: 1px solid rgb(6 49 78 / 0.12);
+}
+
+.hm-pg .gco__rows > div {
+  color: var(--hm-ink);
+}
+
+.hm-pg .gco__total dt {
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.4rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.hm-pg .gco__total dt small {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hm-pg .gco__total dd strong {
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 2.2rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--hm-ink);
+}
+
+/* The certificate: the one dark, gold thing on the page, so it is what the eye lands on. */
+.hm-pg .gco__face {
+  order: -1;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+
+.hm-pg .gco__face .caps {
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  color: var(--hm-head-deep);
+}
+
+.hm-pg .gco__zoom {
+  border-radius: 14px;
+  transform: rotate(-1.6deg);
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+.hm-pg .gco__face svg {
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px rgb(6 20 33 / 0.2),
+    0 30px 38px -24px rgb(6 20 33 / 0.75);
+}
+
+.hm-pg .gco__zoombtn {
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+}
+
+/* Paying: what is being paid for, over Acuity's own checkout. */
+.hm-pg .gco__paying {
+  border-radius: 18px;
+  background: var(--hm-page);
+}
+
+.hm-pg .gco__paying .gco__label {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  color: var(--hm-head-deep);
+  transform: none;
+}
+
+.hm-pg .gco__paying strong {
+  color: var(--hm-ink);
+}
+
+/* ───────── Laptops: the name on one line, the steps beside it ───────── */
+@media (min-width: 1000.02px) {
+  .hm-pg .gco__head {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+    align-items: end;
+    column-gap: clamp(24px, 4vw, 64px);
+    padding-top: calc(var(--header-h) + clamp(18px, 3.4vh, 36px));
+  }
+
+  .hm-pg .gco__label {
+    font-size: clamp(2.4rem, min(3.6vw, 6.6svh), 3.4rem);
+  }
+
+  .hm-pg .gco__title {
+    font-size: clamp(2.3rem, min(3.7vw, 8svh), 3.7rem);
+    white-space: nowrap;
+  }
+
+  .hm-pg .gco__crumbs {
+    padding-bottom: 6px;
+    font-size: 0.74rem;
+  }
+}
+
+/* ───────── Tablets and phones: the order on top of the card, then the step ───────── */
+@media (max-width: 1000px) {
+  .hm-pg .gco__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hm-pg .gco__cart {
+    border-left: 0;
+    border-bottom: 1px solid rgb(6 49 78 / 0.08);
+  }
+
+  .hm-pg .gco__peek {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--hm-head-deep);
+  }
+
+  .hm-pg .gco__peek strong {
+    font-family: var(--font-display), "Arial Narrow", sans-serif;
+    font-size: 1.5rem;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    color: var(--hm-ink);
+  }
+}
+
+@media (max-width: 620px) {
+  .hm-pg .gco {
+    --lift: 44px;
+  }
+
+  /* Acuity's checkout needs the width on a phone: the card reaches a little further out while paying (as gift.css has it). */
+  .hm-pg .gco__grid:has(.gco__card--pay) {
+    width: auto;
+    margin-inline: calc(var(--gutter) - 16px);
+  }
+
+  .hm-pg .gco__crumbs {
+    gap: 5px;
+    font-size: 0.64rem;
+  }
+
+  .hm-pg .gco__cart:not(.gco__cart--open) .gco__sum {
+    display: none;
+  }
+
+  .hm-pg .gco__zoom {
+    transform: none;
+  }
+
+  .hm-pg .gco .gvals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hm-pg .gco .gval .gopt__box {
+    min-height: 124px;
+  }
+
+  .hm-pg .gco__foot .btn {
+    padding: 0 22px;
+  }
+}
+
+/* ───────── Motion: each step rises in; the chosen gift lifts; the certificate answers the mouse ───────── */
+@media (prefers-reduced-motion: no-preference) {
+  .hm-pg .gco__body > *,
+  .hm-pg .gco__paying {
+    animation: gf-rise 0.55s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  }
+
+  .hm-pg .gco__body > :nth-child(2) {
+    animation-delay: 0.06s;
+  }
+
+  .hm-pg .gco__head > div,
+  .hm-pg .gco__crumbs {
+    animation: gf-rise 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  }
+
+  .hm-pg .gco__crumbs {
+    animation-delay: 0.12s;
+  }
+
+  .hm-pg .gco__grid {
+    animation: gf-card 0.8s 0.1s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  }
+
+  .hm-pg .gco .gopt > input:checked + .gopt__box {
+    transform: translateY(-2px);
+  }
+
+  @media (hover: hover) {
+    .hm-pg .gco__zoom:hover {
+      transform: translateY(-4px) rotate(0deg);
+    }
+  }
+}
+
+@keyframes gf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes gf-card {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+
+/* ───────── "Three ways to enjoy it": the printed certificate is shown whole ───────── */
+.hm-pg .lk-gains__pic {
+  height: auto;
+  aspect-ratio: 2000 / 1116;
+}
+
+@media (min-width: 900px) {
+  .hm-pg .lk-gains__pic {
+    align-self: center;
+    min-height: 0;
+  }
+}

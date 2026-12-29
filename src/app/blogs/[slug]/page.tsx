@@ -1,4 +1,7 @@
 import "@/styles/blog.css";
+import "@/styles/home.css";
+import "@/styles/look-blocks.css";
+import "@/styles/look-blog.css";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -45,7 +48,8 @@ export default async function PostPage({ params }: Props) {
   const more = [...POSTS.slice(index + 1), ...POSTS.slice(0, index)].slice(0, 3);
 
   return (
-    <>
+    // The home page's look (src/styles/look-blog.css): the wrapper only.
+    <div className="hm hm-pg">
       <SeoTags entry={seo} path={post.path} />
       {seo.schema ? <JsonLd data={seo.schema} /> : null}
       {post.jsonLd.map((data, i) => (
@@ -115,6 +119,6 @@ export default async function PostPage({ params }: Props) {
           </ul>
         </div>
       </section>
-    </>
+    </div>
   );
 }

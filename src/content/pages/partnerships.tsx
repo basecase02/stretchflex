@@ -3,6 +3,7 @@ import type { PageContent } from "./types";
 
 /** /partnerships: every partnership, each with a short summary and a link to its own page. */
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Partnerships | StretchFLEX Perth CBD",
     description:

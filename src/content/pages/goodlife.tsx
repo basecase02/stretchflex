@@ -3,6 +3,7 @@ import type { PageContent } from "./types";
 
 /** /partnerships/goodlife: the Goodlife Health Clubs partnership (src/content/goodlife.ts). */
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Goodlife Health Clubs x StretchFLEX Partnership | Perth CBD",
     description:

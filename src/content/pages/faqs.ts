@@ -127,6 +127,7 @@ const plain = (a: string | string[]) =>
 
 /** /faqs: every common question, grouped. */
 export const page: PageContent = {
+  look: "new",
   sessions: ["revive-stretch", "prime-mobility-stretch", "ultimate-stretch"],
   bookingTitle: "Assisted Stretching",
   blocks: [

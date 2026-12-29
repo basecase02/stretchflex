@@ -4,6 +4,10 @@ import { MemberCard } from "./member-card";
 import { TierMore } from "./tier-more";
 import { SwipeDots } from "@/components/swipe-dots";
 import { joinHref } from "@/content/memberships";
+import { MEMBERSHIP_BAND } from "@/content/site";
+
+/** What each membership gives in a week, in the home page's short words ("2 stretches", "30 min each"). */
+const SHORT: Record<string, readonly string[]> = Object.fromEntries(MEMBERSHIP_BAND.collections.flatMap((c) => c.tiers.map((t) => [t.slug, t.what])));
 
 export type Tier = {
   /** Card artwork name in /public/images/membership, e.g. "revive". */
@@ -79,6 +83,13 @@ export function Collection(props: CollectionProps) {
               <div className="tier__info">
                 <h3 className="display tier__name">{tier.name}</h3>
                 <p className="tier__tagline">{tier.tagline}</p>
+                {SHORT[tier.slug] ? (
+                  <ul className="tier__short" aria-label={MEMBERSHIP_BAND.columns.get}>
+                    {SHORT[tier.slug].map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                ) : null}
                 <ul className="tier__list tier__list--top">
                   {tier.includes.slice(0, SHOWN).map((item) => (
                     <li key={item}>{item}</li>
@@ -95,7 +106,15 @@ export function Collection(props: CollectionProps) {
                   </p>
                   <p className="tier__save">Save {tier.save} every week</p>
                 </div>
-                <p className="tier__facts">{tier.facts.join(" · ")}</p>
+                {/* The same line as before ("a · b"); each fact in its own span so the look can lay them out. */}
+                <p className="tier__facts">
+                  {tier.facts.map((fact, i) => (
+                    <span className="tier__fact" key={fact}>
+                      {i ? <span className="tier__dot"> · </span> : null}
+                      {fact}
+                    </span>
+                  ))}
+                </p>
                 <TierMore join={joinHref(tier.slug)} name={tier.name}>
                   {tier.body.map((text) => (
                     <p key={text.slice(0, 40)}>{rich(text)}</p>

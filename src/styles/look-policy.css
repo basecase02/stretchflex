@@ -1,0 +1,171 @@
+/* The policy pages (privacy, website terms, refunds, membership terms) in the new look. Looks only. */
+
+/* ───────── The top: a short navy panel under the menu ─────────
+   No photo here, so it is as tall as its words, not a whole screen. */
+
+.hm-pg:has(> .blk--prose) .hero.hero--page.hero--solo {
+  display: block;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: calc(var(--header-h) + clamp(24px, 4.6vh, 50px)) clamp(18px, 4.6vw, 76px) clamp(24px, 4.8vh, 50px);
+  background:
+    radial-gradient(110% 120% at 0% 100%, rgb(15 117 188 / 0.34), rgb(15 117 188 / 0) 62%),
+    var(--hm-ink);
+}
+
+.hm-pg:has(> .blk--prose) .hero--page.hero--solo .hero__card {
+  align-self: auto;
+  justify-items: start;
+  gap: clamp(8px, 1.4vh, 14px);
+  width: auto;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0;
+  text-align: left;
+}
+
+.hm-pg:has(> .blk--prose) .hero--page.hero--solo .crumbs ol {
+  justify-content: flex-start;
+}
+
+.hm-pg:has(> .blk--prose) .hero--page.hero--solo .hero__kicker {
+  font-size: clamp(1.9rem, 1.4rem + 1.8vw, 3rem);
+}
+
+.hm-pg:has(> .blk--prose) .hero--page.hero--solo .hero__title {
+  max-width: none;
+  font-size: clamp(2rem, 1rem + 3.4vw, 4.2rem);
+}
+
+.hm-pg:has(> .blk--prose) .hero--page.hero--solo .hero__intro {
+  max-width: 68ch;
+  font-size: clamp(0.92rem, 0.88rem + 0.2vw, 1.02rem);
+  line-height: 1.55;
+  color: rgb(255 255 255 / 0.84);
+}
+
+.hm-pg:has(> .blk--prose) .hero--page.hero--solo .hero__intro a {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: var(--hm-red);
+  text-underline-offset: 3px;
+}
+
+/* ───────── The text: one white sheet on the pale page ───────── */
+
+.hm-pg .blk.blk--prose {
+  padding-block: clamp(22px, 4vh, 44px) var(--hm-y);
+  background: var(--hm-page);
+}
+
+.hm-pg .blk--prose .prose {
+  max-width: 900px;
+  padding: clamp(20px, 3.4vw, 48px) clamp(18px, 4vw, 56px);
+  border-radius: clamp(22px, 2.4vw, 32px);
+  background: var(--hm-card);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -36px rgb(6 49 78 / 0.45);
+  font-size: clamp(0.97rem, 0.94rem + 0.15vw, 1.06rem);
+  line-height: 1.65;
+  color: var(--hm-ink-soft);
+}
+
+/* Each numbered part starts under a hairline, its title in the look's blue. */
+.hm-pg .blk--prose .prose h2 {
+  margin-top: 1.5em;
+  padding-top: 1.1em;
+  border-top: 1px solid var(--hm-tile-deep);
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: clamp(1.45rem, 1.1rem + 1.1vw, 2rem);
+  letter-spacing: 0.012em;
+  line-height: 1.04;
+  color: var(--hm-head);
+}
+
+.hm-pg .blk--prose .prose > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hm-pg .blk--prose .prose h3,
+.hm-pg .blk--prose .prose h4,
+.hm-pg .blk--prose .prose strong {
+  color: var(--hm-ink);
+}
+
+/* Named this fully so it outranks the section's own rule for links (".blk a", colour inherited). */
+.hm-pg .blk.blk--prose .wrap .prose a:not(.btn) {
+  color: var(--hm-head-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--hm-red);
+  text-underline-offset: 3px;
+}
+
+.hm-pg .blk.blk--prose .wrap .prose a:not(.btn):hover {
+  color: var(--hm-red-deep);
+}
+
+.hm-pg .blk--prose .prose ul li::before {
+  top: 0.66em;
+  width: 7px;
+  height: 7px;
+  background: var(--hm-red);
+}
+
+.hm-pg .blk--prose .prose ol li::before {
+  color: var(--hm-red);
+}
+
+/* Tables (the notice table on the refund page): a rounded card with the look's colours.
+   Phones: each row is its own small pale card, as the table already stacks there. */
+.hm-pg .blk--prose .prose th {
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .blk--prose .prose td {
+  border-bottom-color: var(--hm-tile-deep);
+  color: var(--hm-ink);
+}
+
+@media (min-width: 640px) {
+  .hm-pg .blk--prose .prose .tbl {
+    overflow: hidden;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px var(--hm-tile-deep);
+  }
+
+  .hm-pg .blk--prose .prose tbody tr:nth-child(even) td {
+    background: var(--hm-page);
+  }
+
+  .hm-pg .blk--prose .prose tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .hm-pg .blk--prose .prose .tbl tbody tr {
+    margin-bottom: 8px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: var(--hm-page);
+    box-shadow: 0 0 0 1px var(--hm-tile-deep);
+  }
+
+  .hm-pg .blk--prose .prose .tbl tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .hm-pg .blk--prose .prose .tbl td {
+    min-width: 0;
+  }
+
+  .hm-pg .blk--prose .prose .tbl td:last-child {
+    border-bottom: 0;
+  }
+}

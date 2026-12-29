@@ -2,6 +2,7 @@ import type { PageContent } from "./types";
 
 /** /biljana-mancini: our co-founder and lead therapist. */
 export const page: PageContent = {
+  look: "new",
   sessions: ["revive-stretch", "prime-mobility-stretch", "ultimate-stretch"],
   bookingTitle: "a session with Biljana",
   // Renamed from Biljana Stojanović (the old URL redirects here): the live page's SEO, with her new name and address.

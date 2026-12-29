@@ -167,6 +167,13 @@
   color: var(--hm-ink);
 }
 
+/* A second, quieter button on the photo: a white outline with white words. */
+.hm .hero--page .btn--outline {
+  border-color: rgb(255 255 255 / 0.82);
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+
 .hm .hero--page .hero__note {
   margin: 0;
   font-size: 0.9rem;
@@ -310,7 +317,8 @@
 }
 
 .lk--dark > .lk__in > .lk-note a,
-.lk--dark > .lk__in > .lk-p a {
+.lk--dark > .lk__in > .lk-p a,
+.lk-split.lk--dark .lk-split__copy a:not(.btn) {
   color: #fff;
 }
 
@@ -1126,7 +1134,11 @@ ul.lk-offers {
   background: var(--hm-page);
 }
 
-.lk-faq__item dt {
+/* The question is a heading (H3) holding its button, as on the pages in the old look. */
+.lk-faq__item .lk-faq__q {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
   margin: 0;
 }
 
@@ -1175,23 +1187,23 @@ ul.lk-offers {
   display: none;
 }
 
-.lk-faq__item dd {
+.lk-faq__item .lk-faq__a {
   display: grid;
   grid-template-rows: 1fr;
   margin: 0;
   transition: grid-template-rows 0.32s var(--ease);
 }
 
-.lk-faq__list[data-ready] .lk-faq__item:not([data-open]) dd {
+.lk-faq__list[data-ready] .lk-faq__item:not([data-open]) .lk-faq__a {
   grid-template-rows: 0fr;
 }
 
-.lk-faq__item dd > div {
+.lk-faq__item .lk-faq__a > div {
   min-height: 0;
   overflow: hidden;
 }
 
-.lk-faq__item dd .lk-p {
+.lk-faq__item .lk-faq__a .lk-p {
   max-width: none;
   margin: 0;
   padding: 0 18px;
@@ -1199,11 +1211,11 @@ ul.lk-offers {
   line-height: 1.45;
 }
 
-.lk-faq__item dd .lk-p:first-child {
+.lk-faq__item .lk-faq__a .lk-p:first-child {
   padding-top: 2px;
 }
 
-.lk-faq__item dd .lk-p:last-child {
+.lk-faq__item .lk-faq__a .lk-p:last-child {
   padding-bottom: 16px;
 }
 
@@ -1241,7 +1253,7 @@ ul.lk-offers {
     font-size: 1.16rem;
   }
 
-  .lk-faq__item dd .lk-p {
+  .lk-faq__item .lk-faq__a .lk-p {
     padding-inline: 22px 60px;
     font-size: 1.02rem;
   }

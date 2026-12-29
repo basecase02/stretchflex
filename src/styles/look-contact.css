@@ -1,0 +1,183 @@
+/* The contact page in the new look: the details, the map and the message form. Looks only. */
+
+/* ───────── Details and map: one white card of facts beside the rounded map ───────── */
+
+.hm-pg .contact {
+  display: block;
+  min-height: 0;
+  padding-block: var(--hm-y);
+  background: var(--hm-page);
+}
+
+.hm-pg .contact__grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(12px, 1.6vw, 22px);
+  align-items: stretch;
+  width: min(100% - 2 * var(--gutter), 1180px);
+  max-width: none;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.hm-pg .contact__copy {
+  align-content: start;
+  gap: 14px;
+  padding: clamp(18px, 2.4vw, 32px);
+  border-radius: clamp(22px, 2.4vw, 32px);
+  background: var(--hm-card);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -36px rgb(6 49 78 / 0.45);
+}
+
+.hm-pg .contact__list {
+  border-top: 1px solid var(--hm-tile-deep);
+}
+
+/* Each fact is a row: its name on the left, the detail on the right. */
+.hm-pg .contact__block {
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hm-tile-deep);
+  color: var(--hm-ink);
+}
+
+.hm-pg .contact__block:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.hm-pg .contact__block h2 {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+  color: var(--hm-head);
+}
+
+.hm-pg .contact__block > :not(h2) {
+  grid-column: 2;
+}
+
+.hm-pg .contact__block .contact__aside {
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .contact__block a {
+  font-size: 1.1rem;
+  color: var(--hm-ink);
+  text-decoration-color: var(--hm-red);
+}
+
+.hm-pg .contact__block a:hover {
+  color: var(--hm-head-deep);
+}
+
+.hm-pg .contact__block:has(.contact__hours) {
+  align-items: start;
+}
+
+.hm-pg .contact__hours {
+  max-width: none;
+}
+
+.hm-pg .contact__map {
+  min-height: 380px;
+  border-radius: clamp(22px, 2.4vw, 32px);
+  background: var(--hm-tile);
+  box-shadow: 0 0 0 1px var(--hm-tile-deep);
+}
+
+@media (max-width: 899.98px) {
+  .hm-pg .contact__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hm-pg .contact__map {
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 719.98px) {
+  .hm-pg .contact__block {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 13px 0;
+  }
+
+  .hm-pg .contact__block h2 {
+    grid-row: auto;
+    font-size: 1.15rem;
+  }
+
+  .hm-pg .contact__block > :not(h2) {
+    grid-column: 1;
+  }
+
+  .hm-pg .contact__directions {
+    justify-self: stretch;
+    justify-content: center;
+  }
+}
+
+/* ───────── Send us a message: the form in a pale card on white ───────── */
+
+.hm-pg .message {
+  padding-block: var(--hm-y);
+  background: #fff;
+}
+
+.hm-pg .message__grid {
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  gap: clamp(20px, 4vw, 64px);
+  width: min(100% - 2 * var(--gutter), 1180px);
+  max-width: none;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.hm-pg .message .blk__title .hand {
+  color: var(--hm-red);
+}
+
+.hm-pg .cform {
+  border-radius: clamp(22px, 2.4vw, 32px);
+  background: var(--hm-page);
+  box-shadow: 0 0 0 1px var(--hm-tile-deep);
+}
+
+.hm-pg .cform label {
+  color: var(--hm-ink);
+}
+
+.hm-pg .cform input,
+.hm-pg .cform textarea {
+  border-color: color-mix(in srgb, var(--hm-head) 34%, #fff);
+  background: #fff;
+  color: var(--hm-ink);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.hm-pg .cform input:focus,
+.hm-pg .cform textarea:focus {
+  border-color: var(--hm-head);
+  box-shadow: 0 0 0 3px rgb(15 117 188 / 0.16);
+}
+
+.hm-pg .cform [aria-invalid="true"] {
+  border-color: var(--hm-red-deep);
+}
+
+.hm-pg .cform__note {
+  color: var(--hm-ink-soft);
+}
+
+@media (max-width: 899.98px) {
+  .hm-pg .message__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}

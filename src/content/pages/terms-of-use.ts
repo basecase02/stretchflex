@@ -37,6 +37,7 @@ const html = `
 `;
 
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Website Terms of Use | StretchFLEX",
     description:

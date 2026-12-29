@@ -3,6 +3,7 @@ import type { PageContent } from "./types";
 
 /** /partnerships/sense-dhara-dhevi: the Sense Dhara Dhevi Wellness Club partnership (src/content/sense.ts). */
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Sense Dhara Dhevi Wellness Club x StretchFLEX | Chiang Mai",
     description:

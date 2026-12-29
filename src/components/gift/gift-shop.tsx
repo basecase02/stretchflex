@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { AmountSelect } from "./amount-select";
 import { CertificateFace } from "./certificate-face";
-import { CUSTOM_AMOUNTS, GIFT_EXPERIENCES, GIFT_VALUES, SAMPLE_CODE, describe, validUntil, type GiftChoice } from "@/lib/gift/catalog";
+import { GIFT_EXPERIENCES, GIFT_VALUES, SAMPLE_CODE, describe, validUntil, type GiftChoice } from "@/lib/gift/catalog";
 import { MESSAGE_MAX } from "@/lib/gift/certificate";
 import { giftSale } from "@/lib/gift/sale";
 import { isFrom, readBooked, trackCheckout } from "@/lib/track";
@@ -55,7 +54,6 @@ export function GiftShop() {
   const [step, setStep] = useState(0);
   const [tab, setTab] = useState<"experience" | "value">("experience");
   const [choice, setChoice] = useState<GiftChoice | null>({ kind: "experience", id: "ultimate-stretch" });
-  const [custom, setCustom] = useState<number | null>(null);
   const [form, setForm] = useState({ recipientName: "", recipientEmail: "", fromName: "", fromEmail: "", message: "" });
   const [later, setLater] = useState(false);
   const [date, setDate] = useState("");
@@ -76,8 +74,8 @@ export function GiftShop() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(SAVE_KEY) ?? "null");
       if (saved) {
-        if (saved.choice && describe(saved.choice)) setChoice(saved.choice);
-        setCustom(saved.custom ?? null);
+        // A gift value is one of the amounts on the page (there is no "other amount" any more).
+        if (saved.choice && describe(saved.choice) && (saved.choice.kind !== "value" || GIFT_VALUES.includes(Number(saved.choice.amount)))) setChoice(saved.choice);
         setForm((f) => ({ ...f, ...saved.form, message: String(saved.form?.message ?? "").slice(0, MESSAGE_MAX) }));
         setLater(!!saved.later);
         setDate(saved.date ?? "");
@@ -90,9 +88,9 @@ export function GiftShop() {
   useEffect(() => {
     if (!restored) return;
     try {
-      sessionStorage.setItem(SAVE_KEY, JSON.stringify({ choice, custom, form, later, date, tab, step }));
+      sessionStorage.setItem(SAVE_KEY, JSON.stringify({ choice, form, later, date, tab, step }));
     } catch {}
-  }, [restored, choice, custom, form, later, date, tab, step]);
+  }, [restored, choice, form, later, date, tab, step]);
 
   // Back on the page after paying (a reload, or the Back button): straight on to the certificate.
   useEffect(() => {
@@ -279,12 +277,10 @@ export function GiftShop() {
   }
 
   const pickExperience = (id: string) => {
-    setCustom(null);
     setChoice({ kind: "experience", id });
     setError("");
   };
-  const pickValue = (amount: number, isCustom = false) => {
-    setCustom(isCustom ? amount : null);
+  const pickValue = (amount: number) => {
     setChoice({ kind: "value", amount });
     setError("");
   };
@@ -394,7 +390,7 @@ export function GiftShop() {
                       <div className="gvals" role="radiogroup" aria-label="Gift value">
                         {GIFT_VALUES.map((v) => (
                           <label className="gopt gval" key={v}>
-                            <input type="radio" name="gift" checked={choice?.kind === "value" && choice.amount === v && custom == null} onChange={() => pickValue(v)} />
+                            <input type="radio" name="gift" checked={choice?.kind === "value" && choice.amount === v} onChange={() => pickValue(v)} />
                             <span className="gopt__box">
                               <span className="gopt__radio" aria-hidden="true" />
                               <span className="gopt__price display">${v}</span>
@@ -402,13 +398,6 @@ export function GiftShop() {
                             </span>
                           </label>
                         ))}
-                        <div className={`gopt gval gval--custom${custom != null ? " gval--on" : ""}`}>
-                          <div className="gopt__box">
-                            <span className="gopt__radio" aria-hidden="true" />
-                            <AmountSelect value={custom} options={CUSTOM_AMOUNTS} placeholder="Other" onChange={(v) => pickValue(v, true)} />
-                            <span className="gopt__meta caps">Custom amount</span>
-                          </div>
-                        </div>
                       </div>
                     </div>
                   )}

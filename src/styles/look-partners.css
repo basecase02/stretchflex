@@ -1,0 +1,535 @@
+/* The partnership pages (/partnerships, Goodlife, Sense Dhara Dhevi) in the
+   home page's look. Looks only: every word, logo, price, link and button of
+   those pages stays as it is (partnerships.css, goodlife.css, sense.css). */
+
+/* ───────── Sentences once set in full justified lines ─────────
+   Those lines were measured for the old font. Here they are plain lines. */
+.hm-pg .hero--page .fit-lines,
+.hm-pg .pcard__summary .fit-lines {
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-align-last: auto;
+  text-wrap: pretty;
+}
+
+/* ───────── /partnerships: a navy top under the menu, the cards over its foot ───────── */
+.hm-pg .blk.partners {
+  --lift: clamp(40px, 7vh, 76px);
+  margin: 0;
+  padding: 0 0 var(--hm-y);
+  background: none;
+}
+
+.hm-pg .partners > .wrap {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+
+.hm-pg .partners__head {
+  gap: 10px;
+  margin: var(--frame) var(--frame) 0;
+  padding: calc(var(--header-h) + clamp(26px, 5vh, 54px)) calc(max(var(--gutter), (100% - 1180px) / 2) - var(--frame)) calc(var(--lift) + clamp(22px, 4vh, 40px));
+  border-radius: var(--hm-r);
+  background:
+    radial-gradient(70% 130% at 100% 0%, rgb(15 117 188 / 0.42) 0%, rgb(15 117 188 / 0) 64%),
+    var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .partners__title {
+  font-size: clamp(2.7rem, 12.4vw, 4rem);
+  line-height: 0.95;
+  color: #fff;
+}
+
+.hm-pg .partners__line {
+  max-width: 44ch;
+  font-size: clamp(0.98rem, 0.92rem + 0.3vw, 1.16rem);
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.88);
+}
+
+@media (min-width: 900px) {
+  .hm-pg .partners__head {
+    gap: clamp(20px, 2.4vw, 34px);
+  }
+
+  .hm-pg .partners__title {
+    font-size: clamp(3.4rem, min(6vw, 12svh), 6rem);
+  }
+
+  .hm-pg .partners__line {
+    padding-left: clamp(20px, 2.4vw, 34px);
+    border-left: 1.5px solid rgb(255 255 255 / 0.3);
+  }
+}
+
+.hm-pg .partners__list {
+  position: relative;
+  width: min(100% - 2 * var(--gutter), 1180px);
+  margin: calc(-1 * var(--lift)) auto 0;
+}
+
+.hm-pg .pcard {
+  border: 1px solid rgb(6 49 78 / 0.08);
+  border-radius: var(--hm-r);
+  box-shadow: 0 30px 56px -38px rgb(6 49 78 / 0.5);
+}
+
+.hm-pg .pcard__pic {
+  border-radius: calc(var(--hm-r) - 8px);
+}
+
+.hm-pg .pcard__title {
+  font-size: clamp(1.9rem, 1rem + 2.4vw, 3.1rem);
+  line-height: 0.98;
+  color: var(--hm-ink);
+}
+
+.hm-pg .pcard__summary {
+  font-size: clamp(0.98rem, 0.94rem + 0.2vw, 1.1rem);
+  line-height: 1.5;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .pcard__perks strong {
+  color: var(--hm-head);
+}
+
+.hm-pg .pcard__perks li:first-child strong {
+  color: var(--hm-red);
+}
+
+@media (max-width: 559.98px) {
+  .hm-pg .pcard__body {
+    gap: 12px;
+    padding: 16px 12px 12px;
+  }
+
+  .hm-pg .pcard__perks li {
+    padding: 10px 14px;
+    background: var(--hm-tile);
+  }
+
+  .hm-pg .pcard__perks li:first-child {
+    background: rgb(239 64 54 / 0.09);
+  }
+}
+
+/* ───────── First screen of a partnership page ─────────
+   The look's hero (look-blocks.css) with both names side by side. */
+.hm-pg .hero--page .glx-hero__card {
+  background: none;
+}
+
+/* "Official partners": the white script line the other pages have. */
+.hm-pg .hero--page .glx-hero__kicker {
+  width: auto;
+  max-width: 100%;
+  margin: 0 0 2px;
+  font-family: var(--font-hand), cursive;
+  font-size: clamp(2rem, 9.4vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 0.82;
+  text-transform: none;
+  color: #fff !important;
+  transform: rotate(-3deg);
+  transform-origin: left bottom;
+}
+
+.hm-pg .hero--page .glx-hero__block {
+  gap: clamp(10px, 1.8svh, 18px);
+}
+
+.hm-pg .hero--page .glx-hero__intro {
+  max-width: 46ch;
+  color: rgb(255 255 255 / 0.9);
+}
+
+.hm-pg .hero--page .glx-lock__rule {
+  background: rgb(255 255 255 / 0.28);
+}
+
+.hm-pg .hero--page .sn-lock__place {
+  color: rgb(255 255 255 / 0.78);
+}
+
+/* The offer on the photo: above the photo's shading, clear of the words. */
+.hm-pg .hero--page .glx-stamp,
+.hm-pg .hero--page .sn-hero__place,
+.hm-pg .hero--page .sn-hero__cap {
+  z-index: 1;
+}
+
+.hm-pg .sn-hero__cap .hand {
+  margin: 0;
+  font-size: clamp(1.9rem, 2.6vw, 2.7rem);
+  line-height: 0.8;
+}
+
+/* The photo's own shading is the hero's; Sense's extra one would double it. */
+.hm-pg .sn-hero__scene::after {
+  content: none;
+}
+
+@media (max-width: 899.98px) {
+  .hm-pg .hero--page.glx-hero {
+    height: min(calc(100svh - var(--bar-space) - 2 * var(--frame)), 820px);
+    min-height: 600px;
+  }
+
+  .hm-pg .hero--page .glx-lock__verb {
+    font-size: min(11.6cqi, 3.4rem);
+  }
+
+  .hm-pg .hero--page .glx-hero__intro {
+    font-size: 0.98rem;
+    line-height: 1.42;
+  }
+
+  /* Both buttons on one line. */
+  .hm-pg .hero--page .glx-hero__actions {
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .hm-pg .hero--page .glx-hero__actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: clamp(0.62rem, 2.9vw, 0.74rem);
+    letter-spacing: 0.06em;
+  }
+
+  /* Goodlife: the offer sits on the photo, above the words. */
+  .hm-pg .hero--page .glx-stamp {
+    bottom: 112px;
+    left: 14px;
+  }
+
+  .hm-pg .hero--page .glx-stamp__in {
+    padding: 11px 17px 12px 16px;
+    border-radius: 14px;
+  }
+
+  .hm-pg .hero--page .glx-stamp strong {
+    font-size: 2rem;
+  }
+
+  .hm-pg .hero--page .glx-stamp span span {
+    font-size: 0.74rem;
+  }
+
+  /* Sense: the place and the offer under the menu, the photo's name above the words. */
+  .hm-pg .sn-hero .sn-hero__place {
+    top: calc(var(--header-h) + 18px);
+    left: 14px;
+  }
+
+  .hm-pg .sn-hero .glx-stamp {
+    top: calc(var(--header-h) + 12px);
+    right: 14px;
+    bottom: auto;
+    left: auto;
+    transform: rotate(4deg);
+  }
+
+  .hm-pg .sn-hero .sn-hero__cap {
+    right: 14px;
+    bottom: 112px;
+  }
+}
+
+@media (min-width: 900px) {
+  .hm-pg .hero--page .glx-hero__kicker {
+    font-size: clamp(2.4rem, min(3.8vw, 7svh), 3.9rem);
+  }
+
+  .hm-pg .hero--page .glx-hero__block {
+    max-width: 620px;
+  }
+
+  .hm-pg .hero--page .glx-lock__verb {
+    font-size: clamp(2.6rem, min(4.9vw, 10svh), 5.2rem);
+  }
+
+  .hm-pg .hero--page .glx-hero__intro {
+    font-size: clamp(1rem, min(1.25vw, 2.4svh), 1.22rem);
+    line-height: 1.42;
+  }
+
+  /* Goodlife: the offer in the photo's bottom right corner. */
+  .hm-pg .hero--page .glx-stamp {
+    right: clamp(18px, 2.6vw, 40px);
+    bottom: clamp(64px, 10svh, 92px);
+    left: auto;
+  }
+
+  /* Sense: the offer under the menu; the place sits over the photo's name. */
+  .hm-pg .sn-hero .glx-stamp {
+    top: calc(var(--header-h) + 30px);
+    bottom: auto;
+    transform: rotate(4deg);
+  }
+
+  .hm-pg .sn-hero .sn-hero__place {
+    top: auto;
+    right: clamp(16px, 2.4vw, 34px);
+    bottom: calc(clamp(18px, 2.4vw, 34px) + 84px);
+    left: auto;
+  }
+}
+
+@media (hover: hover) {
+  .hm-pg .sn-hero .glx-stamp:hover {
+    transform: rotate(2deg) translateY(-3px);
+  }
+}
+
+/* ───────── Section titles ───────── */
+.hm-pg .glx-privileges .blk__title .hand,
+.hm-pg .glx-rates .blk__title .hand,
+.hm-pg .sn-club .blk__title .hand,
+.hm-pg .sn-rates .blk__title .hand {
+  color: var(--hm-red);
+}
+
+/* ───────── The passes: each button readable on its own pass ───────── */
+.hm-pg .glx-pass--first .glx-pass__claim {
+  --btn-bg: #fff;
+  --btn-fg: var(--hm-ink);
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+}
+
+.hm-pg .glx-pass--member .glx-pass__claim {
+  --btn-bg: var(--hm-red);
+  --btn-fg: #fff;
+  --btn-bg-hover: #fff;
+  --btn-fg-hover: var(--hm-ink);
+}
+
+.hm-pg .glx-pass--member {
+  --pass-bg: radial-gradient(120% 90% at 100% 0%, #0b4a76 0%, var(--hm-ink) 60%);
+}
+
+/* ───────── The dark sections: one rounded navy panel each, set in from the edges ───────── */
+.hm-pg .glx-trip.panel,
+.hm-pg .glx-claim.panel {
+  margin: var(--frame);
+  border-radius: var(--hm-r);
+  overflow: hidden;
+}
+
+.hm-pg .glx-trip {
+  background:
+    radial-gradient(70% 110% at 100% 0%, rgb(15 117 188 / 0.38) 0%, rgb(15 117 188 / 0) 66%),
+    var(--hm-ink);
+}
+
+.hm-pg .glx-claim {
+  background:
+    radial-gradient(60% 120% at 0% 100%, rgb(15 117 188 / 0.34) 0%, rgb(15 117 188 / 0) 64%),
+    var(--hm-ink);
+}
+
+.hm-pg .glx-trip .blk__title {
+  color: #fff;
+}
+
+.hm-pg .glx-trip .blk__title .hand,
+.hm-pg .glx-claim .glx-claim__title .hand {
+  color: #bfe0f7;
+}
+
+/* No 01 / 02 / 03 over the steps: their order is the route itself. */
+.hm-pg .glx-trip__num {
+  display: none;
+}
+
+.hm-pg .glx-trip__title,
+.hm-pg .sn-trip__title {
+  margin-top: 0;
+}
+
+.hm-pg .glx-strip {
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: calc(var(--hm-r) - 8px);
+  background: rgb(255 255 255 / 0.08);
+}
+
+.hm-pg .glx-strip--red {
+  border: 0;
+  background: linear-gradient(165deg, var(--hm-red) 0%, #d42f25 100%);
+}
+
+.hm-pg .glx-strip .glx-strip__btn {
+  --btn-bg: #fff;
+  --btn-fg: var(--hm-ink);
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+}
+
+.hm-pg .glx-claim__title {
+  font-size: clamp(2.6rem, 1rem + 5vw, 5.2rem);
+  line-height: 0.96;
+}
+
+.hm-pg .glx-claim .btn:hover,
+.hm-pg .glx-trip .btn:hover {
+  border-color: #fff;
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+/* A quiet button on navy: a white outline with white words. */
+.hm-pg .glx-claim .btn--outline,
+.hm-pg .glx-trip .btn--outline {
+  border-color: rgb(255 255 255 / 0.82);
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+
+/* Phones: the journey as three short rows, the picture beside its words, so
+   the whole route shows on one screen. */
+@media (max-width: 759.98px) {
+  .hm-pg .glx-trip__step,
+  .hm-pg .sn-trip__step {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: center;
+    text-align: left;
+  }
+
+  .hm-pg .glx-trip__stop,
+  .hm-pg .sn-trip__stop {
+    align-items: center;
+    justify-content: center;
+    height: auto;
+    margin: 0;
+  }
+
+  .hm-pg .sn-trip__stop {
+    grid-row: 1 / span 2;
+  }
+
+  .hm-pg .glx-trip__title,
+  .hm-pg .sn-trip__title {
+    margin: 0 0 4px;
+    font-size: 1.3rem;
+  }
+
+  .hm-pg .sn-trip__title {
+    align-self: end;
+  }
+
+  .hm-pg .glx-trip__words p,
+  .hm-pg .sn-trip__step p {
+    grid-column: 2;
+    align-self: start;
+    max-width: none;
+    margin: 0;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    text-wrap: pretty;
+  }
+
+  .hm-pg .glx-trip__step:not(:last-child)::after,
+  .hm-pg .sn-trip__step:not(:last-child)::after {
+    grid-column: 1;
+    justify-self: center;
+    height: 28px;
+    margin: 8px 0;
+  }
+
+  .hm-pg .glx-trip__mark {
+    height: 68px;
+  }
+
+  .hm-pg .glx-trip__pass {
+    --notch: 7px;
+    padding: 12px 16px 10px;
+    border-radius: 14px;
+  }
+
+  .hm-pg .glx-trip__pass strong {
+    font-size: 1.9rem;
+  }
+
+  .hm-pg .glx-trip__pass span {
+    font-size: 0.74rem;
+  }
+
+  .hm-pg .sn-place {
+    width: 96px;
+  }
+
+  .hm-pg .sn-plane {
+    align-self: center;
+    width: 58px;
+  }
+
+  .hm-pg .glx-strip {
+    margin-top: 22px;
+  }
+}
+
+/* Phones: the strip's button on one line. */
+@media (max-width: 699.98px) {
+  .hm-pg .glx-strip .btn {
+    padding-inline: 12px;
+    font-size: clamp(0.7rem, 3.4vw, 0.82rem);
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+  }
+}
+
+/* ───────── Rosso's pop-up (on /partnerships) ─────────
+   Its red side keeps white words: the script line, a white button and a
+   white outline, as on its own design. */
+.hm-pg .rm__hello .kicker {
+  font-family: var(--font-hand), cursive;
+  font-size: clamp(2rem, 1.4rem + 1.3vw, 2.7rem);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 0.9;
+  text-transform: none;
+  color: #fff !important;
+  transform: rotate(-3deg);
+  transform-origin: left bottom;
+}
+
+.hm-pg .rm__side .rm__btn {
+  --btn-bg: #fff;
+  --btn-fg: var(--hm-ink);
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+}
+
+.hm-pg .rm__side .btn--outline {
+  border-color: rgb(255 255 255 / 0.82);
+  background: transparent;
+  color: #fff;
+}
+
+.hm-pg .rm__side .btn--outline:hover {
+  border-color: #fff;
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+.hm-pg .rm__book .btn {
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+}
+
+.hm-pg .rm__bar .btn {
+  padding-inline: 12px;
+  font-size: clamp(0.66rem, 3.1vw, 0.8rem);
+  letter-spacing: 0.05em;
+}

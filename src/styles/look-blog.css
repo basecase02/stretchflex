@@ -1,0 +1,290 @@
+/* The blog (the list, its pages and each article) in the new look. Looks only. */
+
+/* ───────── The top of an article: a short navy panel under the menu ─────────
+   No photo here, so it is as tall as its words, not a whole screen. */
+
+.hm .hero.hero--page.hero--solo.post-hero {
+  display: block;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  padding: calc(var(--header-h) + clamp(24px, 4.6vh, 50px)) clamp(18px, 4.6vw, 76px) clamp(24px, 4.8vh, 50px);
+  background:
+    radial-gradient(110% 120% at 0% 100%, rgb(15 117 188 / 0.34), rgb(15 117 188 / 0) 62%),
+    var(--hm-ink);
+}
+
+.hm .hero--page.hero--solo.post-hero .hero__card {
+  align-self: auto;
+  gap: clamp(8px, 1.4vh, 14px);
+  width: auto;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0;
+}
+
+/* An article's title is a long sentence: smaller than a page title, and never wider than it reads well. */
+.hm .hero--page.post-hero .hero__title {
+  max-width: 22em;
+  font-size: clamp(1.8rem, 1rem + 3vw, 3.9rem);
+  line-height: 1.02;
+}
+
+.hm .hero--page.post-hero .facts {
+  margin-top: 4px;
+}
+
+.hm .hero--page.post-hero .post-hero__by {
+  margin: 2px 0 0;
+  color: rgb(255 255 255 / 0.9);
+}
+
+.hm .hero--page.post-hero .post-hero__by a {
+  color: #fff;
+  text-decoration-color: var(--hm-red);
+}
+
+.hm .hero--page.post-hero .post-hero__by a:hover {
+  color: #bfe0f7;
+}
+
+/* ───────── The list: it starts the page ─────────
+   "Latest articles" and the search sit in a rounded navy panel under the menu (the menu is white up
+   there); the posts follow on the pale page. The panel is drawn behind the first row of the list's grid,
+   so it is always as tall as that row. */
+
+.hm-pg .blk:has(> .wrap > .blog) {
+  container-type: inline-size;
+  padding-block: 0 var(--hm-y);
+  background: var(--hm-page);
+}
+
+.hm-pg .blog {
+  --band-top: calc(var(--frame) + var(--header-h) + clamp(20px, 4vh, 44px));
+  --band-bottom: clamp(22px, 4.4vh, 46px);
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head finder"
+    "list list"
+    "pager pager";
+  align-items: end;
+  gap: clamp(16px, 2.6vh, 26px) 24px;
+  max-width: 1180px;
+  margin-inline: auto;
+  padding-top: var(--band-top);
+  isolation: isolate;
+}
+
+.hm-pg .blog::before {
+  content: "";
+  grid-row: 1;
+  grid-column: 1 / -1;
+  z-index: -1;
+  align-self: stretch;
+  margin: calc(var(--frame) - var(--band-top)) calc(50% - 50cqw + var(--frame)) calc(-1 * var(--band-bottom));
+  border-radius: var(--hm-r);
+  background:
+    radial-gradient(110% 120% at 0% 100%, rgb(15 117 188 / 0.34), rgb(15 117 188 / 0) 62%),
+    var(--hm-ink);
+}
+
+.hm-pg .blog > .blk__head {
+  grid-area: head;
+  justify-items: start;
+  margin: 0;
+  text-align: left;
+}
+
+.hm-pg .blog > .blk__head .blog__finder-title {
+  font-size: clamp(2.4rem, 1.2rem + 3.6vw, 4.6rem);
+  line-height: 1;
+  color: #fff;
+}
+
+.hm-pg .blog__finder {
+  grid-area: finder;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+}
+
+/* "Search articles" is the field's label here: small caps, not a second big title. */
+.hm-pg .blog__finder > .blog__finder-title {
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgb(255 255 255 / 0.76);
+}
+
+.hm-pg .blog__search {
+  width: clamp(280px, 30vw, 400px);
+  padding: 5px;
+  border: 0;
+  background: var(--hm-card);
+  box-shadow: none;
+  transition: box-shadow 0.2s;
+}
+
+.hm-pg .blog__search:focus-within {
+  box-shadow: 0 0 0 4px rgb(191 224 247 / 0.5);
+}
+
+.hm-pg .blog__search input {
+  min-height: 42px;
+  background: none;
+  color: var(--hm-ink);
+}
+
+.hm-pg .blog__search .btn {
+  --btn-bg: var(--hm-ink);
+  --btn-fg: #fff;
+  --btn-bg-hover: var(--hm-head);
+  --btn-fg-hover: #fff;
+  min-height: 42px;
+  padding: 0 20px;
+}
+
+/* The posts start below the panel. */
+.hm-pg .blog__grid,
+.hm-pg .blog__empty {
+  grid-area: list;
+  margin-top: calc(var(--band-bottom) + clamp(4px, 1vh, 12px));
+}
+
+.hm-pg .blog__empty {
+  color: var(--hm-ink-soft);
+}
+
+@media (max-width: 899.98px) {
+  .hm-pg .blog {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "head"
+      "finder"
+      "list"
+      "pager";
+    row-gap: 14px;
+  }
+
+  .hm-pg .blog::before {
+    grid-row: 1 / 3;
+  }
+
+  .hm-pg .blog__finder {
+    display: grid;
+    gap: 6px;
+    justify-items: stretch;
+  }
+
+  .hm-pg .blog__finder > .blog__finder-title {
+    padding-left: 6px;
+  }
+
+  .hm-pg .blog__search {
+    width: 100%;
+  }
+}
+
+/* ───────── Cards ───────── */
+
+.hm-pg .post-card {
+  border-radius: clamp(20px, 2.2vw, 28px);
+  background: var(--hm-card);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -38px rgb(6 49 78 / 0.4);
+}
+
+.hm-pg .post-card:hover {
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 30px 54px -34px rgb(6 49 78 / 0.55);
+  transform: translateY(-3px);
+}
+
+.hm-pg .post-card__pic {
+  border-radius: clamp(14px, 1.6vw, 20px);
+  background: var(--hm-tile);
+}
+
+.hm-pg .post-card__meta {
+  color: var(--hm-red-deep);
+}
+
+.hm-pg .post-card__title {
+  color: var(--hm-ink);
+}
+
+.hm-pg .post-card:hover .post-card__title {
+  color: var(--hm-head-deep);
+}
+
+/* ───────── Page links ───────── */
+
+.hm-pg .pager {
+  grid-area: pager;
+  margin-top: clamp(10px, 2vh, 22px);
+}
+
+.hm-pg .pager__num {
+  background: var(--hm-card);
+  box-shadow: 0 0 0 1px var(--hm-tile-deep);
+  color: var(--hm-ink);
+}
+
+.hm-pg .pager__num:hover {
+  background: var(--hm-tile);
+  color: var(--hm-ink);
+}
+
+/* Named this fully so it outranks the section's own rule for links (".blk a", colour inherited). */
+.hm-pg .blog .pager .pager__num.pager__num[aria-current="page"] {
+  background: var(--hm-ink);
+  box-shadow: none;
+  color: #fff;
+}
+
+.hm-pg .blog .pager .pager__step.pager__step {
+  color: var(--hm-head-deep);
+}
+
+.hm-pg .pager__step:not([data-off]):hover {
+  background: var(--hm-tile);
+}
+
+.hm-pg .blog__more {
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .blk .wrap .blog__more.blog__more a {
+  color: var(--hm-head-deep);
+}
+
+/* ───────── An article ───────── */
+
+.hm-pg .article {
+  background: var(--hm-page);
+}
+
+.hm-pg .article__pic {
+  border-radius: var(--hm-r);
+  background: var(--hm-tile);
+}
+
+/* The white boxes inside the text get the look's hairline, so they read as cards on the pale page. */
+.hm-pg .prose .disclaimer,
+.hm-pg .prose table.post-prices,
+.hm-pg .prose .post-author {
+  box-shadow: 0 0 0 1px var(--hm-tile-deep);
+}
+
+.hm-pg .article__foot {
+  border-top-color: var(--hm-tile-deep);
+}

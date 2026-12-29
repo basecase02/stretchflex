@@ -22,7 +22,6 @@ export const page: PageContent = {
       accent: "Stretching™ in Perth CBD",
       intro:
         "Assisted stretching paired with professional-grade red and near-infrared light. A 7-minute light prime before your stretch, a 7-minute light flush after, and nothing like it anywhere else in Perth CBD.",
-      trust: ["Three session lengths", "14 minutes of light every session", "One-on-one", "Perth CBD"],
       image: {
         src: u("2026/06/StretchFLEX-123.webp"),
         alt: "Client relaxing between StretchFLEX twin red light panels before an assisted stretch",

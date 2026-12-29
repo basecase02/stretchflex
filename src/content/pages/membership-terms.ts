@@ -89,6 +89,7 @@ const html = `
 `;
 
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Membership Terms and Conditions | StretchFLEX",
     description:

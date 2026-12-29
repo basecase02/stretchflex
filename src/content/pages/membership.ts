@@ -1,15 +1,17 @@
 import { createElement } from "react";
 import { Collection, SmallPrint } from "@/components/pages/membership/collection";
 import { CircleTier } from "@/components/pages/inner-circle/summary";
+import { LookMotion } from "@/components/look-motion";
 import { ASSISTED_TIERS, RECOVERY_TIERS } from "@/content/memberships";
 import { PHOTOS } from "@/content/photos";
-import { GOOGLE_RATING_LINK, PHONE } from "@/content/site";
+import { PHONE } from "@/content/site";
 import type { PageContent } from "./types";
 
 const POLICY = "[Refund and Cancellation Policy](/refund-and-cancellation-policy)";
 
 /** /membership: the client's content document (Membership). */
 export const page: PageContent = {
+  look: "new",
   blocks: [
     {
       type: "hero",
@@ -22,7 +24,6 @@ export const page: PageContent = {
         { label: "Assisted Stretching · from $89/week", href: "#assisted-stretching" },
         { label: "Performance & Recovery · from $250/week", href: "#performance-recovery", tone: "line" },
       ],
-      trust: ["Two sessions every week", "Priority booking", "Billed weekly, GST included", GOOGLE_RATING_LINK],
       image: PHOTOS.shoulder,
     },
     {
@@ -190,5 +191,7 @@ export const page: PageContent = {
         ],
       }),
     },
+    // Looks only: lets the sections move in as they are reached. It draws nothing.
+    { type: "node", node: createElement(LookMotion, { targets: ".mship, .ic-tier, .lk, .cta" }) },
   ],
 };

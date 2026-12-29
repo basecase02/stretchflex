@@ -8,6 +8,7 @@ import type { PageContent } from "./types";
  * then the message form (src/components/contact-form.tsx), then booking.
  */
 export const page: PageContent = {
+  look: "new",
   blocks: [
     {
       type: "hero",

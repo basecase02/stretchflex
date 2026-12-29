@@ -1,0 +1,1371 @@
+/* The membership pages in the home page's look: looks only. The words, links,
+   buttons and steps are the pages' own (collection.tsx, membership-join.tsx,
+   member-account.tsx); nothing here changes what they do. */
+
+/* ══════════════════════ /membership ══════════════════════ */
+
+/* ───────── A collection: its heading, then one card per membership ─────────
+   Light: white, edge to edge. Dark (Performance & Recovery): a rounded navy
+   panel set in from the edges, holding the same light cards. */
+.hm-pg .mship {
+  margin: 0;
+  padding-block: var(--hm-y);
+  border-radius: 0;
+  background: #fff;
+  color: var(--hm-ink);
+  overflow-x: clip;
+}
+
+.hm-pg .mship.blk--navy {
+  margin: var(--frame);
+  padding-block: calc(var(--hm-y) + 4px);
+  border-radius: var(--hm-r);
+  background:
+    radial-gradient(90% 70% at 50% 0%, rgb(15 117 188 / 0.34), transparent 70%),
+    var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .mship > .wrap {
+  width: min(100% - 2 * var(--gutter), 1180px);
+  max-width: none;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.hm-pg .mship .blk__head {
+  margin-bottom: clamp(14px, 2.4vh, 26px);
+  text-align: center;
+}
+
+.hm-pg .mship .blk__title {
+  margin-top: 6px;
+}
+
+.hm-pg .mship.blk--navy .blk__title {
+  color: #fff;
+}
+
+.hm.hm-pg .mship.blk--navy .kicker {
+  color: #d4e6f5 !important;
+}
+
+.hm-pg .mship__strap {
+  max-width: 58ch;
+  margin: 8px auto 0;
+  font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.12rem);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.hm-pg .mship.blk--navy .mship__strap {
+  color: rgb(255 255 255 / 0.86);
+}
+
+/* What Performance & Recovery brings together: two glass chips. */
+.hm-pg .mship__features {
+  gap: 10px;
+  max-width: 900px;
+  margin: 0 auto clamp(14px, 2.4vh, 24px);
+}
+
+.hm-pg .mship__feature {
+  gap: 2px;
+  padding: 12px 18px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.07);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: rgb(255 255 255 / 0.82);
+}
+
+.hm-pg .mship__feature strong {
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.08rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+/* ───────── One membership: the card on its own stage, then the details ───────── */
+.hm-pg .tiers {
+  gap: clamp(12px, 1.4vw, 20px);
+  max-width: none;
+}
+
+.hm-pg .tier {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  padding: 10px 10px 18px;
+  border: 1px solid rgb(6 49 78 / 0.1);
+  border-radius: clamp(24px, 2.4vw, 34px);
+  background: var(--hm-page);
+  color: var(--hm-ink);
+  box-shadow: 0 26px 50px -42px rgb(6 49 78 / 0.55);
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.25, 1),
+    box-shadow 0.45s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+.hm-pg .mship.blk--navy .tier {
+  border-color: transparent;
+  background: #fff;
+  box-shadow: 0 30px 60px -40px rgb(0 0 0 / 0.6);
+}
+
+/* The stage: pale blue with a soft white light behind the card, so the card is what the eye lands on. */
+.hm-pg .tier__card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  width: auto;
+  padding: clamp(18px, 2.2vw, 30px) clamp(16px, 2vw, 28px) 12px;
+  border-radius: clamp(16px, 1.8vw, 26px);
+  background:
+    radial-gradient(58% 60% at 50% 46%, #fff, transparent 74%),
+    linear-gradient(180deg, #eef5fb, var(--hm-tile));
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* The card's shadow on the stage: it tightens as the card floats up. */
+.hm-pg .tier__card::before {
+  content: "";
+  position: absolute;
+  inset: auto 16% 30px;
+  z-index: -1;
+  height: 14px;
+  border-radius: 50%;
+  background: rgb(6 49 78 / 0.34);
+  opacity: 0.7;
+  filter: blur(11px);
+}
+
+.hm-pg .tier__card .mcard-wrap {
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+  gap: 8px;
+}
+
+.hm-pg .mcard__face {
+  filter: drop-shadow(0 14px 14px rgb(6 49 78 / 0.26));
+}
+
+.hm-pg .mcard__hint {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .mcard__hint-icon {
+  color: var(--hm-red);
+}
+
+.hm-pg .tier__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 14px 10px 0;
+}
+
+.hm-pg .tier__name {
+  margin: 0;
+  font-size: clamp(2rem, 1.5rem + 1.3vw, 2.7rem);
+  line-height: 1;
+  color: var(--hm-ink);
+}
+
+.hm-pg .tier__name::after {
+  content: none;
+}
+
+.hm-pg .tier__tagline {
+  margin-top: 4px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--hm-head-deep);
+  text-wrap: balance;
+}
+
+/* What a week gives, in a few words; the full list is under "Read more". */
+.hm-pg .tier__short {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-pg .tier__short li {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--hm-tile);
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--hm-ink);
+  white-space: nowrap;
+}
+
+.hm-pg .tier__short li:first-child {
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .tier__list--top,
+.hm-pg .tier__more .tier__list--rest {
+  display: none;
+}
+
+.hm-pg .tier__more .tier__list--all {
+  display: grid;
+}
+
+.hm-pg .tier__list {
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 0.93rem;
+  line-height: 1.35;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .tier__list li {
+  padding-left: 26px;
+}
+
+.hm-pg .tier__list li::before {
+  top: 0.12em;
+  left: 0;
+  width: 17px;
+  height: 17px;
+  background: var(--hm-red)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+/* The price: tall blue numerals, the regular value struck out, the saving in red. */
+.hm-pg .tier__price {
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+
+.hm-pg .tier__amount .display {
+  font-size: clamp(2.8rem, 2rem + 1.9vw, 3.7rem);
+  line-height: 0.9;
+  color: var(--hm-head);
+}
+
+.hm-pg .tier__per {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .tier__was {
+  font-size: 1rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .tier__save {
+  padding: 5px 11px;
+  background: rgb(239 64 54 / 0.1);
+  color: var(--hm-red-deep);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.hm-pg .tier__facts {
+  margin-top: 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--hm-ink-soft);
+}
+
+/* Performance & Recovery: the first fact (the session lengths) is what the chips above already say. */
+.hm-pg .mship.blk--navy .tier__fact:first-child,
+.hm-pg .mship.blk--navy .tier__dot {
+  display: none;
+}
+
+.hm-pg .tier__actions {
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.hm-pg .tier__join {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.hm-pg .tier__toggle {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1.5px solid rgb(6 49 78 / 0.22);
+  border-radius: 999px;
+  color: var(--hm-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.hm-pg .tier__toggle:hover,
+.hm-pg .tier__toggle[aria-expanded="true"] {
+  border-color: var(--hm-ink);
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.hm-pg .tier__toggle:focus-visible,
+.hm-pg .mcard:focus-visible {
+  outline: 3px solid var(--hm-head);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+.hm-pg .mcard:focus-visible {
+  border-radius: 3% / 4.8%;
+}
+
+.hm-pg .tier__more {
+  gap: 9px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(6 49 78 / 0.12);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg .tier__after {
+  color: var(--hm-ink);
+}
+
+/* ───────── Compare, folded away, and the minimum-term note ───────── */
+.hm-pg .mship__compare {
+  max-width: none;
+  margin-top: clamp(14px, 2.2vh, 24px);
+}
+
+.hm-pg .mship__compare summary {
+  min-height: 46px;
+  padding: 0 22px;
+  border: 1.5px solid var(--hm-head);
+  color: var(--hm-head-deep);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  transition:
+    background 0.25s ease,
+    color 0.25s ease;
+}
+
+.hm-pg .mship__compare summary:hover,
+.hm-pg .mship__compare[open] summary {
+  background: var(--hm-head);
+  color: #fff;
+}
+
+.hm-pg .mship.blk--navy .mship__compare summary {
+  border-color: rgb(255 255 255 / 0.75);
+  color: #fff;
+}
+
+.hm-pg .mship.blk--navy .mship__compare summary:hover,
+.hm-pg .mship.blk--navy .mship__compare[open] summary {
+  border-color: #fff;
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+/* The comparison, made easy.
+   Assisted Stretching: one line per membership (its name, what you get, the price, the saving).
+   Performance & Recovery: one small grid, a column per membership. */
+.hm-pg .mship__compare .tbl {
+  max-width: 860px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--hm-ink);
+  overflow: visible;
+}
+
+.hm-pg .mship__compare[open] .tbl,
+.hm-pg .mship__compare[open] .mship__note--inside {
+  animation: lm-rise 0.45s cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+
+.hm-pg .mship__compare .tbl td::before {
+  content: none;
+  flex: none;
+  max-width: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  color: inherit;
+}
+
+.hm-pg #assisted-stretching .tbl :is(table, tbody) {
+  display: block;
+}
+
+.hm-pg #assisted-stretching .tbl thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.hm-pg #assisted-stretching .tbl tr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  grid-template-areas:
+    "name name was price save"
+    "sess per was price save";
+  align-items: center;
+  gap: 0 14px;
+  margin: 0 0 8px;
+  padding: 12px 20px;
+  border: 1px solid rgb(6 49 78 / 0.1);
+  border-radius: 20px;
+  background: var(--hm-page);
+}
+
+.hm-pg #assisted-stretching .tbl :is(th, td) {
+  display: block;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.hm-pg #assisted-stretching .tbl tbody th {
+  grid-area: name;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--hm-ink);
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(2) {
+  grid-area: sess;
+  font-size: 0.9rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(3) {
+  grid-area: per;
+  font-size: 0.9rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(3)::before {
+  content: "· ";
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(3)::after {
+  content: " per session";
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(4) {
+  grid-area: was;
+  font-size: 0.95rem;
+  color: var(--hm-ink-soft);
+  text-decoration: line-through;
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(5) {
+  grid-area: price;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: var(--hm-head);
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(5) strong {
+  font-weight: 400;
+  color: inherit;
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(5)::after {
+  content: "/week";
+  margin-left: 3px;
+  font-family: var(--font-hm-sans), system-ui, sans-serif;
+  font-size: 0.8rem;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(6) {
+  grid-area: save;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgb(239 64 54 / 0.1);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--hm-red-deep);
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(6)::before {
+  content: "Save ";
+}
+
+.hm-pg #assisted-stretching .tbl td:nth-child(6)::after {
+  content: " a week";
+}
+
+/* Performance & Recovery: always a grid, never one box per row. */
+.hm-pg #performance-recovery .tbl {
+  border-radius: 22px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.hm-pg #performance-recovery .tbl table {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.hm-pg #performance-recovery .tbl thead {
+  position: static;
+  display: table-header-group;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+}
+
+.hm-pg #performance-recovery .tbl tbody {
+  display: table-row-group;
+}
+
+.hm-pg #performance-recovery .tbl tr {
+  display: table-row;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.hm-pg #performance-recovery .tbl :is(th, td) {
+  display: table-cell;
+  padding: 11px 12px;
+  border-bottom: 1px solid rgb(6 49 78 / 0.09);
+  text-align: center;
+  vertical-align: middle;
+  color: var(--hm-ink);
+}
+
+.hm-pg #performance-recovery .tbl :is(th, td):first-child {
+  width: 34%;
+  padding-left: 20px;
+  text-align: left;
+}
+
+.hm-pg #performance-recovery .tbl thead th {
+  padding-block: 13px;
+  background: var(--hm-tile);
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.3rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--hm-ink);
+}
+
+.hm-pg #performance-recovery .tbl thead th:first-child {
+  font-family: var(--font-hm-sans), system-ui, sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg #performance-recovery .tbl tbody th {
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--hm-ink-soft);
+}
+
+.hm-pg #performance-recovery .tbl tbody tr:nth-child(5) td {
+  color: var(--hm-ink-soft);
+  text-decoration: line-through;
+}
+
+.hm-pg #performance-recovery .tbl tbody tr:nth-child(6) td {
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-size: 1.7rem;
+  line-height: 1;
+  color: var(--hm-head);
+}
+
+.hm-pg #performance-recovery .tbl tbody tr:nth-child(6) td strong {
+  font-weight: 400;
+  color: inherit;
+}
+
+.hm-pg #performance-recovery .tbl tbody tr:nth-child(7) td {
+  font-weight: 700;
+  color: var(--hm-red-deep);
+}
+
+.hm-pg #performance-recovery .tbl tbody tr:nth-child(n + 6) :is(th, td) {
+  background: var(--hm-page);
+}
+
+.hm-pg #performance-recovery .tbl tbody tr:last-child :is(th, td) {
+  border-bottom: 0;
+}
+
+@media (max-width: 719.98px) {
+  .hm-pg #assisted-stretching .tbl tr {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "name name was price"
+      "sess per save save";
+    gap: 4px 8px;
+    padding: 11px 14px;
+  }
+
+  .hm-pg #assisted-stretching .tbl td:nth-child(n + 2):nth-child(-n + 3) {
+    font-size: 0.8rem;
+  }
+
+  .hm-pg #assisted-stretching .tbl td:nth-child(6) {
+    justify-self: end;
+    padding: 4px 9px;
+    font-size: 0.7rem;
+  }
+
+  .hm-pg #performance-recovery .tbl table {
+    font-size: 0.8rem;
+  }
+
+  .hm-pg #performance-recovery .tbl :is(th, td) {
+    padding: 9px 4px;
+  }
+
+  .hm-pg #performance-recovery .tbl :is(th, td):first-child {
+    width: 37%;
+    padding-left: 12px;
+  }
+
+  .hm-pg #performance-recovery .tbl thead th {
+    font-size: 1rem;
+  }
+
+  .hm-pg #performance-recovery .tbl tbody th {
+    font-size: 0.74rem;
+  }
+
+  .hm-pg #performance-recovery .tbl tbody tr:nth-child(6) td {
+    font-size: 1.3rem;
+  }
+}
+
+.hm-pg .mship__note {
+  max-width: 82ch;
+  margin-top: 12px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.hm-pg .mship.blk--navy .mship__note {
+  color: rgb(255 255 255 / 0.74);
+}
+
+/* ───────── Phones: the cards swipe; one collection, one screen ───────── */
+@media (max-width: 719.98px) {
+  .hm-pg .mship .blk__title {
+    font-size: clamp(1.9rem, 8.6vw, 2.4rem);
+  }
+
+  .hm-pg .mship__strap {
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+
+  .hm-pg .mship__features {
+    margin-bottom: 12px;
+  }
+
+  .hm-pg .mship__feature {
+    padding: 10px 12px;
+    text-align: center;
+  }
+
+  .hm-pg .mship__feature strong {
+    font-size: 0.92rem;
+    line-height: 1.15;
+  }
+
+  .hm-pg .tiers {
+    gap: 10px;
+    padding-bottom: 6px;
+  }
+
+  .hm-pg .tier {
+    flex: 0 0 86%;
+    padding: 8px 8px 14px;
+  }
+
+  .hm-pg .tier__card {
+    padding: 18px 18px 14px;
+  }
+
+  .hm-pg .tier__card::before {
+    bottom: 14px;
+  }
+
+  .hm-pg .tier__info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: 10px;
+    padding: 12px 8px 0;
+  }
+
+  .hm-pg .tier__name {
+    grid-area: 1 / 1;
+    font-size: 2rem;
+  }
+
+  /* The price sits beside the name; the saving and the struck value share the next line. */
+  .hm-pg .tier__price {
+    display: contents;
+  }
+
+  .hm-pg .tier__amount {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .hm-pg .tier__amount .display {
+    font-size: 2.5rem;
+  }
+
+  .hm-pg .tier__tagline {
+    grid-area: 2 / 1 / auto / -1;
+    font-size: 0.95rem;
+  }
+
+  .hm-pg .tier__short {
+    grid-area: 3 / 1 / auto / -1;
+    margin-top: 9px;
+  }
+
+  .hm-pg .tier__short {
+    gap: 4px;
+  }
+
+  .hm-pg .tier__short li {
+    padding: 5px 8px;
+    font-size: 0.76rem;
+  }
+
+  .hm-pg .tier__save {
+    grid-area: 4 / 1;
+    justify-self: start;
+    align-self: center;
+    margin-top: 9px;
+    white-space: nowrap;
+  }
+
+  .hm-pg .tier__was {
+    grid-area: 4 / 2;
+    justify-self: end;
+    align-self: center;
+    margin-top: 9px;
+  }
+
+  .hm-pg .tier__facts {
+    grid-area: 5 / 1 / auto / -1;
+    margin-top: 7px;
+    font-size: 0.66rem;
+    letter-spacing: 0.05em;
+  }
+
+  .hm-pg .tier__actions {
+    grid-area: 6 / 1 / auto / -1;
+    flex-wrap: nowrap;
+    margin-top: 10px;
+  }
+
+  .hm-pg .tier__more {
+    grid-area: 7 / 1 / auto / -1;
+  }
+
+  .hm-pg .tier__join {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: 0.72rem;
+    letter-spacing: 0.09em;
+    white-space: nowrap;
+  }
+
+  .hm-pg .tier__toggle {
+    padding: 0 11px;
+    font-size: 0.66rem;
+    letter-spacing: 0.07em;
+  }
+
+  .hm-pg .mship__compare summary {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 0.64rem;
+    letter-spacing: 0.07em;
+    white-space: nowrap;
+  }
+}
+
+/* ───────── 720 to 999: one wide box each, the card beside the details ───────── */
+@media (min-width: 720px) and (max-width: 999.98px) {
+  .hm-pg .tier {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .hm-pg .tier:nth-child(even) {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    background: var(--hm-page);
+  }
+
+  .hm-pg .mship.blk--navy .tier:nth-child(even) {
+    background: #fff;
+  }
+
+  .hm-pg .tier:nth-child(even) .tier__card {
+    order: 0;
+  }
+
+  .hm-pg .tier__info {
+    padding: 14px 16px 10px;
+  }
+}
+
+/* ───────── Laptops: the three memberships side by side ───────── */
+@media (min-width: 1000px) {
+  .hm-pg .tiers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  /* One opened: each card is as tall as its own words. */
+  .hm-pg .tiers:has(.tier__toggle[aria-expanded="true"]) {
+    align-items: start;
+  }
+
+  .hm-pg .tier,
+  .hm-pg .tier:nth-child(even) {
+    background: var(--hm-page);
+  }
+
+  .hm-pg .mship.blk--navy .tier,
+  .hm-pg .mship.blk--navy .tier:nth-child(even) {
+    background: #fff;
+  }
+
+  .hm-pg .tier:nth-child(even) .tier__card {
+    order: 0;
+  }
+
+  .hm-pg .tier__card .mcard-wrap {
+    width: 100%;
+  }
+
+  .hm-pg .mship .blk__title {
+    max-width: none;
+    font-size: clamp(2.6rem, 1rem + 3.1vw, 3.9rem);
+  }
+
+  .hm-pg .mship.blk--navy .blk__title {
+    font-size: clamp(2.4rem, 1rem + 2.6vw, 3.3rem);
+  }
+
+  .hm-pg .mship__strap {
+    max-width: 120ch;
+  }
+
+  .hm-pg .tier__join {
+    flex: 1 1 auto;
+  }
+
+  /* The name with its price beside it; the first line of what you get; the rest under "Read more". */
+  .hm-pg .tier__info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    align-items: end;
+    column-gap: 12px;
+    padding: 14px 10px 0;
+  }
+
+  .hm-pg .tier__price {
+    display: contents;
+  }
+
+  .hm-pg .tier__name {
+    grid-area: 1 / 1;
+  }
+
+  .hm-pg .tier__amount {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .hm-pg .tier__tagline {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
+  .hm-pg .tier__short {
+    grid-area: 3 / 1 / auto / -1;
+    align-self: start;
+  }
+
+  .hm-pg .tier__save {
+    grid-area: 4 / 1;
+    justify-self: start;
+    margin-top: 12px;
+  }
+
+  .hm-pg .tier__was {
+    grid-area: 4 / 2;
+    justify-self: end;
+    margin-top: 12px;
+  }
+
+  .hm-pg .tier__facts {
+    grid-area: 5 / 1 / auto / -1;
+  }
+
+  .hm-pg .tier__actions {
+    grid-area: 6 / 1 / auto / -1;
+    flex-wrap: nowrap;
+  }
+
+  .hm-pg .tier__more {
+    grid-area: 7 / 1 / auto / -1;
+  }
+
+  @media (hover: hover) {
+    .hm-pg .tier:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 40px 60px -40px rgb(6 49 78 / 0.6);
+    }
+  }
+}
+
+/* ───────── The Inner Circle: the home page's blue panel, the card beside the words ───────── */
+.hm-pg .ic-tier {
+  position: relative;
+  margin: var(--frame);
+  padding-block: calc(var(--hm-y) + 4px);
+  border-radius: var(--hm-r);
+  background: linear-gradient(120deg, #0f75bc 0%, #0b5d98 58%, #084a7b 100%);
+  color: #fff;
+  overflow: clip;
+}
+
+.hm-pg .ic-tier > .wrap {
+  width: min(100% - 2 * var(--gutter), 1180px);
+  max-width: none;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.hm-pg .ic-tier .blk__head {
+  margin-bottom: clamp(12px, 2.2vh, 24px);
+  text-align: center;
+}
+
+.hm.hm-pg .ic-tier .kicker {
+  color: #fff !important;
+}
+
+.hm-pg .ic-tier .blk__title {
+  margin-top: 6px;
+  color: #fff;
+}
+
+/* Red has too little contrast on this blue. */
+.hm-pg .ic-tier .blk__title .hand {
+  color: #fff;
+}
+
+.hm-pg .ic-tier .tier,
+.hm-pg .ic-tier .tier:nth-child(even) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(14px, 3vw, 56px);
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  transform: none;
+}
+
+.hm-pg .ic-tier .tier__card {
+  position: relative;
+  order: 0;
+  width: min(74%, 340px);
+  justify-self: center;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+  filter: none;
+}
+
+/* Thin white rings, widening from the card's middle. */
+.hm-pg .ic-tier .tier__card::before {
+  content: "";
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  z-index: -1;
+  width: 215%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 calc(9% - 1.5px), rgb(255 255 255 / 0.17) calc(9% - 1px) 9%);
+  mask: radial-gradient(circle, #000 20%, transparent 70%);
+  opacity: 1;
+  filter: none;
+  translate: -50% -50%;
+  animation: none;
+  pointer-events: none;
+}
+
+.hm-pg .ic-tier .tier__card .vip {
+  width: 100%;
+  margin: 0;
+}
+
+.hm-pg .ic-tier .vip__face {
+  background:
+    radial-gradient(120% 130% at 100% 0%, rgb(15 117 188 / 0.55) 0%, rgb(15 117 188 / 0) 52%),
+    linear-gradient(140deg, #0a4368 0%, #06314e 46%, #031b2c 100%);
+  box-shadow:
+    inset 0 0 0 max(1px, 0.3cqi) rgb(255 217 102 / 0.7),
+    0 10cqi 14cqi -7cqi rgb(2 18 32 / 0.75);
+  transform: rotate(-4deg);
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hm-pg .ic-tier .vip:hover .vip__face {
+    transform: rotate(0deg);
+  }
+}
+
+.hm-pg .ic-tier .tier__info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  justify-items: start;
+  align-items: start;
+  padding: 0;
+}
+
+.hm-pg .ic-tier .tier__name {
+  grid-area: auto;
+  font-size: clamp(2.2rem, 1.4rem + 3vw, 4rem);
+  color: #fff;
+}
+
+.hm-pg .ic-tier .tier__tagline {
+  grid-area: auto;
+  margin-top: 6px;
+  font-size: clamp(0.98rem, 0.92rem + 0.3vw, 1.16rem);
+  font-weight: 400;
+  color: rgb(255 255 255 / 0.94);
+}
+
+.hm-pg .ic-tier__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  width: 100%;
+  margin: 14px 0 18px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.hm-pg .ic-tier__list li {
+  padding-left: 27px;
+}
+
+.hm-pg .ic-tier__list li::before {
+  top: 0.05em;
+  width: 19px;
+  height: 19px;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b5d98' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+.hm-pg .ic-tier .btn {
+  --btn-bg: #fff;
+  --btn-fg: var(--hm-ink);
+  --btn-bg-hover: var(--hm-ink);
+  --btn-fg-hover: #fff;
+  width: auto;
+  min-height: 48px;
+  padding: 0 26px;
+  background: #fff;
+  color: var(--hm-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.hm-pg .ic-tier .btn:hover {
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+@media (max-width: 719.98px) {
+  .hm-pg .ic-tier .blk__title {
+    font-size: clamp(1.8rem, 8vw, 2.3rem);
+  }
+
+  .hm-pg .ic-tier .tier__info {
+    justify-items: center;
+    text-align: center;
+  }
+
+  .hm-pg .ic-tier__list {
+    gap: 7px 10px;
+    font-size: 0.84rem;
+    text-align: left;
+  }
+
+  .hm-pg .ic-tier .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (min-width: 720px) {
+  .hm-pg .ic-tier .tier,
+  .hm-pg .ic-tier .tier:nth-child(even) {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  }
+
+  .hm-pg .ic-tier .tier__card {
+    width: min(100%, 440px);
+  }
+
+  .hm-pg .ic-tier .blk__title {
+    max-width: none;
+    font-size: clamp(2.2rem, 1rem + 2.8vw, 3.4rem);
+  }
+}
+
+/* ───────── Motion ─────────
+   look-motion.tsx marks a section "wait" while it is below the screen and "play"
+   once it is reached. Reached: the heading rises in, the membership boxes are dealt
+   in one after the other, each card drops onto its stage, the price pops. After
+   that each card floats, and a glint crosses its face now and then. None of it
+   runs with reduced motion, and nothing is hidden without the page's script. */
+@media (prefers-reduced-motion: no-preference) {
+  .hm-pg [data-motion="wait"] :is(.blk__head > *, .lk-head > *, .mship__feature, .tier, .mship__compare, .mship__note--outside, .lk-gains__card, .lk-checks > li, .lk-faq__grid > *, .lk-actions, .cta__inner > *) {
+    opacity: 0;
+  }
+
+  .hm-pg [data-motion="play"] :is(.blk__head > *, .lk-head > *, .mship__feature, .mship__compare, .mship__note--outside, .lk-gains__card, .lk-checks > li, .lk-faq__grid > *, .lk-actions, .cta__inner > *) {
+    animation: lm-rise 0.7s cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  }
+
+  .hm-pg [data-motion="play"] :is(.blk__head, .lk-head) > :nth-child(2) { animation-delay: 0.08s; }
+  .hm-pg [data-motion="play"] :is(.blk__head, .lk-head) > :nth-child(3) { animation-delay: 0.16s; }
+  .hm-pg [data-motion="play"] .mship__feature { animation-delay: 0.2s; }
+  .hm-pg [data-motion="play"] .mship__feature + .mship__feature { animation-delay: 0.28s; }
+  .hm-pg [data-motion="play"] :is(.lk-gains__card, .lk-faq__grid > :nth-child(2)) { animation-delay: 0.18s; }
+  .hm-pg [data-motion="play"] .lk-checks > li:nth-child(2) { animation-delay: 0.07s; }
+  .hm-pg [data-motion="play"] .lk-checks > li:nth-child(3) { animation-delay: 0.14s; }
+  .hm-pg [data-motion="play"] .lk-checks > li:nth-child(4) { animation-delay: 0.21s; }
+  .hm-pg [data-motion="play"] .lk-checks > li:nth-child(n + 5) { animation-delay: 0.28s; }
+  .hm-pg [data-motion="play"] .cta__inner > :nth-child(2) { animation-delay: 0.1s; }
+  .hm-pg [data-motion="play"] .cta__inner > :nth-child(n + 3) { animation-delay: 0.2s; }
+  .hm-pg [data-motion="play"] :is(.mship__compare, .mship__note--outside, .lk-actions) { animation-delay: 0.6s; }
+
+  /* The boxes are dealt in, left to right. */
+  .hm-pg [data-motion="play"] .tier {
+    --at: 0.16s;
+    animation: lm-deal 0.85s var(--at) cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  }
+
+  .hm-pg .ic-tier[data-motion="play"] .tier {
+    animation-name: lm-rise;
+  }
+
+  .hm-pg [data-motion="play"] .tier:nth-child(2) { --at: 0.3s; }
+  .hm-pg [data-motion="play"] .tier:nth-child(3) { --at: 0.44s; }
+
+  /* Each card drops onto its stage, then floats. */
+  .hm-pg .tier .mcard {
+    animation: lm-float 6s ease-in-out infinite;
+  }
+
+  .hm-pg .tier__card::before {
+    animation: lm-shadow 6s ease-in-out infinite;
+  }
+
+  .hm-pg [data-motion="play"] .tier .mcard {
+    animation:
+      lm-drop 0.95s calc(var(--at) + 0.22s) cubic-bezier(0.2, 0.9, 0.25, 1.05) backwards,
+      lm-float 6s calc(var(--at) + 1.2s) ease-in-out infinite;
+  }
+
+  .hm-pg .tier:nth-child(2) .mcard,
+  .hm-pg .tier:nth-child(2) .tier__card::before {
+    animation-delay: -2s;
+  }
+
+  .hm-pg .tier:nth-child(3) .mcard,
+  .hm-pg .tier:nth-child(3) .tier__card::before {
+    animation-delay: -4s;
+  }
+
+  .hm-pg [data-motion="play"] .tier__amount {
+    animation: lm-pop 0.6s calc(var(--at) + 0.5s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
+  }
+
+  .hm-pg [data-motion="play"] .tier__save {
+    animation: lm-slide 0.55s calc(var(--at) + 0.68s) cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  }
+
+  /* A slow glint across each card's face. */
+  .hm-pg .tier .mcard__face--front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 3% / 4.8%;
+    background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / 0.45) 50%, transparent 62%) 130% 0 / 260% 100% no-repeat;
+    animation: lm-glint 6.5s ease-in-out infinite;
+    pointer-events: none;
+  }
+
+  .hm-pg .tier:nth-child(2) .mcard__face--front::after { animation-delay: 0.9s; }
+  .hm-pg .tier:nth-child(3) .mcard__face--front::after { animation-delay: 1.8s; }
+
+  /* A mouse over the box: its stage lights up. */
+  @media (hover: hover) {
+    .hm-pg .tier__card {
+      transition: filter 0.45s ease;
+    }
+
+    .hm-pg .tier:hover .tier__card {
+      filter: brightness(1.03);
+    }
+  }
+}
+
+@keyframes lm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+@keyframes lm-deal {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.95);
+  }
+}
+
+@keyframes lm-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-46px) rotate(-7deg) scale(0.9);
+  }
+}
+
+@keyframes lm-float {
+  50% {
+    transform: translateY(-7px) rotate(-0.6deg);
+  }
+}
+
+@keyframes lm-shadow {
+  50% {
+    opacity: 0.45;
+    transform: scaleX(0.86);
+  }
+}
+
+@keyframes lm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes lm-slide {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes lm-glint {
+  0%,
+  55% {
+    background-position: 130% 0;
+  }
+
+  85%,
+  100% {
+    background-position: -40% 0;
+  }
+}

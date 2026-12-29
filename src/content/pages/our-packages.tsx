@@ -32,11 +32,6 @@ export const page: PageContent = {
       intro:
         "Every assisted stretching, light therapy and recovery session at StretchFLEX is private, one-on-one and tailored to you, right in Perth CBD. Choose by the time you have and how far you want to go.",
       actions: [{ label: "Book your session", href: BOOK_URL }],
-      trust: [
-        "Assisted stretching from $65",
-        "Photobiotic Assisted Stretching™ from $120",
-        "Recovery from $49",
-      ],
       image: {
         src: "/images/stretch/assisted-hip-stretch-perth-cbd.jpg",
         alt: "A StretchFLEX therapist stretching a client’s leg on the treatment table",

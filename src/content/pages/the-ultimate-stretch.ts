@@ -27,7 +27,6 @@ export const page: PageContent = {
       intro:
         "Sixty minutes, one-on-one, working through every major muscle group from head to toe. Leave feeling open, aligned and completely reset.",
       note: "[Save up to $150 with a pack](#packs)",
-      trust: ["One-on-one session", "We match you with your therapist", "Trinity Arcade, Perth CBD", "No experience needed"],
       image: {
         src: "/images/stretch/stretch-forward-fold.jpg",
         alt: "StretchFLEX therapist guiding a client through a full-body assisted forward fold",

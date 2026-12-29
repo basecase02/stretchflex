@@ -1,4 +1,4 @@
-import { GiftBuy, GiftFormats } from "@/components/gift/gift-sections";
+import { GiftBuy } from "@/components/gift/gift-sections";
 import { GIFT_VALIDITY_MONTHS } from "@/lib/gift/catalog";
 import type { PageContent } from "./types";
 
@@ -31,6 +31,7 @@ const FAQ = [
 
 /** /gift-certificates: "Give the gift of movement". Bought online, delivered by email, redeemed online or in studio. */
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Assisted Stretching Gift Certificates Perth | StretchFLEX",
     description:
@@ -38,7 +39,20 @@ export const page: PageContent = {
   },
   blocks: [
     { type: "node", node: <GiftBuy /> },
-    { type: "node", node: <GiftFormats /> },
+    // What arrives: one certificate in three formats.
+    {
+      type: "cards",
+      kicker: "Beautiful to receive",
+      title: "One certificate, three ways to enjoy it",
+      hand: "three",
+      lead: "Personalised with their name, your name, your message and a unique redemption code.",
+      image: { src: "/images/gift/gift-certificate-print.jpg", alt: "A printed StretchFLEX gift certificate in black and gold" },
+      items: [
+        { title: "A beautiful email", body: "Sent straight away, or at midnight as the day you choose begins, with their certificate and your message." },
+        { title: "A printable PDF", body: "A landscape certificate, ready to print and place in a card. You get a copy too, to hand over yourself." },
+        { title: "A mobile certificate", body: "One tap opens it on their phone, ready to show at the studio, with their unique code." },
+      ],
+    },
     { type: "accordion", id: "gift-faqs", title: "Gift certificate questions", hand: "questions", faq: true, items: FAQ },
   ],
 };

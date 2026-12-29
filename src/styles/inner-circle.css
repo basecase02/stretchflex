@@ -7,67 +7,9 @@
    Gold is used only here, with the card (vip-card.css).
    ========================================================================== */
 
-/* ───────────────────────── First screen ───────────────────────── */
-
-.ic-hero__card {
-  justify-items: start;
-}
-
-.ic-hero__name {
-  display: grid;
-  justify-items: start;
-  gap: clamp(8px, 1.6svh, 16px);
-}
-
-.hero--page .ic-hero__kicker,
-.ic-hero__kicker {
-  color: var(--gold-soft);
-}
-
-.ic-hero__title {
-  font-size: clamp(4rem, min(9vw, 15.5svh), 9.4rem);
-  line-height: 0.84;
-  color: var(--white);
-}
-
-.ic-hero__title > span:not(.sr-only) {
-  display: block;
-  color: var(--red);
-}
-
-.ic-hero__sub {
-  margin-top: 4px;
-  font-size: clamp(1.05rem, 0.9rem + 0.55vw, 1.4rem);
-  font-weight: 700;
-  line-height: 1.25;
-  color: var(--gold);
-}
-
-.ic-hero__points {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.8);
-}
-
-.ic-hero__points li {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.ic-hero__points li::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--gold);
-}
+/* ───────────────────────── First screen ─────────────────────────
+   The panel, the words and the buttons are the look's own (look-blocks.css,
+   look-circle.css); here is only what goes round. */
 
 /* The card, with the benefits going round it. cqmin: a hundredth of the
    tile's shorter side, so it all keeps its shape in a tall tile or a square one. */
@@ -142,74 +84,6 @@
   left: 50%;
   width: 78cqmin;
   translate: -50% -50%;
-}
-
-/* Short laptops: the name on one line, so the buttons stay on the first screen. */
-@media (min-width: 900px) and (max-height: 780px) {
-  .ic-hero__title {
-    font-size: clamp(3.4rem, min(6.9vw, 14svh), 6rem);
-  }
-
-  .ic-hero__title > span:not(.sr-only) {
-    display: inline;
-  }
-}
-
-/* Phones: the card first, then the name, both on the first screen. */
-@media (max-width: 899.98px) {
-  .ic-hero__title {
-    font-size: clamp(3.6rem, 12cqi, 6rem);
-  }
-}
-
-@media (max-width: 699.98px) {
-  .ic-hero.hero {
-    height: auto;
-    grid-template-rows: auto auto;
-  }
-
-  .ic-hero .ic-orbit {
-    order: -1;
-    min-height: 0;
-    aspect-ratio: 4 / 3;
-  }
-
-  .ic-hero .hero__card.ic-hero__card {
-    gap: 16px;
-    padding: 24px 22px 26px;
-  }
-
-  .ic-hero__name {
-    gap: 8px;
-  }
-
-  .ic-hero__title {
-    font-size: clamp(3.2rem, 17vw, 5.4rem);
-  }
-
-  .ic-hero .ic-hero__actions .btn {
-    min-height: 52px;
-  }
-
-  /* Each point is said again further down; on phones they make way for the card. */
-  .ic-hero__points {
-    display: none;
-  }
-
-  @media (max-height: 800px) {
-    .ic-hero .ic-orbit {
-      aspect-ratio: 16 / 10;
-    }
-  }
-
-  .ic-hero .ic-hero__actions {
-    display: grid;
-    width: 100%;
-  }
-
-  .ic-hero .ic-hero__actions .btn {
-    justify-content: center;
-  }
 }
 
 /* ───────────────────────── Why, and four figures ───────────────────────── */
@@ -479,38 +353,128 @@
   }
 }
 
+/* The six drawings on the ring, for phones (on laptops the benefits' own coins sit on it). */
+.ic-ben__orbit {
+  display: none;
+}
+
+/* Phones: the same disc and gold ring as on laptops, the six drawings on the
+   ring, and each benefit named under it, two a row. --r is the ring. */
 @media (max-width: 719.98px) {
-  .ic-ben__list {
-    display: flex;
-    align-items: stretch;
-    gap: 12px;
-    margin-inline: calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--gutter);
-    scrollbar-width: none;
+  .ic-ben__grid {
+    --r: min(34vw, 140px);
+    --coin: 44px;
   }
 
-  .ic-ben__list::-webkit-scrollbar {
-    display: none;
+  .ic-ben__disc {
+    position: relative;
+    gap: 4px;
+    width: calc(var(--r) * 1.5);
+    height: calc(var(--r) * 1.5);
+    max-width: none;
+    margin: calc(var(--r) * 0.25 + var(--coin) / 2 - 8px) auto calc(var(--r) * 0.25 + var(--coin) / 2 + 16px);
+    padding: 0 calc(var(--r) * 0.1);
+    border-radius: 50%;
+    background:
+      radial-gradient(80% 80% at 70% 12%, rgb(15 117 188 / 0.75) 0%, rgb(15 117 188 / 0) 70%),
+      var(--navy);
+    color: var(--white);
+  }
+
+  .ic-ben__disc::before,
+  .ic-ben__orbit {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    border-radius: 50%;
+    translate: -50% -50%;
+  }
+
+  .ic-ben__disc::before {
+    content: "";
+    border: 2px solid var(--gold);
+  }
+
+  .ic-ben__orbit {
+    display: block;
+  }
+
+  /* Each stop is turned to its place on the ring; its coin is turned back, so it stays upright. */
+  .ic-ben__orbit > span {
+    position: absolute;
+    inset: 0;
+    rotate: var(--at);
+  }
+
+  .ic-ben__orbit .ic-coin {
+    --coin: 44px;
+    position: absolute;
+    top: calc(var(--coin) / -2);
+    left: calc(50% - var(--coin) / 2);
+    rotate: calc(-1 * var(--at));
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.4),
+      0 0 0 5px var(--white),
+      0 8px 14px -5px rgb(6 49 78 / 0.4);
+  }
+
+  .ic-ben__disc .kicker {
+    font-size: calc(var(--r) * 0.25);
+    color: var(--gold-soft);
+  }
+
+  .ic-ben__title {
+    max-width: none;
+    font-size: calc(var(--r) * 0.152);
+  }
+
+  .ic-ben__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .ic-ben__item {
-    flex: 0 0 78%;
-    scroll-snap-align: start;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 8px;
+    padding: 11px 11px 12px;
+    border-radius: 16px;
+  }
+
+  .ic-ben__item .ic-coin {
+    --coin: 30px;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.4);
+  }
+
+  /* The name beside its coin, the line under both. */
+  .ic-ben__item > div {
+    display: contents;
+  }
+
+  .ic-ben__item h3 {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.08;
+  }
+
+  .ic-ben__item p {
+    grid-column: 1 / -1;
+    font-size: 0.8rem;
+    line-height: 1.34;
   }
 }
 
 /* ───────────────────────── Partners ───────────────────────── */
 
-.ic-partners .blk__head .kicker {
-  color: var(--gold-soft);
+/* A quiet pale-blue ground, so the white passes are what the eye lands on. */
+.ic-partners {
+  background: linear-gradient(180deg, #e3eef8 0%, #eef5fb 100%);
 }
 
 .ic-partners .blk__title .hand {
-  color: var(--gold-soft);
+  color: var(--blue);
 }
 
 .ic-partners__head {
@@ -520,7 +484,7 @@
 .ic-partners__label {
   margin-top: 6px;
   font-weight: 700;
-  color: var(--gold);
+  color: var(--blue);
 }
 
 .ic-passes {
@@ -533,6 +497,7 @@
 }
 
 .ic-passes__item {
+  filter: drop-shadow(0 16px 20px rgb(6 49 78 / 0.1));
   transition: transform 0.5s var(--ease);
 }
 
@@ -670,7 +635,8 @@
     align-items: stretch;
     gap: 14px;
     margin-inline: calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
+    margin-bottom: -34px;
+    padding: 0 var(--gutter) 46px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -690,17 +656,13 @@
 
 /* ───────────────────────── How it works ───────────────────────── */
 
-.ic-steps .blk__title {
-  color: var(--white);
+.ic-steps {
+  background: var(--white);
 }
 
 .ic-steps .blk__lead,
 .ic-ways .blk__lead {
   text-wrap: balance;
-}
-
-.ic-steps .blk__head .kicker {
-  color: var(--gold-soft);
 }
 
 .ic-steps .glx-trip__steps {
@@ -714,7 +676,7 @@
 }
 
 .ic-steps .glx-trip__route path {
-  stroke: var(--gold-soft);
+  stroke: rgb(15 117 188 / 0.42);
 }
 
 /* Three membership cards, fanned. */
@@ -780,6 +742,11 @@
 
 .ic-steps .glx-trip__title {
   margin-top: 12px;
+  color: var(--navy);
+}
+
+.ic-steps .glx-trip__words p {
+  color: var(--ink-soft);
 }
 
 @media (min-width: 760px) and (max-width: 1099.98px) {
@@ -808,7 +775,7 @@
     grid-column: 1;
     height: 30px;
     margin: 8px auto;
-    background: radial-gradient(circle, var(--gold-soft) 2.4px, transparent 2.9px) 50% 0 / 6px 12px repeat-y;
+    background: radial-gradient(circle, rgb(15 117 188 / 0.5) 2.4px, transparent 2.9px) 50% 0 / 6px 12px repeat-y;
   }
 
   .ic-steps__num {
@@ -859,7 +826,10 @@
   }
 }
 
-/* ───────────────────────── The memberships ───────────────────────── */
+/* ───────────────────────── The memberships ─────────────────────────
+   Two collections, each a white box. Laptops: every membership's card stands
+   on its own pale-blue stage, three in a row. Phones: the collections swipe,
+   and each membership is a row with its card on the left. */
 
 .ic-ways__sets {
   display: grid;
@@ -871,9 +841,11 @@
   display: grid;
   grid-template-rows: auto auto 1fr auto;
   justify-items: start;
-  padding: clamp(22px, 2.2vw, 34px);
+  padding: clamp(20px, 2vw, 30px);
+  border: 1px solid rgb(6 49 78 / 0.07);
   border-radius: var(--r-card);
   background: var(--white);
+  box-shadow: 0 26px 44px -34px rgb(6 49 78 / 0.4);
 }
 
 .ic-ways__name {
@@ -885,6 +857,7 @@
   font-size: 0.95rem;
   line-height: 1.4;
   color: var(--ink-soft);
+  text-wrap: pretty;
 }
 
 .ic-ways__list {
@@ -901,12 +874,29 @@
 }
 
 .blk .ic-ways__list a {
+  position: relative;
   display: grid;
-  grid-template-columns: clamp(76px, 7vw, 104px) minmax(0, 1fr);
+  grid-template-columns: clamp(76px, 7vw, 104px) minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(14px, 1.4vw, 20px);
   padding: 11px 0;
   text-decoration: none;
+}
+
+/* An arrow at the end of the row: it opens that membership. */
+.ic-ways__list a::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-top: 2px solid var(--blue);
+  border-right: 2px solid var(--blue);
+  transform: rotate(45deg);
+  transition: translate 0.3s var(--ease);
+}
+
+.ic-ways__list a:hover::after {
+  translate: 4px 0;
 }
 
 .ic-ways__list img {
@@ -936,23 +926,100 @@
   color: var(--navy);
 }
 
-/* Laptops: the heading on the left, the two collections beside it. */
-@media (min-width: 1100px) {
-  .ic-ways .wrap {
-    display: grid;
-    grid-template-columns: minmax(0, 0.72fr) minmax(0, 2fr);
-    align-items: center;
-    gap: clamp(30px, 3.4vw, 56px);
+/* Tablets and laptops: the name with its button beside it, then the three cards on their stages. */
+@media (min-width: 900px) {
+  .ic-ways__set {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "name cta"
+      "sub cta"
+      "list list";
+    column-gap: 18px;
+    justify-items: stretch;
   }
 
-  .ic-ways .blk__head {
-    justify-items: start;
-    margin: 0;
-    text-align: left;
+  .ic-ways__name {
+    grid-area: name;
   }
 
-  .ic-ways .blk__title {
-    font-size: clamp(2.3rem, 1rem + 2vw, 3.3rem);
+  .ic-ways__sub {
+    grid-area: sub;
+  }
+
+  .ic-ways__set .btn {
+    grid-area: cta;
+    align-self: center;
+    min-height: 46px;
+    padding-inline: 18px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  .ic-ways__name {
+    font-size: clamp(1.3rem, 1.75vw, 1.6rem);
+  }
+
+  .ic-ways__list {
+    grid-area: list;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(8px, 0.9vw, 14px);
+    margin: clamp(16px, 1.6vw, 22px) 0 0;
+  }
+
+  .ic-ways__list li + li {
+    border-top: 0;
+  }
+
+  .blk .ic-ways__list a {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    justify-items: center;
+    gap: 4px;
+    height: 100%;
+    padding: clamp(18px, 1.8vw, 26px) 10px 16px;
+    border-radius: clamp(16px, 1.5vw, 22px);
+    background:
+      radial-gradient(60% 46% at 50% 32%, #fff, rgb(255 255 255 / 0) 76%),
+      linear-gradient(180deg, #eef5fb, #e3eef8);
+    text-align: center;
+    transition: box-shadow 0.4s var(--ease);
+  }
+
+  .blk .ic-ways__list a:hover {
+    box-shadow: inset 0 0 0 1.5px rgb(15 117 188 / 0.35);
+  }
+
+  .ic-ways__list a::after {
+    content: none;
+  }
+
+  .ic-ways__list img {
+    width: min(86%, 190px);
+    margin-bottom: 12px;
+    border-radius: 8px;
+    box-shadow: 0 18px 20px -14px rgb(6 49 78 / 0.6);
+  }
+
+  .ic-ways__list strong {
+    font-size: 1.15rem;
+  }
+}
+
+/* Narrow laptops: the button under the cards, so the name has the whole line. */
+@media (min-width: 900px) and (max-width: 1319.98px) {
+  .ic-ways__set {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "sub"
+      "list"
+      "cta";
+  }
+
+  .ic-ways__set .btn {
+    justify-self: start;
+    margin-top: 16px;
   }
 }
 
@@ -974,7 +1041,7 @@
     align-items: stretch;
     gap: 12px;
     margin-inline: calc(-1 * var(--gutter));
-    padding: 0 var(--gutter);
+    padding: 0 var(--gutter) 26px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
@@ -984,6 +1051,10 @@
 
   .ic-ways__sets::-webkit-scrollbar {
     display: none;
+  }
+
+  .ic-ways__sets + .swipe-dots {
+    margin-top: -8px;
   }
 
   .ic-ways__set {
@@ -997,18 +1068,23 @@
     white-space: nowrap;
   }
 
+  .blk .ic-ways__list a {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+
   .ic-ways__list strong {
     font-size: 1.05rem;
   }
 
   .ic-ways__list span {
-    font-size: 0.9rem;
+    font-size: 0.88rem;
   }
 
   /* Short phones: smaller cards in the rows. */
   @media (max-height: 800px) {
     .blk .ic-ways__list a {
-      grid-template-columns: 62px minmax(0, 1fr);
+      grid-template-columns: 62px minmax(0, 1fr) auto;
       padding-block: 8px;
     }
 
@@ -1140,27 +1216,6 @@
     font-size: 0.95rem;
     white-space: nowrap;
   }
-}
-
-/* ───────────────────────── The motto ───────────────────────── */
-
-.ic-quote {
-  padding-block: clamp(26px, 4.6vh, 48px);
-  background: var(--navy);
-  color: var(--white);
-  overflow: hidden;
-}
-
-.ic-quote .marquee {
-  font-size: clamp(2.4rem, min(6vw, 10vh), 5.6rem);
-}
-
-.ic-quote .marquee__sep {
-  background: var(--gold);
-}
-
-.ic-quote__live {
-  color: var(--red);
 }
 
 /* ───────────────────────── Questions: only the questions show until one is tapped ───────────────────────── */

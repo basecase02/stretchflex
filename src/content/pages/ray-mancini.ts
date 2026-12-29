@@ -18,6 +18,7 @@ const TMRW_URL = "https://www.startmytomorrow.com/ray-x-tmrw";
  * word for word. The sitewide schema's Person (#ray-mancini) points here.
  */
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Ray Mancini - Co-founder | StretchFLEX",
     description:

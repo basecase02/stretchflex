@@ -25,7 +25,6 @@ export const CIRCLE_HERO = {
   sub: "The StretchFLEX VIP Loyalty Program",
   join: { label: "Join the Inner Circle", href: JOIN },
   explore: { label: "Explore the benefits", href: "#benefits" },
-  points: ["Included with every membership", "Partners in Perth and abroad", "Trinity Arcade, Perth CBD"],
 };
 
 /** Phones: the bar at the foot of the screen. */
@@ -161,7 +160,6 @@ export const CIRCLE_STARTER = {
   cta: { label: "Book your first stretch", href: INTRO_OFFER_URL },
 };
 
-export const CIRCLE_QUOTE = ["Move better.", "Recover better.", "Live better.", "Together."];
 
 export const CIRCLE_FAQS = {
   kicker: "Good to know",

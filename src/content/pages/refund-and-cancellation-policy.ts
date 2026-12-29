@@ -58,6 +58,7 @@ const html = `
 `;
 
 export const page: PageContent = {
+  look: "new",
   blocks: [
     {
       type: "hero",

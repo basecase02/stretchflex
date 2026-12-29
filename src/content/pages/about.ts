@@ -2,6 +2,7 @@ import type { PageContent } from "./types";
 
 /** /about: who we are and the team behind StretchFLEX. */
 export const page: PageContent = {
+  look: "new",
   sessions: ["revive-stretch", "prime-mobility-stretch", "ultimate-stretch"],
   bookingTitle: "Assisted Stretching",
   blocks: [

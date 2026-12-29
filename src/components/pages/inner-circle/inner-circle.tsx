@@ -12,14 +12,12 @@ import {
   CIRCLE_MEMBERSHIPS,
   CIRCLE_PARTNERS,
   CIRCLE_PATH,
-  CIRCLE_QUOTE,
   CIRCLE_STARTER,
   CIRCLE_STEPS,
 } from "@/content/inner-circle";
 import { localBusiness } from "@/content/schema";
 import { SITE_URL } from "@/content/site";
 import { faqData } from "@/components/blocks";
-import { Marquee } from "@/components/marquee";
 import { SwipeDots } from "@/components/swipe-dots";
 import { hand, JsonLd, rich } from "@/components/text";
 import { Coin } from "./icons";
@@ -34,7 +32,7 @@ import { VipCard } from "./vip-card";
  * kept to short lines; each section fits one phone screen.
  */
 
-/** The first screen: the name, and the card with the six benefits going round it. */
+/** The first screen, as on the Memberships page: the navy panel with the name written on it, and where the photo would be, the member card with the six benefits going round it. */
 export function CircleHero() {
   return (
     <section className="hero hero--page panel ic-hero">
@@ -48,7 +46,7 @@ export function CircleHero() {
           url: `${SITE_URL}${CIRCLE_PATH}`,
         }}
       />
-      <div className="hero__card glx-hero__card ic-hero__card on-dark">
+      <div className="hero__card">
         <nav className="crumbs caps" aria-label="Breadcrumb">
           <ol>
             <li>
@@ -60,15 +58,13 @@ export function CircleHero() {
           </ol>
         </nav>
 
-        <div className="ic-hero__name">
-          <p className="kicker ic-hero__kicker">{CIRCLE_HERO.kicker}</p>
-          <h1 className="display ic-hero__title">
-            {CIRCLE_HERO.title[0]} <span>{CIRCLE_HERO.title[1]}</span>
-            <span className="sr-only">{CIRCLE_HERO.heading}</span>
-          </h1>
-          <p className="ic-hero__sub">{CIRCLE_HERO.sub}</p>
-        </div>
-        <div className="blk__actions hero__actions ic-hero__actions">
+        <p className="kicker hero__kicker">{CIRCLE_HERO.kicker}</p>
+        <h1 className="hero__title">
+          {CIRCLE_HERO.title[0]} <span className="hero__accent">{CIRCLE_HERO.title[1]}</span>
+          <span className="sr-only">{CIRCLE_HERO.heading}</span>
+        </h1>
+        <p className="hero__intro">{CIRCLE_HERO.sub}</p>
+        <div className="blk__actions hero__actions">
           <a className="btn btn--lg btn--red" href={CIRCLE_HERO.join.href}>
             {CIRCLE_HERO.join.label}
           </a>
@@ -76,11 +72,6 @@ export function CircleHero() {
             {CIRCLE_HERO.explore.label}
           </a>
         </div>
-        <ul className="ic-hero__points">
-          {CIRCLE_HERO.points.map((point) => (
-            <li key={point}>{point}</li>
-          ))}
-        </ul>
       </div>
 
       <div className="hero__media ic-orbit">
@@ -127,7 +118,7 @@ export function CircleIntro() {
   );
 }
 
-/** The six benefits, sitting on a ring around their title (a row of cards on phones). */
+/** The six benefits, sitting on a ring around their title (on phones: the ring, and the benefits named under it). */
 export function CircleBenefits() {
   return (
     <section className="blk panel ic-ben" id="benefits">
@@ -135,6 +126,13 @@ export function CircleBenefits() {
         <header className="ic-ben__disc">
           <p className="kicker">{CIRCLE_BENEFITS.kicker}</p>
           <h2 className="display ic-ben__title">{CIRCLE_BENEFITS.title}</h2>
+          <span className="ic-ben__orbit" aria-hidden="true">
+            {CIRCLE_BENEFITS.items.map((item, i) => (
+              <span style={{ "--at": `${i * 60}deg` } as CSSProperties} key={item.title}>
+                <Coin icon={item.icon} />
+              </span>
+            ))}
+          </span>
         </header>
         <ul className="ic-ben__list">
           {CIRCLE_BENEFITS.items.map((item) => (
@@ -156,7 +154,7 @@ export function CircleBenefits() {
 /** The partners, each a pass that opens that partnership. */
 export function CirclePartners() {
   return (
-    <section className="blk blk--navy on-dark panel glx-trip ic-partners" id="partners">
+    <section className="blk panel ic-partners" id="partners">
       <div className="wrap">
         <div className="blk__head ic-partners__head">
           <p className="kicker">{CIRCLE_PARTNERS.kicker}</p>
@@ -211,7 +209,7 @@ export function CircleSteps() {
     </span>,
   ];
   return (
-    <section className="blk blk--blue on-dark panel ic-steps" id="how-it-works">
+    <section className="blk panel ic-steps" id="how-it-works">
       <div className="wrap">
         <div className="blk__head blk__head--center">
           <p className="kicker">{CIRCLE_STEPS.kicker}</p>
@@ -309,21 +307,6 @@ export function CircleStarter() {
           </div>
         </div>
       </div>
-    </section>
-  );
-}
-
-/** "Move better. Recover better. Live better. Together." as running type. */
-export function CircleQuote() {
-  return (
-    <section className="panel ic-quote" aria-label="Our philosophy">
-      <Marquee className="display">
-        {CIRCLE_QUOTE.map((line, i) => (
-          <span className={i === 2 ? "ic-quote__live" : undefined} key={line}>
-            {line}{" "}
-          </span>
-        ))}
-      </Marquee>
     </section>
   );
 }

@@ -65,6 +65,7 @@ const html = `
 `;
 
 export const page: PageContent = {
+  look: "new",
   seo: {
     title: "Privacy Policy | StretchFLEX",
     description:

@@ -6,7 +6,6 @@ import {
   CircleIntro,
   CircleMemberships,
   CirclePartners,
-  CircleQuote,
   CircleStarter,
   CircleSteps,
 } from "@/components/pages/inner-circle/inner-circle";
@@ -26,14 +25,21 @@ export const page: PageContent = {
   },
   crumbs: [{ label: "Memberships", href: "/membership" }],
   blocks: [
-    { type: "node", node: <CircleHero /> },
+    // Only the first screen is in the new look (the user's ask): it sits in the look's wrapper, the rest of the page is as it was.
+    {
+      type: "node",
+      node: (
+        <div className="hm hm-pg">
+          <CircleHero />
+        </div>
+      ),
+    },
     { type: "node", node: <CircleIntro /> },
     { type: "node", node: <CircleBenefits /> },
     { type: "node", node: <CirclePartners /> },
     { type: "node", node: <CircleSteps /> },
     { type: "node", node: <CircleMemberships /> },
     { type: "node", node: <CircleStarter /> },
-    { type: "node", node: <CircleQuote /> },
     { type: "node", node: <CircleFaq /> },
     { type: "node", node: <CircleFinal /> },
     { type: "node", node: <JoinBar /> },
