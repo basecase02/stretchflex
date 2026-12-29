@@ -355,11 +355,12 @@ async function reminders(d: Deps, list: Appt[]): Promise<number> {
   return n;
 }
 
-/** From this hour (Perth time), the studio gets the list of tomorrow's sessions. */
-/** The follow-up goes from this many hours after a session ends... */
-export const FOLLOW_UP_AFTER_H = 2;
-/** ...between these hours, Perth time (a session ending in the evening is followed up the next morning)... */
-export const FOLLOW_UP_HOURS = [9, 19] as const;
+/** The thank-you goes this many minutes after a session starts, and never before it has ended... */
+export const FOLLOW_UP_AFTER_START_MIN = 60;
+/** ...between these hours, Perth time (one due later in the evening goes the next morning)... */
+export const FOLLOW_UP_HOURS = [8, 20] as const;
+/** ...no later than this many hours after the session started (a missed one is dropped, not sent days late)... */
+export const FOLLOW_UP_WITHIN_H = 16;
 /** ...and at most once in this many days per client, so regulars aren't asked after every session. */
 export const FOLLOW_UP_EVERY_DAYS = 28;
 
@@ -385,8 +386,8 @@ export async function unsubscribe(d: Deps, h: string, t: string, confirm: boolea
 }
 
 /**
- * The client's follow-up: from FOLLOW_UP_AFTER_H after a session ended (not cancelled, so not a
- * no-show either), within FOLLOW_UP_HOURS, once per booking and at most once every
+ * The client's thank-you: from FOLLOW_UP_AFTER_START_MIN after a session started, once it has ended
+ * (not cancelled, so not a no-show either), within FOLLOW_UP_HOURS and FOLLOW_UP_WITHIN_H, once per booking and at most once every
  * FOLLOW_UP_EVERY_DAYS per client, never to someone who unsubscribed.
  */
 async function followUps(d: Deps, list: Appt[]): Promise<number> {
@@ -397,8 +398,9 @@ async function followUps(d: Deps, list: Appt[]): Promise<number> {
   let n = 0;
   for (const a of list) {
     if (a.canceled || !clientOk(d, a.email)) continue;
-    const since = (now - when(a.datetime) - (Number(a.duration) || 30) * 60_000) / 3_600_000;
-    if (!(since >= FOLLOW_UP_AFTER_H && since < 36)) continue;
+    const start = when(a.datetime);
+    const due = start + Math.max(FOLLOW_UP_AFTER_START_MIN, Number(a.duration) || 30) * 60_000;
+    if (!(now >= due && now - start < FOLLOW_UP_WITHIN_H * 3_600_000)) continue;
     const pk = `appt#${a.id}`;
     const sk = "email#followup#1#client";
     const snap = await d.store.snap<Snapshot>(pk);
@@ -424,6 +426,7 @@ async function followUps(d: Deps, list: Appt[]): Promise<number> {
   return n;
 }
 
+/** From this hour (Perth time), the studio gets the list of tomorrow's sessions. */
 export const TOMORROW_HOUR = 17;
 
 /**

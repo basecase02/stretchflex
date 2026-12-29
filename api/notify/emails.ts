@@ -461,8 +461,8 @@ export function clientReminder(a: Appt, c: Ctx): Mail {
 export const REVIEW_URL = "https://search.google.com/local/writereview?placeid=ChIJeVqjE9GlMioRGoEGr-Y4_WI";
 
 /**
- * After a session: thanks, their next session or a way to book one, and a Google review. It promotes
- * the studio, so it carries an unsubscribe link (Spam Act 2003). Who gets it, and when: followUps in ./notify.ts.
+ * After a session: thanks, a Google review (the main ask), and their next session or a way to book one.
+ * It promotes the studio, so it carries an unsubscribe link (Spam Act 2003). Who gets it, and when: followUps in ./notify.ts.
  */
 export function clientFollowUp(a: Appt, c: Ctx, o: { next?: Appt; unsubscribe: string }): Mail {
   const first = clean(a.firstName, 40);
@@ -472,14 +472,13 @@ export function clientFollowUp(a: Appt, c: Ctx, o: { next?: Appt; unsubscribe: s
   const nextLine = o.next && n ? `${sessionName(o.next)}, ${n.day} at ${n.time}` : "";
   const html = page({
     title: "Thanks for coming in",
-    preheader: n ? `See you ${n.day} at ${n.time}.` : "Booking your next session takes about a minute.",
+    preheader: "We hope you enjoyed your session. Got a minute for a Google review?",
     hero: hero({ heading: first ? `Thanks for coming in, ${first}.` : "Thanks for coming in.", line: `${name} on ${t.day}${c.therapist ? `, with ${c.therapist}` : ""}.` }),
     body: [
       p("We hope you enjoyed your session."),
-      nextLine ? rows([["Your next session", nextLine]]) : p("When you're ready for the next one, booking online takes about a minute."),
-      nextLine ? "" : buttons([[BOOK, "Book your next session"]]),
       p("Got a minute? A Google review helps other people in Perth find us."),
-      buttons([[REVIEW_URL, "Leave a Google review"]]),
+      buttons(nextLine ? [[REVIEW_URL, "Leave a Google review"]] : [[REVIEW_URL, "Leave a Google review"], [BOOK, "Book your next session"]]),
+      nextLine ? rows([["Your next session", nextLine]]) : "",
       p(`Thanks again,<br>The StretchFLEX team`, "margin:10px 0 0;"),
     ].join("\n"),
     why: "You're receiving this because you had a session at StretchFLEX.",
@@ -491,9 +490,9 @@ export function clientFollowUp(a: Appt, c: Ctx, o: { next?: Appt; unsubscribe: s
     `${name} on ${t.day}${c.therapist ? `, with ${c.therapist}` : ""}.`,
     "We hope you enjoyed your session.",
     "",
-    nextLine ? `Your next session: ${nextLine}.` : `Book your next session: ${BOOK}`,
-    "",
     `Got a minute? A Google review helps other people in Perth find us: ${REVIEW_URL}`,
+    "",
+    nextLine ? `Your next session: ${nextLine}.` : `Book your next session: ${BOOK}`,
     "",
     "Thanks again,",
     "The StretchFLEX team",
