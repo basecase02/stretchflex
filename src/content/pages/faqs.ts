@@ -140,9 +140,8 @@ export const page: PageContent = {
       accent: "questions",
       intro: "Everything you need to know about assisted stretching, light therapy and recovery at StretchFLEX in Perth CBD. Can't find what you're looking for? Call us on [0432\u00a0569\u00a0077](tel:0432569077).",
       image: {
-        src: "/images/stretch/stretch-side-reach.jpg",
-        alt: "A StretchFLEX therapist guiding a client through an assisted side reach",
-        position: "55% 50%",
+        src: "/images/stretch/studio-side-lying-stretch.jpg",
+        alt: "A StretchFLEX therapist guiding a client through an assisted side-lying stretch",
       },
     },
     ...GROUPS.map((group, i) => ({

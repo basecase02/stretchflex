@@ -21,6 +21,7 @@ import { page as membershipJoin } from "./membership-join";
 import { page as innerCircle } from "./inner-circle";
 import { page as faqs } from "./faqs";
 import { page as contactUs } from "./contact-us";
+import { page as parkingAndDirections } from "./parking-and-directions";
 import { page as bookYourSession } from "./book-your-session";
 import { page as refundAndCancellationPolicy } from "./refund-and-cancellation-policy";
 import { page as thankYou } from "./thank-you";
@@ -58,6 +59,7 @@ export const PAGES = {
   "/inner-circle": innerCircle,
   "/faqs": faqs,
   "/contact-us": contactUs,
+  "/contact-us/parking-and-directions": parkingAndDirections,
   "/book-your-session": bookYourSession,
   "/refund-and-cancellation-policy": refundAndCancellationPolicy,
   "/thank-you": thankYou,

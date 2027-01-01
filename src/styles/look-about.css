@@ -208,23 +208,205 @@
   }
 }
 
-/* Phones: the square close-up, full width, under the menu; the words follow. */
+/* "Read more" under a long introduction: phones only. */
+.hm .hero--page .hero__more {
+  display: none;
+}
+
+/* Phones: one screen. The close-up keeps the size it always had. It has a
+   near-black backdrop, so the panel takes that colour and the photo melts into
+   it under the menu; navy rises under the words. On a short screen the words
+   move up over the photo's foot (never over the face) and the photo stays its
+   size; a long introduction shows its first lines. */
 @media (max-width: 699.98px) {
   .hm .hero--page.hero--portrait {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
+    /* The backdrop colour at the edges of both close-ups. */
+    --shot: #020408;
+    /* The close-up's side: the panel's width less 12px each side, as before. */
+    --pic: calc(100vw - 2 * var(--frame) - 24px);
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: min(calc(100svh - var(--bar-space) - 2 * var(--frame)), 820px);
+    padding: 0;
+    background: var(--shot);
   }
 
   .hm .hero--page.hero--portrait .hero__media,
   .hm .hero--page.hero--portrait .hero__media[data-shape] {
     order: 1;
+    /* Only the room the photo takes gives way; the picture itself does not.
+       The face is in the top three fifths of both close-ups. */
+    flex: 1000 1 calc(var(--pic) * 0.6);
     width: 100%;
-    aspect-ratio: 1;
-    justify-self: center;
+    min-height: calc(var(--pic) * 0.6);
+    max-height: var(--pic);
+    margin-top: calc(var(--header-h) - 8px);
+    aspect-ratio: auto;
+    overflow: visible;
+    border-radius: 0;
+    background: none;
   }
 
+  /* The photo's box is the photo's own square, so the fades sit on its real edges. */
+  .hm .hero--page.hero--portrait .hero__media img,
+  .hm .hero--page.hero--portrait .hero__media::after {
+    position: absolute;
+    inset: 0 auto auto 50% !important;
+    width: var(--pic) !important;
+    height: var(--pic) !important;
+    transform: translateX(-50%);
+  }
+
+  .hm .hero--page.hero--portrait .hero__media img {
+    object-fit: cover;
+  }
+
+  .hm .hero--page.hero--portrait .hero__media::after {
+    content: "";
+    background:
+      linear-gradient(90deg, var(--shot) 0%, rgb(2 4 8 / 0) 10%, rgb(2 4 8 / 0) 90%, var(--shot) 100%),
+      linear-gradient(180deg, var(--shot) 0%, rgb(2 4 8 / 0) 12%, rgb(2 4 8 / 0) 78%, var(--shot) 100%);
+  }
+
+  /* Navy rises from the photo's foot; the words start on it. */
   .hm .hero--page.hero--portrait .hero__card {
+    position: relative;
+    z-index: 2;
     order: 2;
-    padding: 10px 6px 8px;
+    flex: 1 0 auto;
+    align-content: end;
+    gap: 8px;
+    margin-top: -60px;
+    /* The foot stays clear for the floating call and $45 buttons. */
+    padding: 60px 18px 48px;
+    background:
+      radial-gradient(120% 70% at 0% 100%, rgb(15 117 188 / 0.34), rgb(15 117 188 / 0) 62%),
+      linear-gradient(180deg, rgb(6 49 78 / 0) 0, rgb(6 49 78 / 0.7) 60px, rgb(6 49 78 / 0.94) 124px, var(--hm-ink) 190px);
+  }
+
+  .hm .hero--page.hero--portrait .hero__kicker {
+    font-size: clamp(1.8rem, 8.4vw, 2.5rem);
+  }
+
+  .hm .hero--page.hero--portrait .hero__title {
+    font-size: clamp(2.5rem, 12.6vw, 3.6rem);
+    text-shadow: 0 2px 18px rgb(2 4 8 / 0.5);
+  }
+
+  /* The role: one quiet line under the name. */
+  .hm .hero--page.hero--portrait .facts {
+    margin: 0;
+  }
+
+  .hm .hero--page.hero--portrait .facts li,
+  .hm .hero--page.hero--portrait .facts li:first-child {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: rgb(255 255 255 / 0.8);
+    font-size: 0.64rem;
+    letter-spacing: 0.12em;
+    line-height: 1.45;
+    text-wrap: balance;
+  }
+
+  .hm .hero--page.hero--portrait .hero__intro {
+    font-size: 0.94rem;
+    line-height: 1.42;
+  }
+
+  .hm .hero--page.hero--bio .hero__intro {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+
+  .hm .hero--page.hero--bio .hero__card:has(.hero__more[aria-expanded="true"]) .hero__intro {
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+
+  .hm .hero--page.hero--bio .hero__more {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-self: start;
+    min-height: 28px;
+    margin: -4px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--white);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-decoration: underline;
+    text-decoration-color: var(--hm-red);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 5px;
+    cursor: pointer;
+  }
+
+  /* Three booking buttons share one line. */
+  .hm .hero--page.hero--portrait .hero__actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .hm .hero--page.hero--portrait .hero__actions .btn {
+    min-height: 46px;
+    padding: 4px 6px;
+    font-size: 0.7rem;
+  }
+}
+
+/* A tall phone screen has room for more of a long introduction. */
+@media (max-width: 699.98px) and (min-height: 780px) {
+  .hm .hero--page.hero--bio .hero__intro {
+    -webkit-line-clamp: 5;
+    line-clamp: 5;
+  }
+}
+
+/* A short phone screen (a browser with its bars showing): closer words, so the photo keeps its size. */
+@media (max-width: 699.98px) and (max-height: 700px) {
+  .hm .hero--page.hero--portrait .hero__card {
+    gap: 6px;
+  }
+
+  .hm .hero--page.hero--portrait .hero__kicker {
+    font-size: clamp(1.6rem, 7.6vw, 2.2rem);
+  }
+
+  .hm .hero--page.hero--portrait .hero__title {
+    font-size: clamp(2.3rem, 11.6vw, 3.2rem);
+  }
+
+  .hm .hero--page.hero--portrait .hero__intro {
+    font-size: 0.9rem;
+    line-height: 1.38;
+  }
+}
+
+/* The smallest phones: two lines of a long introduction, and the words a little further up the photo. */
+@media (max-width: 699.98px) and (max-height: 600px) {
+  .hm .hero--page.hero--portrait .hero__media,
+  .hm .hero--page.hero--portrait .hero__media[data-shape] {
+    flex-basis: calc(var(--pic) * 0.5);
+    min-height: calc(var(--pic) * 0.5);
+  }
+
+  .hm .hero--page.hero--bio .hero__intro {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 }

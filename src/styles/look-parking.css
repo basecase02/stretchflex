@@ -1,0 +1,902 @@
+/* The Parking and directions page in the new look: the pick, the map, the car parks, other ways in. Looks only. */
+
+/* ───────── Short on time: three steps beside the pick's prices ───────── */
+
+.pk-pick__card {
+  gap: 10px;
+}
+
+.pk-offer {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  padding: clamp(18px, 2.6vw, 32px);
+  border-radius: clamp(16px, 2vw, 30px);
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.pk-offer h3,
+.pk-sat h3,
+.pk-way h3,
+.pk-card__name {
+  margin: 0;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.08;
+  text-transform: uppercase;
+}
+
+.pk-offer h3 {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.1rem);
+}
+
+.pk-offer__nums,
+.pk-card__nums {
+  display: flex;
+  margin: 0;
+}
+
+.pk-offer__nums {
+  gap: clamp(20px, 3vw, 36px);
+}
+
+.pk-offer__nums dt {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.pk-offer__nums dd,
+.pk-card__nums dd {
+  margin: 0;
+  font-family: var(--font-display), "Arial Narrow", sans-serif;
+  line-height: 1.08;
+}
+
+.pk-offer__nums dd {
+  font-size: clamp(2.3rem, 1.8rem + 2vw, 3.2rem);
+}
+
+.pk-offer__nums small,
+.pk-card__nums small {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.34em;
+  font-weight: 500;
+}
+
+.pk-offer p {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.88);
+  text-wrap: pretty;
+}
+
+.pk-offer__go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+/* On navy: the quiet button is a white outline, and a hovered button turns white. */
+.hm .pk-offer .hm-btn--quiet {
+  border-color: rgb(255 255 255 / 0.8);
+  color: #fff;
+}
+
+.hm .pk-offer .btn:hover,
+.hm .pk-sat .btn:hover {
+  border-color: #fff;
+  background: #fff;
+  color: var(--hm-ink);
+}
+
+.pk-offer :focus-visible,
+.pk-sat :focus-visible {
+  outline-color: #fff;
+}
+
+@media (max-width: 899.98px) {
+  .pk-offer__go .btn {
+    flex: 1 1 0;
+    padding: 0 10px;
+  }
+}
+
+@media (min-width: 900px) {
+  .pk-pick__card {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
+/* ───────── Find your car park: the words beside the street map ───────── */
+
+.pk-find {
+  padding-bottom: clamp(14px, 2.4vh, 24px);
+  scroll-margin-top: calc(var(--header-h) + 12px);
+}
+
+.pk-find__grid {
+  display: grid;
+  gap: 12px;
+}
+
+.pk-find .lk-head {
+  margin-bottom: 0;
+}
+
+.pk-map {
+  overflow-x: auto;
+  border-radius: clamp(20px, 2.4vw, 32px);
+  background: var(--hm-tile);
+  box-shadow: 0 0 0 1px var(--hm-tile-deep);
+}
+
+.pk-map svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+}
+
+.pk-map__land {
+  fill: var(--hm-tile);
+}
+
+.pk-map__park {
+  fill: var(--hm-tile-deep);
+}
+
+.pk-map__water {
+  fill: #a5d0ee;
+}
+
+.pk-st {
+  stroke: #fff;
+  stroke-width: 15;
+  stroke-linecap: round;
+}
+
+.pk-st--main {
+  stroke-width: 22;
+}
+
+.pk-map__walk {
+  stroke: var(--hm-head);
+  stroke-width: 6;
+  stroke-dasharray: 2 12;
+  stroke-linecap: round;
+}
+
+.pk-map__street text {
+  font: 500 17px var(--font-sans), system-ui, sans-serif;
+  fill: #54748a;
+}
+
+.pk-map__stop {
+  fill: var(--hm-ink);
+}
+
+.pk-map__t {
+  font: 600 18px var(--font-sans), system-ui, sans-serif;
+  fill: #fff;
+  text-anchor: middle;
+}
+
+.pk-map__name {
+  font: 600 19px var(--font-sans), system-ui, sans-serif;
+  fill: var(--hm-ink);
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--hm-tile);
+  stroke-width: 5px;
+}
+
+.pk-pin rect {
+  fill: #fff;
+  stroke: var(--hm-ink);
+  stroke-width: 2;
+}
+
+.pk-pin__price {
+  font: 400 22px var(--font-display), "Arial Narrow", sans-serif;
+  fill: var(--hm-ink);
+  text-anchor: middle;
+}
+
+.pk-pin--best rect {
+  fill: var(--hm-head);
+  stroke: var(--hm-head);
+}
+
+.pk-pin--best .pk-pin__price {
+  fill: #fff;
+}
+
+.pk-pin:hover rect,
+.pk-pin:focus-visible rect {
+  stroke: var(--hm-red);
+  stroke-width: 4;
+}
+
+.pk-pin:focus-visible {
+  outline: none;
+}
+
+.pk-map__us {
+  fill: var(--hm-red);
+  stroke: #fff;
+  stroke-width: 4;
+}
+
+.pk-map__flag {
+  fill: var(--hm-red);
+}
+
+.pk-map__brand {
+  font: 400 21px var(--font-display), "Arial Narrow", sans-serif;
+  fill: #fff;
+  text-anchor: middle;
+}
+
+.pk-note {
+  max-width: 78ch;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.pk-swipe {
+  display: none;
+}
+
+@media (max-width: 719.98px) {
+  .pk-swipe {
+    display: inline;
+  }
+}
+
+@media (min-width: 720px) {
+  .pk-map svg {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 900px) {
+  .pk-find__grid {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+    grid-template-areas:
+      "head map"
+      "note map";
+    gap: 14px clamp(24px, 4vw, 56px);
+  }
+
+  .pk-find .lk-head {
+    grid-area: head;
+    align-self: end;
+  }
+
+  .pk-map {
+    grid-area: map;
+  }
+
+  .pk-find__note {
+    grid-area: note;
+    align-self: start;
+  }
+}
+
+/* ───────── The car parks ───────── */
+
+.pk-list {
+  padding-block: 0 14px;
+}
+
+.pk-weekend {
+  padding-top: 0;
+}
+
+.pk-sort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.pk-sort b {
+  margin-right: 4px;
+  font-weight: 600;
+  color: var(--hm-ink);
+}
+
+.pk-sort button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--hm-tile-deep);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--hm-ink);
+  font: 500 0.95rem var(--font-sans), system-ui, sans-serif;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.pk-sort button:hover {
+  border-color: var(--hm-head);
+}
+
+.pk-sort button[aria-pressed="true"] {
+  border-color: var(--hm-ink);
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.pk-cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-card {
+  position: relative;
+  background: var(--hm-page);
+  box-shadow: 0 0 0 1px var(--hm-tile-deep);
+  color: var(--hm-ink);
+  scroll-margin-top: calc(var(--header-h) + 20px);
+}
+
+.pk-card:target {
+  box-shadow: 0 0 0 2px var(--hm-red);
+}
+
+.pk-card__tag,
+.pk-card__more p {
+  margin: 0;
+}
+
+.pk-card__nums dt {
+  color: var(--hm-ink-soft);
+}
+
+.pk-card__nums dd {
+  color: var(--hm-head);
+}
+
+.pk-card__more p {
+  font-size: 0.93rem;
+  line-height: 1.42;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.pk-card__more b {
+  font-weight: 600;
+  color: var(--hm-ink);
+}
+
+.pk-card__go {
+  display: flex;
+  gap: 8px;
+}
+
+.hm .pk-card__go .btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.hm .pk-card__go .hm-btn--quiet {
+  background: #fff;
+}
+
+.hm .pk-card__go .hm-btn--quiet:hover {
+  background: var(--hm-head);
+}
+
+/* Phones: one line per car park (name, 2-hour price, walk); a tap opens the rest. */
+@media (max-width: 719.98px) {
+  .pk-sort b {
+    flex-basis: 100%;
+  }
+
+  .pk-sort button {
+    padding: 0 13px;
+    font-size: 0.86rem;
+  }
+
+  .pk-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto 34px;
+    grid-template-areas:
+      "tag nums btn"
+      "name nums btn";
+    gap: 1px 12px;
+    align-items: center;
+    padding: 11px 11px 11px 15px;
+    border-radius: 18px;
+  }
+
+  .pk-card__tag {
+    grid-area: tag;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--hm-head-deep);
+  }
+
+  .pk-card__name {
+    grid-area: name;
+    font-size: 1.16rem;
+  }
+
+  .pk-card__nums {
+    grid-area: nums;
+    gap: 14px;
+  }
+
+  .pk-card__nums div:first-child {
+    display: none;
+  }
+
+  .pk-card__nums dt {
+    font-size: 0.68rem;
+  }
+
+  .pk-card__nums dd {
+    font-size: 1.42rem;
+  }
+
+  .pk-card__toggle {
+    grid-area: btn;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--hm-tile-deep);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--hm-ink);
+    cursor: pointer;
+  }
+
+  /* The whole line is the button. */
+  .pk-card__toggle::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .pk-card__plus {
+    position: relative;
+    width: 12px;
+    height: 12px;
+    transition: transform 0.25s;
+  }
+
+  .pk-card__plus::before,
+  .pk-card__plus::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 0;
+    width: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentcolor;
+  }
+
+  .pk-card__plus::after {
+    transform: rotate(90deg);
+  }
+
+  .pk-card[data-open] .pk-card__plus {
+    transform: rotate(45deg);
+  }
+
+  .pk-card__more {
+    position: relative;
+    z-index: 1;
+    display: none;
+    grid-area: more;
+    gap: 7px;
+    margin-top: 10px;
+    padding-top: 11px;
+    border-top: 1px solid var(--hm-tile-deep);
+  }
+
+  .pk-card[data-open] {
+    grid-template-columns: minmax(0, 1fr) 34px;
+    grid-template-areas:
+      "tag btn"
+      "name btn"
+      "nums nums"
+      "more more";
+  }
+
+  .pk-card[data-open] .pk-card__nums {
+    gap: 26px;
+    margin-top: 10px;
+  }
+
+  .pk-card[data-open] .pk-card__nums div:first-child {
+    display: block;
+  }
+
+  .pk-card[data-open] .pk-card__more {
+    display: grid;
+  }
+
+  .pk-card__go {
+    margin-top: 5px;
+  }
+}
+
+@media (max-width: 719.98px) and (prefers-reduced-motion: reduce) {
+  .pk-card__plus {
+    transition: none;
+  }
+}
+
+/* Laptops: every card in full. */
+@media (min-width: 720px) {
+  .pk-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .pk-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: clamp(18px, 2vw, 26px);
+    border-radius: clamp(22px, 2.4vw, 28px);
+  }
+
+  .pk-card__tag {
+    align-self: flex-start;
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: var(--hm-tile);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+
+  .pk-card__name {
+    font-size: 1.7rem;
+  }
+
+  .pk-card__nums {
+    justify-content: space-between;
+    padding: 10px 0;
+    border-block: 1px solid var(--hm-tile-deep);
+  }
+
+  .pk-card__nums dt {
+    font-size: 0.86rem;
+  }
+
+  .pk-card__nums dd {
+    font-size: 1.9rem;
+  }
+
+  .pk-card__toggle {
+    display: none;
+  }
+
+  .pk-card__more {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .pk-card__go {
+    margin-top: auto;
+    padding-top: 8px;
+  }
+}
+
+@media (min-width: 980px) {
+  .pk-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* Saturdays: a navy band under the cards. */
+.pk-sat {
+  display: flex;
+  gap: 14px 24px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  padding: clamp(18px, 2.4vw, 28px) clamp(18px, 2.6vw, 32px);
+  border-radius: clamp(20px, 2.4vw, 28px);
+  background: var(--hm-ink);
+  color: #fff;
+}
+
+.pk-sat h3 {
+  font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.75rem);
+}
+
+.pk-sat p {
+  max-width: 74ch;
+  margin: 6px 0 0;
+  font-size: 0.96rem;
+  line-height: 1.45;
+  color: rgb(255 255 255 / 0.88);
+  text-wrap: pretty;
+}
+
+.pk-sat .btn {
+  flex: none;
+}
+
+@media (max-width: 719.98px) {
+  .pk-sat {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* ───────── Prefer not to drive: train, bus, taxi ───────── */
+
+.pk-ways__grid {
+  display: grid;
+  gap: 10px;
+}
+
+.pk-way {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+  padding: clamp(16px, 2.4vw, 30px);
+  border-radius: clamp(22px, 2.4vw, 32px);
+  background: var(--hm-card);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -36px rgb(6 49 78 / 0.45);
+  color: var(--hm-ink);
+}
+
+.pk-way svg {
+  width: 42px;
+  height: 42px;
+  padding: 10px;
+  border-radius: 50%;
+  background: var(--hm-red);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pk-way h3 {
+  font-size: 1.4rem;
+}
+
+.pk-way p,
+.pk-way__links {
+  grid-column: 1 / -1;
+}
+
+.pk-way p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.42;
+  color: var(--hm-ink-soft);
+  text-wrap: pretty;
+}
+
+.pk-way__links {
+  display: grid;
+  justify-items: start;
+}
+
+.hm-pg .pk-way__links a,
+.hm-pg .pk-ticks a {
+  font-weight: 600;
+  color: var(--hm-ink);
+  text-decoration: underline;
+  text-decoration-color: var(--hm-red);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.hm-pg .pk-way__links a {
+  padding: 7px 0;
+}
+
+.hm-pg .pk-way__links a:hover,
+.hm-pg .pk-ticks a:hover {
+  color: var(--hm-head-deep);
+}
+
+@media (max-width: 859.98px) {
+  .pk-ways__grid {
+    gap: 8px;
+  }
+
+  .pk-way {
+    gap: 6px 12px;
+    padding: 13px 16px;
+  }
+
+  .pk-way svg {
+    width: 36px;
+    height: 36px;
+    padding: 8px;
+  }
+
+  .pk-way p {
+    font-size: 0.92rem;
+  }
+
+  .pk-way__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+  }
+
+  .hm-pg .pk-way__links a {
+    padding: 5px 0;
+  }
+}
+
+@media (min-width: 860px) {
+  .pk-ways__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .pk-way {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .pk-way svg {
+    width: 52px;
+    height: 52px;
+    padding: 13px;
+  }
+
+  .pk-way h3 {
+    font-size: 1.6rem;
+  }
+
+  .pk-way p {
+    font-size: 1rem;
+  }
+
+  .pk-way__links {
+    margin-top: auto;
+  }
+}
+
+/* ───────── Easier access; then finding the door, beside the reception photo ───────── */
+
+.pk-access .lk-head,
+.pk-door .lk-head {
+  margin-bottom: 0;
+}
+
+.pk-access .lk__in,
+.pk-door__grid {
+  display: grid;
+  gap: 14px;
+}
+
+/* The photo whole: the frame takes the photo's own shape. */
+.pk-door__pic {
+  position: relative;
+  aspect-ratio: var(--photo-ratio, 2.1);
+  margin: 0;
+  overflow: hidden;
+  border-radius: clamp(20px, 2.4vw, 32px);
+  box-shadow:
+    0 0 0 1px var(--hm-tile-deep),
+    0 24px 48px -36px rgb(6 49 78 / 0.45);
+}
+
+.pk-door__pic img {
+  object-fit: cover;
+}
+
+.pk-ticks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pk-ticks li {
+  position: relative;
+  padding: 13px 16px 13px 50px;
+  border-radius: 18px;
+  background: var(--hm-page);
+  font-size: 0.98rem;
+  line-height: 1.4;
+  color: var(--hm-ink);
+  text-wrap: pretty;
+}
+
+.pk-ticks li::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--hm-red)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 12.5l3.2 3.2L17 9'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+.pk-door .pk-ticks li {
+  background: var(--hm-card);
+}
+
+@media (min-width: 900px) {
+  .pk-access .pk-ticks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .pk-door__grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-areas:
+      "pic head"
+      "pic list";
+    gap: 16px clamp(28px, 4.4vw, 64px);
+  }
+
+  .pk-door .lk-head {
+    grid-area: head;
+    align-self: end;
+  }
+
+  .pk-door__pic {
+    grid-area: pic;
+    align-self: center;
+  }
+
+  .pk-door .pk-ticks {
+    grid-area: list;
+    align-self: start;
+  }
+}
+
+/* The pick's three steps stay in one line down, joined by the line. */
+@media (min-width: 900px) {
+  .hm-pg .pk-pick__card.lk-steps__card .lk-steps__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(16px, 3vh, 26px);
+    padding: 20px 16px 20px 26px;
+  }
+
+  .hm-pg .pk-pick__card.lk-steps__card .lk-steps__list li:not(:last-child)::after {
+    display: block;
+    bottom: calc(2px - clamp(16px, 3vh, 26px));
+  }
+}

@@ -28,9 +28,8 @@ export const page: PageContent = {
         "Sixty minutes, one-on-one, working through every major muscle group from head to toe. Leave feeling open, aligned and completely reset.",
       note: "[Save up to $150 with a pack](#packs)",
       image: {
-        src: "/images/stretch/stretch-forward-fold.jpg",
-        alt: "StretchFLEX therapist guiding a client through a full-body assisted forward fold",
-        position: "55% 45%",
+        src: "/images/stretch/studio-side-lying-stretch.jpg",
+        alt: "StretchFLEX therapist guiding a client through an assisted side-lying stretch",
       },
     },
     {

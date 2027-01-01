@@ -28,9 +28,8 @@ export const page: PageContent = {
         "Forty-five minutes, one-on-one, combining deep assisted stretching with controlled movement. Enough time to work through several tight areas and leave moving the way you want to.",
       note: "[Save up to $80 with a pack](#packs)",
       image: {
-        src: "/images/stretch/stretch-hip-extension.jpg",
+        src: "/images/stretch/studio-hip-stretch.jpg",
         alt: "StretchFLEX therapist guiding a client through an assisted hip mobility stretch",
-        position: "50% 45%",
       },
     },
     {

@@ -28,6 +28,7 @@ export { photoFrame } from "@/lib/photo";
 import { photoFrame } from "@/lib/photo";
 import { SwipeDots } from "@/components/swipe-dots";
 import { ShowAll } from "@/components/show-all";
+import { HeroMore } from "@/components/hero-more";
 import { lookBlock } from "@/components/look-blocks";
 
 
@@ -103,9 +104,13 @@ function Hero({ block }: { block: HeroBlock }) {
   const crumbs = [{ label: "Home", href: "/" }, ...(block.crumbs ?? [])];
   // With a search heading, that is the H1 and the big title is a paragraph.
   const Title = block.heading ? "p" : "h1";
+  // A studio photo (navy backdrop) is shown whole, set into the navy panel like the home hero (look-blocks.css).
+  const studio = block.image?.src.includes("/stretch/studio-");
+  // A long introduction beside a portrait: phones show its first lines, with "Read more" (look-about.css).
+  const longBio = !!block.image?.portrait && list(block.intro).join(" ").length > 260;
   return (
     <section
-      className={`hero hero--page panel${block.image ? "" : " hero--solo"}${block.image?.portrait ? " hero--portrait" : ""}`}
+      className={`hero hero--page panel${block.image ? "" : " hero--solo"}${block.image?.portrait ? " hero--portrait" : ""}${studio ? " hero--studio" : ""}${longBio ? " hero--bio" : ""}`}
       // A long title is set smaller where the title is written on the photo (look-blocks.css).
       data-title={`${block.title} ${block.accent ?? ""}`.length > 30 ? "long" : undefined}
     >
@@ -145,6 +150,7 @@ function Hero({ block }: { block: HeroBlock }) {
             {rich(text)}
           </p>
         ))}
+        {longBio ? <HeroMore /> : null}
         <Actions actions={block.actions} className="hero__actions" />
         {block.note ? <p className="hero__note">{rich(block.note)}</p> : null}
         {block.trust?.length ? (

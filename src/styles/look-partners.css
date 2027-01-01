@@ -533,3 +533,243 @@
   font-size: clamp(0.66rem, 3.1vw, 0.8rem);
   letter-spacing: 0.05em;
 }
+
+/* ───────── Goodlife's hero with the studio photo (the home hero's look) ─────────
+   The same places as every studio hero (look-blocks.css): the two names where
+   the title goes, in the photo's empty top right; the line at the bottom left
+   with the buttons beside it. The offer stamp sits in the photo's empty top
+   left, clear of the people. */
+@media (min-width: 900px) {
+  /* The names, the line and the buttons each take their own place in the hero. */
+  .hm-pg .hero--page.hero--studio .glx-hero__block {
+    display: contents;
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-hero__kicker,
+  .hm-pg .hero--page.hero--studio .glx-lock {
+    grid-column: 1 / -1;
+    justify-self: end;
+    width: var(--tw);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-hero__kicker {
+    margin: clamp(6px, 1.2svh, 12px) 0 clamp(6px, 1.2svh, 12px);
+    font-size: clamp(2.1rem, min(3.9vw, 6.8svh), 4.2rem);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-lock {
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+    gap: clamp(14px, 1.8vw, 28px);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-lock__side {
+    gap: clamp(8px, 1.6svh, 16px);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-lock__verb {
+    font-size: clamp(2.1rem, min(3.8vw, 7.4svh), 4.2rem);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-lock__logo--goodlife {
+    width: clamp(128px, min(13vw, 24svh), 210px);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-lock__logo--stretchflex {
+    width: clamp(148px, min(15.4vw, 28svh), 248px);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-hero__intro {
+    font-size: clamp(0.95rem, min(1.28vw, 2.5svh), 1.2rem);
+    line-height: 1.4;
+  }
+
+  /* In the photo's empty top left, under the logo. */
+  .hm-pg .hero--page.hero--studio .glx-stamp {
+    top: clamp(40px, 8svh, 72px);
+    right: auto;
+    bottom: auto;
+    left: clamp(18px, 2.2vw, 34px);
+  }
+}
+
+@media (max-width: 899.98px) {
+  .hm-pg .hero--page.hero--studio.glx-hero {
+    height: auto;
+    min-height: min(calc(100svh - var(--bar-space) - 2 * var(--frame)), 820px);
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-hero__media {
+    min-height: 128px;
+  }
+
+  .hm-pg .hero--page.hero--studio .glx-stamp {
+    top: 10px;
+    right: 12px;
+    bottom: auto;
+    left: auto;
+  }
+}
+
+/* ───────── Sense's hero: its first look, with the therapist's whole head in view ─────────
+   (the user's word, 1 January 2027). The shading and the photo's strength stay
+   as they were at first. The photo used to start at the very top, so the menu
+   sat over the therapist's head: it now starts just under the menu and is one
+   size smaller, so the whole head shows and the flame stays where it was. */
+.hm-pg .hero--page.sn-hero .hero__media img {
+  opacity: 0.88;
+  filter: none;
+}
+
+/* Only the foot is shaded now: the menu sits on navy, not on the photo. */
+.hm-pg .hero--page.sn-hero .hero__media::after {
+  background: linear-gradient(180deg, rgb(6 49 78 / 0) 52%, rgb(6 49 78 / 0.86) 88%, var(--hm-ink) 100%);
+}
+
+.hm-pg .sn-hero .sn-hero__scene {
+  --off: calc(var(--header-h) - 8px);
+  /* As tall as the room under the menu, and never narrower than the box. */
+  --w: max(calc((100cqh - var(--off)) * 1.7505), 100cqw);
+  top: var(--off);
+  /* The flame where it was (58.5% across), without leaving either side bare. */
+  left: clamp(calc(100cqw - var(--w)), calc(50cqw - 0.585 * var(--w)), 0px);
+}
+
+/* The photo's top edge melts into the navy behind the menu. */
+.hm-pg .sn-hero .sn-hero__scene::after {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 5%;
+  background: linear-gradient(180deg, var(--hm-ink) 0%, rgb(6 49 78 / 0) 100%);
+}
+
+@media (min-width: 900px) {
+  .hm-pg .hero--page.sn-hero .hero__media::after {
+    background:
+      linear-gradient(90deg, var(--hm-ink) 0%, rgb(6 49 78 / 0.72) 20%, rgb(6 49 78 / 0) 52%),
+      linear-gradient(180deg, rgb(6 49 78 / 0) 62%, rgb(6 49 78 / 0.6) 100%);
+  }
+
+  /* The offer a little further right, clear of the therapist's arm. */
+  .hm-pg .sn-hero .glx-stamp {
+    right: clamp(10px, 1.2vw, 20px);
+  }
+}
+
+/* Phones: the photo under the menu, a little larger than the panel is wide (the therapist, the flame and the
+   guest all in view; only the far edges run off), and the words below it, a size smaller than on the other
+   heroes so the photo has the room. On a short screen the words cover only the deck at the photo's foot.
+   The offer and the place sit on the left, so nothing covers the therapist. */
+@media (max-width: 899.98px) {
+  .hm-pg .hero--page.sn-hero {
+    --off: calc(var(--header-h) - 8px);
+    --zoom: 1.16;
+    --pic: calc((100vw - 2 * var(--frame)) * var(--zoom) / 1.7505);
+    height: auto;
+    min-height: min(calc(100svh - var(--bar-space) - 2 * var(--frame)), 820px);
+  }
+
+  .hm-pg .hero--page.sn-hero .sn-hero__media {
+    flex: 1000 1 0;
+    min-height: calc(var(--off) + var(--pic) * 0.8);
+    max-height: calc(var(--off) + var(--pic) + 22px);
+    overflow: hidden;
+    aspect-ratio: auto;
+  }
+
+  .hm-pg .sn-hero .sn-hero__scene {
+    --w: calc(100cqw * var(--zoom));
+  }
+
+  .hm-pg .hero--page.sn-hero .hero__media::after {
+    background: linear-gradient(180deg, rgb(6 49 78 / 0) 68%, rgb(6 49 78 / 0.8) 91%, var(--hm-ink) 100%);
+  }
+
+  .hm-pg .hero--page.sn-hero .hero__card {
+    flex: 1 0 auto;
+    align-content: center;
+    gap: 8px;
+    margin-top: -30px;
+  }
+
+  /* The words, a size smaller. */
+  .hm-pg .hero--page.sn-hero .glx-hero__kicker {
+    font-size: clamp(1.75rem, 8vw, 2.7rem);
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-hero__block {
+    gap: 10px;
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-lock__side {
+    gap: 7px;
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-lock__verb {
+    font-size: min(9.8cqi, 3rem);
+  }
+
+  .hm-pg .hero--page.sn-hero .sn-lock__logo {
+    height: clamp(50px, 17cqi, 78px);
+  }
+
+  .hm-pg .hero--page.sn-hero .sn-lock__logo:not(.sn-lock__logo--sense) img {
+    width: min(37cqi, 190px);
+  }
+
+  .hm-pg .hero--page.sn-hero .sn-lock__place {
+    font-size: 0.76rem;
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-hero__intro {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+
+  .hm-pg .hero--page.sn-hero .btn {
+    min-height: 44px;
+  }
+
+  .hm-pg .sn-hero .glx-stamp {
+    top: calc(var(--header-h) + 2px);
+    right: auto;
+    left: 12px;
+    transform: rotate(-4deg);
+  }
+
+  .hm-pg .sn-hero .sn-hero__place {
+    top: calc(var(--header-h) + 86px);
+    left: 14px;
+  }
+
+  .hm-pg .sn-hero .sn-hero__cap {
+    right: 12px;
+    bottom: 26px;
+  }
+}
+
+/* A short phone screen: the words closer still. */
+@media (max-width: 899.98px) and (max-height: 720px) {
+  .hm-pg .hero--page.sn-hero .hero__card {
+    gap: 5px;
+    padding-bottom: 12px;
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-hero__block {
+    gap: 7px;
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-lock__side {
+    gap: 5px;
+  }
+
+  .hm-pg .hero--page.sn-hero .sn-lock__logo {
+    height: 48px;
+  }
+
+  .hm-pg .hero--page.sn-hero .glx-hero__intro {
+    font-size: 0.86rem;
+    line-height: 1.34;
+  }
+}

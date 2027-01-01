@@ -87,7 +87,7 @@ export default function HomePage() {
           <div className="hm-hero__media">
             <Image
               className="hm-hero__photo"
-              src={images.kneeStretch}
+              src={images.homeHero}
               alt="A StretchFLEX therapist guiding a client through an assisted stretch in the Perth CBD studio"
               priority
               placeholder="blur"

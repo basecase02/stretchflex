@@ -24,7 +24,7 @@ export const page: PageContent = {
         { label: "Assisted Stretching · from $89/week", href: "#assisted-stretching" },
         { label: "Performance & Recovery · from $250/week", href: "#performance-recovery", tone: "line" },
       ],
-      image: PHOTOS.shoulder,
+      image: { src: "/images/stretch/studio-side-lying-stretch.jpg", alt: PHOTOS.shoulder.alt },
     },
     {
       type: "node",

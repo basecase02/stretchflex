@@ -25,7 +25,7 @@ const GOODLIFE_LINE = "/images/partners/goodlife-health-clubs-line.svg";
 /** The first screen: both names, side by side, and a studio photo. */
 export function GoodlifeHero() {
   return (
-    <section className="hero hero--page panel glx-hero">
+    <section className="hero hero--page hero--studio panel glx-hero">
       <div className="hero__card glx-hero__card on-dark">
         <nav className="crumbs caps" aria-label="Breadcrumb">
           <ol>
@@ -79,11 +79,11 @@ export function GoodlifeHero() {
       <figure className="hero__media glx-hero__media">
         <Image
           className="hero__photo"
-          src="/images/stretch/assisted-hip-stretch-perth-cbd.jpg"
+          src="/images/stretch/studio-hip-stretch.jpg"
           alt="A StretchFLEX therapist guiding a client through an assisted hip stretch in the Perth CBD studio"
           fill
           priority
-          sizes="(min-width: 900px) 46vw, 100vw"
+          sizes="(min-width: 900px) 66vw, 100vw"
         />
         <a className="glx-stamp" href="#privileges">
           <span className="glx-stamp__in">

@@ -28,9 +28,8 @@ export const page: PageContent = {
         "Thirty minutes, one-on-one with a qualified therapist who does the work for you. Walk in tight. Walk out looser, lighter and moving freely.",
       note: "[Save up to $85 with a pack](#packs)",
       image: {
-        src: "/images/stretch/stretch-side-reach.jpg",
-        alt: "StretchFLEX therapist guiding a client through an assisted shoulder stretch",
-        position: "55% 50%",
+        src: "/images/stretch/studio-neck-release.jpg",
+        alt: "StretchFLEX therapist gently supporting a client's head during an assisted stretch",
       },
     },
     {

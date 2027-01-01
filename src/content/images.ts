@@ -7,8 +7,9 @@
 import team from "../../public/images/team/stretchflex-team-reception.jpg";
 import teamTall from "../../public/images/team/stretchflex-team-reception-tall.jpg";
 import kneeStretch from "../../public/images/stretch/stretch-quad-prone.jpg";
+import homeHero from "../../public/images/stretch/studio-neck-release.jpg";
 import legStretch from "../../public/images/stretch/stretch-neck-lying.jpg";
 import logo from "../../public/wp-content/uploads/2025/11/StretchFlex-logo.webp";
 import logoWhite from "../../public/wp-content/uploads/2026/01/StretchFlex-logo-copy.webp";
 
-export const images = { team, teamTall, kneeStretch, legStretch, logo, logoWhite };
+export const images = { team, teamTall, kneeStretch, homeHero, legStretch, logo, logoWhite };

@@ -345,6 +345,8 @@ export function BookingEmbed() {
     setPicked(null);
     setGone(null);
     setLastDay("");
+    // The next choice opens above the long session list: bring it into view.
+    toSteps();
   };
 
   const showAll = () => {

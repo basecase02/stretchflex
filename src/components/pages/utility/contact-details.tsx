@@ -1,6 +1,8 @@
+import Link from "next/link";
 import "@/styles/contact-form.css";
 import { ContactForm } from "@/components/contact-form";
 import { OpenStatus } from "@/components/open-status";
+import { PARKING_PATH } from "@/content/parking";
 import { CONTACT, EMAIL, HOURS, PHONE } from "@/content/site";
 
 /**
@@ -19,6 +21,9 @@ export function ContactDetails() {
               <h2 className="display">Visit</h2>
               <p>{CONTACT.address}</p>
               <p className="contact__aside">{CONTACT.directions}</p>
+              <p>
+                <Link href={PARKING_PATH}>Parking and directions</Link>
+              </p>
             </div>
             <div className="contact__block">
               <h2 className="display">Call</h2>

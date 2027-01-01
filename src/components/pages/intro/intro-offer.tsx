@@ -63,7 +63,7 @@ export function IntroOffer() {
             </ul>
           </div>
           <div className="io-ph io-hero__photo">
-            <Photo src="/images/intro/hip.jpg" alt="StretchFLEX therapist guiding a client through an assisted leg stretch" sizes="(min-width: 860px) 54vw, 100vw" priority />
+            <Photo src="/images/stretch/studio-hip-stretch.jpg" alt="StretchFLEX therapist guiding a client through an assisted leg stretch" sizes="(min-width: 900px) 66vw, 100vw" priority />
             <div className="io-badge" aria-hidden="true">
               <small>First visit</small>
               <b>$45</b>
