@@ -54,8 +54,8 @@ export const TABS = { contact: "To contact", contacted: "Contacted", later: "Boo
 export type Tab = keyof typeof TABS;
 export const SORTS = { last: "Last seen", name: "Name", email: "Contact", booking: "Booking", step: "Left at" } as const;
 export type Sort = keyof typeof SORTS;
-/** The page shown: the unfinished bookings, the bookings clients made, or where visitors came from. */
-export const VIEWS = { unfinished: "Unfinished", bookings: "Bookings", sources: "Sources" } as const;
+/** The page shown: the unfinished bookings, the bookings clients made, where visitors came from, or the booking emails (./emails-view.ts). */
+export const VIEWS = { unfinished: "Unfinished", bookings: "Bookings", sources: "Sources", emails: "Emails" } as const;
 export type View = keyof typeof VIEWS;
 /** Whose bookings the Bookings page shows. */
 export const WHO = { online: "Booked online", studio: "Booked by the studio", all: "All bookings" } as const;
@@ -66,11 +66,16 @@ export type Pay = keyof typeof PAY;
 /** Bookings that still stand, or the cancelled ones, to filter the Bookings page by ("" for both). */
 export const STATE = { kept: "Still booked", off: "Cancelled" } as const;
 export type State = keyof typeof STATE;
+/** The Emails page's tabs, and whose emails it shows. */
+export const MAIL = { bad: "Not delivered", ok: "Delivered", wait: "Waiting", all: "All" } as const;
+export type MailTab = keyof typeof MAIL;
+export const MAIL_TO = { client: "To clients", studio: "To the studio", all: "To everyone" } as const;
+export type MailTo = keyof typeof MAIL_TO;
 /**
  * `tag`: only visits or bookings that came by links with this tag (?source=…, src/lib/source-tag.ts);
  * NO_TAG for those without one; "" for all.
  */
-export type Ask = { view: View; days: number; tab: Tab; step: number; session: string; q: string; sort: Sort; dir: "up" | "down"; who: Who; tag: string; pay: Pay | ""; state: State | "" };
+export type Ask = { view: View; days: number; tab: Tab; step: number; session: string; q: string; sort: Sort; dir: "up" | "down"; who: Who; tag: string; pay: Pay | ""; state: State | ""; mail: MailTab; to: MailTo; kind: string };
 export const NO_TAG = "-";
 /** Whether a visit or booking came by links with the tag asked for. */
 export const tagMatches = (source: string | undefined, tag: string) => !tag || (tag === NO_TAG ? !source : source === tag);
@@ -86,6 +91,9 @@ export function readAsk(q: URLSearchParams): Ask {
     who: (Object.keys(WHO) as Who[]).find((w) => w === q.get("who")) ?? "online",
     pay: (Object.keys(PAY) as Pay[]).find((p) => p === q.get("pay")) ?? "",
     state: (Object.keys(STATE) as State[]).find((s) => s === q.get("state")) ?? "",
+    mail: (Object.keys(MAIL) as MailTab[]).find((m) => m === q.get("mail")) ?? "bad",
+    to: (Object.keys(MAIL_TO) as MailTo[]).find((t) => t === q.get("to")) ?? "client",
+    kind: /^[a-z-]{1,20}$/.test(q.get("kind") ?? "") ? q.get("kind")! : "",
     days: DAYS.find((d) => d === Number(q.get("days"))) ?? 30,
     tab: (Object.keys(TABS) as Tab[]).find((t) => t === q.get("tab")) ?? "contact",
     step: STEPS.find((s) => s.step === Number(q.get("step")))?.step ?? 0,
@@ -100,6 +108,13 @@ export function linkTo(a: Ask, change: Partial<Ask> = {}) {
   const v = { ...a, ...change };
   const q = new URLSearchParams(v.view === "unfinished" ? { days: String(v.days) } : { view: v.view, days: String(v.days) });
   if (v.view === "sources") return `?${q}`;
+  if (v.view === "emails") {
+    if (v.mail !== "bad") q.set("mail", v.mail);
+    if (v.to !== "client") q.set("to", v.to);
+    if (v.kind) q.set("kind", v.kind);
+    if (v.q) q.set("q", v.q);
+    return `?${q}`;
+  }
   if (v.view === "bookings") {
     if (v.who !== "online") q.set("who", v.who);
     if (v.tag) q.set("tag", v.tag);
@@ -123,7 +138,7 @@ export const isEmail = (email = "") => EMAIL.test(email);
 export const digits = (phone = "") => phone.replace(/\D/g, "").replace(/^(0011)?61/, "0");
 const canReach = (r: Unfinished) => isEmail(r.email) || digits(r.phone).length >= 8;
 type Reach = { email?: string; phone?: string };
-const samePerson = (a: Reach, b: Reach) =>
+export const samePerson = (a: Reach, b: Reach) =>
   Boolean((a.email && a.email.toLowerCase() === b.email?.toLowerCase()) || (digits(a.phone).length >= 8 && digits(a.phone) === digits(b.phone)));
 
 /** A booking in Acuity, however it was made (online, by phone, by the studio), as its list of bookings gives it. */
@@ -196,6 +211,16 @@ export function studioReport(all: Unfinished[], now: number, days: number, appoi
   };
 }
 export type Report = ReturnType<typeof studioReport>;
+
+/** The studio is emailed about people who left within this (./unfinished-alert.ts): a first run never emails about everyone in the list. */
+const ALERT_WITHIN = 864e5;
+/** Those to email about now: to contact, left within the last day, and not emailed about within a day before this visit. */
+export function toAlert(people: Person[], all: Unfinished[], now: number): Person[] {
+  const told = all.filter((r) => r.alerted);
+  return people.filter(
+    (p) => p.tab === "contact" && !p.alerted && now - Date.parse(p.updatedAt) <= ALERT_WITHIN && !told.some((r) => samePerson(r, p) && Date.parse(r.alerted!) >= Date.parse(p.updatedAt) - ALERT_WITHIN),
+  );
+}
 
 /* ───────────────────────────── bookings ───────────────────────────── */
 
@@ -350,7 +375,7 @@ export const perth = (iso: string | number, options: Intl.DateTimeFormatOptions 
 };
 
 /** Text a spreadsheet would run as a formula is kept as text (a phone number like +61 4… is fine). */
-const cell = (v: string | number) => {
+export const cell = (v: string | number) => {
   const s = String(v);
   return `"${(/^[=+\-@\t]/.test(s) && !/^\+[\d ]+$/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
 };

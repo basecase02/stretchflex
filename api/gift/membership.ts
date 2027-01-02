@@ -216,9 +216,14 @@ export const memberRows = (m: Member, code = ""): [string, string][] => {
   return code ? [...rows, ["Code", code]] : rows;
 };
 
-export async function tellStudio(subject: string, body: Omit<Letter, "for">, replyTo?: string) {
+/** Who hears about someone to contact: ALERT_TO (comma-separated), else the studio as for everything. */
+export const alertTo = () => {
+  const list = inboxes(process.env.ALERT_TO);
+  return list.length ? list : undefined;
+};
+export async function tellStudio(subject: string, body: Omit<Letter, "for">, replyTo?: string, to?: string[]) {
   const { html, text: plain } = letter({ ...body, for: "studio" });
-  await sendMail({ to: studioTo(), bcc: copyTo(), subject, html, text: plain, replyTo: replyTo && EMAIL.test(replyTo) ? replyTo : undefined });
+  await sendMail({ to: to ?? studioTo(), bcc: copyTo(), subject, html, text: plain, replyTo: replyTo && EMAIL.test(replyTo) ? replyTo : undefined });
 }
 
 /** An email to a member. `copy: false` for a sign-in code, which goes to nobody but them. */
@@ -1826,6 +1831,7 @@ export async function alertJoins(now = Date.now(), withTests = false): Promise<{
           after: ["You get this once for each visit, 30 minutes after they stop. When you’ve spoken to them, mark them as contacted on your Members page."],
         },
         p.email,
+        alertTo(),
       );
       told++;
     } catch (e) {

@@ -103,9 +103,18 @@ th a{display:inline-flex;align-items:center;gap:5px;min-height:32px;color:inheri
 @media(max-width:1040px){.leads thead{display:none}.leads,.leads tbody,.leads tr,.leads td{display:block}.leads tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.leads tbody tr:hover{background:none}.leads td{padding:0;border:0}.leads td+td{margin-top:10px;padding-left:48px}.leads .seen{display:none}.leads .ago{display:block}.acts{justify-content:flex-start}}
 @media(min-width:1041px){.leads{table-layout:fixed}.leads th:nth-child(1){width:17%}.leads th:nth-child(2){width:25%}.leads th:nth-child(3){width:14%}.leads th:nth-child(4){width:15%}.leads th:nth-child(5){width:9%}}
 @media(max-width:1040px){.roster thead{display:none}.roster,.roster tbody,.roster tr,.roster td{display:block}.roster tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.roster tbody tr[hidden]{display:none}.roster tbody tr:hover{background:none}.roster td{padding:0;border:0}.roster td+td{margin-top:8px;padding-left:48px}}
-@media(max-width:560px){.views{width:auto}.views a{flex:1;justify-content:center;padding:0 8px}}
-@media(max-width:420px){.views a{padding:0 6px;font-size:.9rem}}
-@media(max-width:352px){.views{gap:2px}.views a{padding:0 3px;font-size:.8125rem}}
+.mails td{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule);vertical-align:top}.mails tbody tr{transition:background .18s}.mails tbody tr:hover{background:var(--tint)}.mails td:last-child,.mails th:last-child{padding-right:0;text-align:right}.mails .btn{min-height:40px}.mails .why{display:block;max-width:44ch}.mails .line{min-height:28px;overflow-wrap:anywhere}
+.tag.bad{background:#fdeeed;color:var(--red-ink)}.tag.ok{background:#e4f4ea;color:#14552f}.tag.wait{background:#fff4e0;color:#6b4300}
+.back{margin:-6px 0 10px}.back a{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;text-decoration:none}.back .i{width:18px;height:18px;transform:rotate(90deg)}.one-mail{grid-template-columns:1fr 1fr}.reason{margin-top:14px;padding:13px 16px;border-radius:14px;background:#fdeeed;color:#8c1d12}.reason b{display:block;font-size:.875rem}
+.log{display:grid;gap:16px;margin:18px 0;padding:0;list-style:none}.log li{position:relative;padding-left:26px}.log li::before{content:"";position:absolute;left:0;top:6px;width:12px;height:12px;border-radius:50%;background:var(--blue)}.log li+li::after{content:"";position:absolute;left:5px;bottom:calc(100% - 2px);width:2px;height:12px;background:var(--rule)}.log .bad::before{background:var(--red)}.log b,.log span{display:block;overflow-wrap:anywhere}.log code{display:block;margin-top:6px;padding:8px 10px;border-radius:8px;background:var(--ground);font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;padding-top:16px;border-top:1px solid var(--rule)}.facts dt{color:var(--soft)}.facts dd{margin:0;overflow-wrap:anywhere}.ways{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.again{display:grid;gap:16px;margin-top:16px}.again label{display:grid;gap:6px;font-weight:600}.again em{font-style:normal;font-weight:400}.again input,.again textarea{font-weight:400}.again .btn{justify-self:start}.more{margin:10px 0 0;padding:0;list-style:none}.more a{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--rule);color:inherit;text-decoration:none}.more li:last-child a{border:0}.more a:hover b{color:var(--blue-deep)}.more span span{display:block;overflow-wrap:anywhere}.words{margin-top:8px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+textarea{width:100%;padding:12px 14px;border:1.5px solid #8fa9bb;border-radius:12px;background:#fff;color:var(--navy);font:inherit;resize:vertical}textarea:hover{border-color:var(--blue)}textarea:focus{outline:3px solid var(--sky);border-color:var(--blue)}textarea::placeholder{color:#5b7585}
+@media(max-width:1040px){.one-mail{grid-template-columns:1fr}.mails thead{display:none}.mails,.mails tbody,.mails tr,.mails td{display:block}.mails tbody tr{padding:16px 0;border-bottom:1px solid var(--rule)}.mails tbody tr[hidden]{display:none}.mails tbody tr:hover{background:none}.mails td{padding:0;border:0}.mails td+td{margin-top:8px;padding-left:48px}.mails td:last-child{text-align:left}}
+@media(min-width:1041px){.mails{table-layout:fixed}.mails th:nth-child(1){width:27%}.mails th:nth-child(2){width:22%}.mails th:nth-child(4){width:12%}.mails th:nth-child(5){width:14%}}
+@media(max-width:560px){.again .btn{width:100%;justify-self:stretch}.views{width:auto}.views a{flex:1;justify-content:center;padding:0 8px}}
+@media(max-width:480px){.views{gap:2px}.views a{padding:0 5px;font-size:.8125rem}}
+@media(max-width:352px){.views{gap:0}.views a{padding:0 2px;font-size:.75rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}`;
 
 /** Runs on both pages. Keeps the address, the download and the forms in step with what is shown. */
@@ -165,6 +174,25 @@ if(bk){
  $$("[data-clear]").forEach(l=>l.onclick=e=>{e.preventDefault();q.value="";a={...a,q:"",tag:"",pay:"",state:""};draw()});
  draw();
 }
+const ml=$(".mails");
+if(ml){
+ const rows=$$("tbody tr",ml),q=$("#q"),kind=$("#kind"),to=$("#to");let a=JSON.parse(ml.dataset.ask);
+ const url=()=>{const p=new URLSearchParams({view:"emails",days:a.days});if(a.mail!=="bad")p.set("mail",a.mail);if(a.to!=="client")p.set("to",a.to);if(a.kind)p.set("kind",a.kind);if(a.q)p.set("q",a.q);return "?"+p};
+ const draw=()=>{
+  const words=a.q.toLowerCase().split(/\\s+/),f=!!(a.q||a.kind),n={bad:0,ok:0,wait:0,all:0};
+  for(const r of rows){const d=r.dataset,ok=(a.to==="all"||d.to===a.to)&&(!a.kind||d.kind===a.kind)&&words.every(w=>d.find.includes(w));if(ok){n[d.group]++;n.all++}r.hidden=!ok||a.mail!=="all"&&d.group!==a.mail}
+  const shown=n[a.mail];ml.hidden=!shown;$("#none").hidden=!!shown;$$("[data-why]",$("#none")).forEach(e=>e.hidden=e.dataset.why!==(f?"filter":a.mail));$("#clear").hidden=!f;$("#wipe").hidden=!a.q;$("#count").textContent=shown+(shown===1?" email":" emails");kind.value=a.kind;to.value=a.to;$("input[name=mail]").value=a.mail;
+  $$("[data-mail-link]").forEach(l=>{const t=l.dataset.mailLink;t===a.mail?l.setAttribute("aria-current","true"):l.removeAttribute("aria-current");$("span",l).textContent=n[t]});
+  const u=url();history.replaceState(null,"",u);$$("[data-sheet]").forEach(l=>l.href="${PATH}/download"+u);$$(".seg a").forEach(l=>{const p=new URLSearchParams(u.slice(1));p.set("days",l.dataset.days);l.href="?"+p})};
+ const set=c=>{a={...a,...c};draw()};
+ q.addEventListener("input",()=>set({q:q.value.trim()}));q.form.addEventListener("submit",e=>e.preventDefault());$("#wipe").onclick=()=>{q.value="";set({q:""});q.focus()};
+ kind.onchange=()=>set({kind:kind.value});to.onchange=()=>set({to:to.value});
+ $$("[data-mail-link]").forEach(l=>l.onclick=e=>{e.preventDefault();set({mail:l.dataset.mailLink})});
+ $$("[data-clear]").forEach(l=>l.onclick=e=>{e.preventDefault();q.value="";set({q:"",kind:""})});
+ draw();
+}
+// An email just sent: look again until the mail company has answered, unless something is being typed.
+if($("[data-wait]")){const box=$$(".again input,.again textarea"),was=box.map(b=>b.value);setInterval(()=>{if(!document.hidden&&box.every((b,i)=>b.value===was[i]&&b!==document.activeElement))location.reload()},5000)}
 $$(".fold").forEach(b=>{const rows=$$("tr.sub").filter(r=>r.dataset.of===b.dataset.fold),set=on=>{b.setAttribute("aria-expanded",on);rows.forEach(r=>r.hidden=!on)};b.onclick=()=>set(b.getAttribute("aria-expanded")!=="true");set(false)});
 const mk=$(".maker");
 if(mk){
@@ -221,23 +249,23 @@ export const enterPage = (o: { title: string; lead: string; action: string; fiel
 /* ───────────────────────────── the page ───────────────────────────── */
 
 const percent = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
-const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
-const ago = (iso: string, now: number) => {
+export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+export const ago = (iso: string, now: number) => {
   const minutes = Math.max(1, Math.round((now - Date.parse(iso)) / 60_000));
   const [n, unit] = minutes < 60 ? [minutes, "minute"] : minutes < 1440 ? [Math.round(minutes / 60), "hour"] : [Math.round(minutes / 1440), "day"];
   return `${count(n, unit)} ago`;
 };
-const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
-const current = (on: boolean) => (on ? ' aria-current="true"' : "");
+export const initials = (name: string) => name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
+export const current = (on: boolean) => (on ? ' aria-current="true"' : "");
 
-const topBar = (email: string, sheet: string) =>
+export const topBar = (email: string, sheet: string) =>
   `<header class="top"><div>${LOGO}<details class="me"><summary><span class="face" aria-hidden="true">S</span><b>Studio</b>${icon("down")}<span class="sr">Account menu</span></summary><div class="menu"><p><span class="soft small">Signed in as</span><br><b>${esc(email)}</b></p>${sheet ? `<a data-sheet href="${PATH}/download${sheet}">${icon("download")}Download spreadsheet</a>` : ""}<a href="${PATH}/forgot">${icon("key")}Change password</a><form method="post" action="${PATH}/signout"><button>${icon("out")}Sign out</button></form></div></details></div></header>`;
 /** Unfinished bookings, or the bookings made. Each starts afresh: no search carried across. */
-const views = (a: Ask) =>
-  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online", tag: "", pay: "", state: "" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}${MEMBERS_LINK}</nav>`;
+export const views = (a: Ask) =>
+  `<nav class="views" aria-label="Pages">${(Object.keys(VIEWS) as View[]).map((v) => `<a href="${linkTo(a, { view: v, q: "", tab: "contact", step: 0, session: "", sort: "last", dir: "down", who: "online", tag: "", pay: "", state: "", mail: "bad", to: "client", kind: "" })}"${current(v === a.view)}>${VIEWS[v]}</a>`).join("")}${MEMBERS_LINK}</nav>`;
 /** The Members page (./members-view.ts) is the switch's third page. It has its own address, so it is a plain link here. */
 const MEMBERS_LINK = `<a href="${PATH}/members">Members</a>`;
-const dates = (a: Ask) =>
+export const dates = (a: Ask) =>
   `<nav class="seg" aria-label="Dates">${DAYS.map((d) => `<a data-days="${d}" href="${linkTo(a, { days: d })}"${current(d === a.days)}>${d === 365 ? "1 year" : `${d} days`}</a>`).join("")}</nav>`;
 
 /** The tag of the link someone came in by, as a label (and the campaign, if any). */
@@ -308,7 +336,7 @@ const payment = (b: Booking) => {
   return how === "unpaid" ? `Not paid yet, $${price.toLocaleString("en-AU")}` : "Free";
 };
 /** One of the Bookings page's filters: a list to pick from, the first choice meaning all of them. */
-const choose = (id: string, label: string, all: string, options: [string, string][], value: string) =>
+export const choose = (id: string, label: string, all: string, options: [string, string][], value: string) =>
   `<div class="pick"><label class="sr" for="${id}">${label}</label><select id="${id}" name="${id}"><option value="">${all}</option>${options.map(([v, t]) => `<option value="${v}"${v === value ? " selected" : ""}>${t}</option>`).join("")}</select>${icon("down")}</div>`;
 
 function bookingRow(b: Booking, a: Ask, now: number) {

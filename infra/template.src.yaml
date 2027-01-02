@@ -569,6 +569,20 @@ __EDGE_CODE__
               - Effect: Allow
                 Action: [ses:SendEmail, ses:SendRawEmail]
                 Resource: !Sub arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/*
+              - !If
+                - SquareMembers
+                - Effect: Allow   # the booking emails' log, read only, for the studio's Emails page
+                  Action: [dynamodb:GetItem, dynamodb:Query]
+                  Resource:
+                    - !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/raymancini-stretchflex-test-notify
+                    - !Sub arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/raymancini-stretchflex-test-notify/index/byTime
+                - !Ref AWS::NoValue
+              - !If
+                - SquareMembers
+                - Effect: Allow   # "send again" on that page: the booking email system sends it
+                  Action: lambda:InvokeFunction
+                  Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:raymancini-stretchflex-test-notify
+                - !Ref AWS::NoValue
 
   GiftSchedulerRole:
     Type: AWS::IAM::Role
@@ -613,6 +627,11 @@ __EDGE_CODE__
           STUDIO_EMAIL: !Ref ContactEmail
           STUDIO_TO: !Ref StudioTo
           COPY_TO: !Ref CopyTo
+          # Who is emailed when someone shows under "To contact" on the studio's page (api/gift/unfinished-alert.ts, alertJoins).
+          ALERT_TO: !If [SquareMembers, !Sub "${ContactEmail},info@basecasetech.com.au", ""]
+          # The booking emails' log and sender (infra/notify.yaml, live in the stack named test-notify), for the studio's Emails page.
+          NOTIFY_TABLE: !If [SquareMembers, raymancini-stretchflex-test-notify, ""]
+          NOTIFY_FUNCTION: !If [SquareMembers, raymancini-stretchflex-test-notify, ""]
           SQUARE_TOKEN_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/square-token", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
           ACUITY_USER_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-user", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]
           ACUITY_KEY_PARAM: !Sub ["/raymancini/${Keys}/stretchflex/acuity-key", { Keys: !If [HasKeysEnv, !Ref KeysEnv, !Ref Env] }]

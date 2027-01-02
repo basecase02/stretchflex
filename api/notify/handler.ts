@@ -14,7 +14,7 @@
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { SESv2Client, SendEmailCommand } from "@aws-sdk/client-sesv2";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { daily, emailLog, followUp, processAppointment, unsubscribe, reconcile, seed, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
+import { daily, emailLog, followUp, processAppointment, unsubscribe, reconcile, seed, resend, selftest, sesEvent, webhook, webhookHealth, type Config, type Deps } from "./notify";
 import { testMark, unsubscribePage } from "./emails";
 import { LOGO_PNG } from "./logo";
 import { dynamoStore } from "./store";
@@ -116,7 +116,7 @@ export const deps = (): Deps => ({
 
 type HttpEvent = { requestContext?: { http?: { method?: string; path?: string } }; rawPath?: string; rawQueryString?: string; headers?: Record<string, string | undefined>; body?: string; isBase64Encoded?: boolean };
 type SnsEvent = { Records: { Sns?: { Message?: string } }[] };
-type Action = { action: string; id?: string | number; key?: string; at?: number };
+type Action = { action: string; id?: string | number; key?: string; at?: number; sk?: string; to?: string[]; note?: string; by?: string };
 
 export async function handler(event: HttpEvent | SnsEvent | Action) {
   const d = deps();
@@ -179,6 +179,10 @@ export async function handler(event: HttpEvent | SnsEvent | Action) {
     case "log":
       if (!/^(appt|order|daily|selftest)#[\w:.-]+$/.test(String(a.key ?? ""))) throw new Error("log needs a key");
       return emailLog(d, String(a.key));
+    // From the studio's Emails page (api/gift/emails-page.ts): send one from the log again.
+    case "resend":
+      if (!/^(appt|order|tomorrow)#[\w:.-]+$/.test(String(a.key ?? "")) || !String(a.sk ?? "").startsWith("email#") || !Array.isArray(a.to)) throw new Error("resend needs a key, an email and an address");
+      return resend(d, String(a.key), String(a.sk), a.to.map(String), String(a.note ?? ""), String(a.by ?? ""));
     case "booking":
       if (!/^\d{1,12}$/.test(String(a.id ?? ""))) throw new Error("booking needs an id");
       return processAppointment(d, String(a.id), "check");

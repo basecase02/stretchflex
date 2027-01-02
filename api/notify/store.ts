@@ -132,7 +132,7 @@ export function dynamoStore(table: string, client = DynamoDBDocumentClient.from(
       );
     },
 
-    async delivery(messageId, recipient, status, nowIso) {
+    async delivery(messageId, recipient, status, nowIso, reason) {
       const m = await get(`msg#${messageId}`, "msg");
       if (!m) return null;
       const e = (await get(m.epk, m.esk)) as EmailItem | undefined;
@@ -148,9 +148,9 @@ export function dynamoStore(table: string, client = DynamoDBDocumentClient.from(
         new UpdateCommand({
           TableName: table,
           Key: { pk: m.epk, sk: m.esk },
-          UpdateExpression: `SET #del.#r = :s, #last = :now${own ? ", #st = :own" : ""}`,
-          ExpressionAttributeNames: { "#del": "delivery", "#r": addr, "#last": "deliveryAt", ...(own ? { "#st": "status" } : {}) },
-          ExpressionAttributeValues: { ":s": status, ":now": nowIso, ...(own ? { ":own": own } : {}) },
+          UpdateExpression: `SET #del.#r = :s, #last = :now, #log = list_append(if_not_exists(#log, :none), :line)${own ? ", #st = :own" : ""}`,
+          ExpressionAttributeNames: { "#del": "delivery", "#r": addr, "#last": "deliveryAt", "#log": "log", ...(own ? { "#st": "status" } : {}) },
+          ExpressionAttributeValues: { ":s": status, ":now": nowIso, ":none": [], ":line": [{ at: nowIso, to: addr, status, reason }], ...(own ? { ":own": own } : {}) },
         }),
       );
       return e;

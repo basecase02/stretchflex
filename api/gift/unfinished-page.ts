@@ -8,6 +8,7 @@
 //   GET  /api/gift/unfinished/download    the people as shown, as a spreadsheet (CSV); with ?view=sources, the Sources table
 //   GET  /api/gift/unfinished/members     the members, and visits to the Join page (./members-view.ts)
 //   POST /api/gift/unfinished/members/lead  someone who didn't finish joining: contacted, put back, or deleted
+//   GET  /api/gift/unfinished?view=emails    the booking emails, delivered or not and why; /email one of them; POST /email/resend (./emails-view.ts)
 //   POST /api/gift/unfinished/contacted   ticks someone off, or puts them back
 //   GET  /api/gift/unfinished/forgot      …and POST signin, choose, forgot, reset, signout
 //   GET  /api/gift/unfinished/font-400, font-600
@@ -19,10 +20,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import albert400 from "../../infra/gift-assets/albert-400.ttf";
 import albert600 from "../../infra/gift-assets/albert-600.ttf";
-import { acuity, allArrivals, allUnfinished, getUnfinished, madeKnown, saveUnfinished } from "./services";
+import { acuity, allArrivals, allUnfinished, getUnfinished, madeKnown, saveUnfinished, type Unfinished } from "./services";
 import { choosePassword, resetPassword, sendCode, signIn, type SignIn } from "./studio-signin";
 import { bookingList, linkTo, readAsk, sourceReport, sourcesSheet, spreadsheet, studioReport, type Appointment, type MadeBy } from "./unfinished-report";
 import { bookingsPage, dashboard, document, enterPage, field, hidden, note, PATH, sourcesPage } from "./unfinished-view";
+import { mailAndOthers, mailsConnected, mailsSince, sendAgain } from "./emails-log";
+import { mailId, mailRows, mailsSheet, readMailId } from "./emails-report";
+import { emailPage, emailsPage, goodAddresses } from "./emails-view";
 import { inTab, leadsSheet, membersPage, membersQuery, membersSheet, readDays, readLead, readTab } from "./members-view";
 import { contactedLead, joinReport, joinSources, memberSessions, removeLead, studioMembers } from "./membership";
 
@@ -156,6 +160,27 @@ async function madeBy(list: Appointment[], since: number): Promise<MadeBy> {
   return made;
 }
 
+/** Everyone whose visit ended lately, as the page lists them, for the studio's alert (./unfinished-alert.ts); null if Acuity can't be reached. */
+export async function recentPeople(all: Unfinished[], now: number, days: number) {
+  const booked = await appointments(days);
+  return booked && studioReport(all, now, days, booked, await madeBy(booked, now - days * 864e5)).people;
+}
+
+/* ───────────────────────────── one email ───────────────────────────── */
+
+const SITE = () => (process.env.SITE_ORIGIN ?? "https://stretchflex.au").replace(/\/+$/, "");
+async function oneEmail(id: string, email: string, query: URLSearchParams, o: { error?: string; typed?: { to: string; note: string } } = {}) {
+  const at = mailsConnected() ? readMailId(id) : null;
+  const found = at && (await mailAndOthers(at));
+  if (!found) return go("?view=emails");
+  const booking = at.pk.startsWith("appt#") ? ((await acuity(`appointments/${at.pk.slice(5)}`).catch(() => null)) as Appointment | null) : null;
+  // Opened by its own link, so a test's email shows too.
+  const rows = mailRows([...found.others, found.mail].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), booking ? [booking] : [], true);
+  const mail = rows.find((m) => m.sk === at.sk);
+  if (!mail) return go("?view=emails");
+  return html(emailPage({ mail, others: rows.filter((m) => m !== mail).reverse() }, readAsk(query), { email, now: Date.now(), site: SITE(), sent: query.has("sent"), error: o.error ?? "", typed: o.typed }), "Email");
+}
+
 /* ───────────────────────────── routes ───────────────────────────── */
 
 /** Everything under /api/gift/unfinished; null if there is no such page. */
@@ -194,9 +219,22 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
         body: membersSheet(all, tab, sessions),
       };
     }
+    if (path === "/email") return me ? oneEmail(query.get("id") ?? "", me.email, query) : go();
     if (path !== "" && path !== "/download") return null;
     if (!me) return path ? go() : signInForm("", query.has("out") ? note("You’re signed out.", "good") : "");
     const ask = readAsk(query), now = Date.now();
+    if (ask.view === "emails") {
+      const connected = mailsConnected();
+      const [mails, booked] = await Promise.all([connected ? mailsSince(now - ask.days * 864e5, now) : [], appointments(ask.days)]);
+      const rows = mailRows(mails, booked ?? []);
+      if (path === "") return html(emailsPage(rows, ask, { email: me.email, now, acuityDown: !booked, connected }), "Emails");
+      const day = new Date(now).toLocaleDateString("en-CA", { timeZone: "Australia/Perth" });
+      return {
+        statusCode: 200,
+        headers: { ...HEADERS, "content-type": "text/csv; charset=utf-8", "content-disposition": `attachment; filename="stretchflex-emails-${day}.csv"` },
+        body: mailsSheet(rows, ask),
+      };
+    }
     const [all, booked] = await Promise.all([allUnfinished(), appointments(ask.days)]);
     const made = await madeBy(booked ?? [], now - ask.days * 864e5);
     if (path === "" && ask.view === "bookings")
@@ -256,6 +294,21 @@ export async function unfinishedRoute(method: string, path: string, { query, raw
     const remove = Boolean(body.get("remove"));
     const ok = remove ? await removeLead(id) : await contactedLead(id, Boolean(body.get("undo")));
     return go(`/members${membersQuery(readTab(back), readDays(back), readLead(back))}${ok ? (remove ? "&gone=1" : `&done=${encodeURIComponent(id)}`) : ""}#joining`);
+  }
+  if (path === "/email/resend") {
+    if (!me) return go();
+    const id = body.get("id") ?? "", typed = { to: (body.get("to") ?? "").slice(0, 400), note: (body.get("note") ?? "").slice(0, 500) };
+    const at = mailsConnected() ? readMailId(id) : null, to = goodAddresses(typed.to);
+    if (!at) return go("?view=emails");
+    if (!to) return oneEmail(id, me.email, query, { error: "address", typed });
+    try {
+      const r = await sendAgain(at, to, typed.note, me.email);
+      if (r.ok && r.sk) return go(`/email?id=${mailId({ pk: at.pk, sk: r.sk })}&sent=1`);
+      return oneEmail(id, me.email, query, { error: r.error ?? "down", typed });
+    } catch (e) {
+      console.error("emails, send again", e);
+      return oneEmail(id, me.email, query, { error: "down", typed });
+    }
   }
   if (path === "/contacted") {
     if (!me) return go();

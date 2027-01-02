@@ -34,6 +34,11 @@ export type EmailItem = {
   messageId?: string;
   lastError?: string;
   delivery?: Record<string, string>;
+  /** Every report about it, in order, with the reason when it didn't arrive (the studio's Emails page shows it). */
+  log?: { at: string; to: string; status: string; reason?: string }[];
+  /** Sent again from the studio's Emails page: the sk of the email it repeats, and who sent it. */
+  again?: string;
+  by?: string;
 };
 
 export interface Store {
@@ -49,7 +54,7 @@ export interface Store {
   sent(pk: string, sk: string, messageId: string, nowIso: string): Promise<void>;
   failed(pk: string, sk: string, error: string, nowIso: string, giveUp: boolean): Promise<void>;
   /** Records what SES said about one recipient; returns the email it was about. */
-  delivery(messageId: string, recipient: string, status: string, nowIso: string): Promise<EmailItem | null>;
+  delivery(messageId: string, recipient: string, status: string, nowIso: string, reason?: string): Promise<EmailItem | null>;
   open(): Promise<EmailItem[]>;
   since(iso: string): Promise<EmailItem[]>;
   addEvent(day: string, id: string, at: string, line: string): Promise<void>;
@@ -548,13 +553,13 @@ export async function sesEvent(d: Deps, message: any) {
     let real = false;
     for (const r of list ?? []) {
       const addr = typeof r === "string" ? r : String(r.emailAddress ?? "");
-      const e = await d.store.delivery(id, addr, status, now);
+      // Why, in the words of SES and the client's mail provider, with any address in them shortened.
+      const reason = [why, ...(typeof r === "string" ? [] : [r.status, r.diagnosticCode])].filter(Boolean).join(" | ").replace(/\s+/g, " ").replace(/([^\s<>"'@])[^\s<>"'@]*(@[^\s<>"'@]+)/g, "$1…$2").slice(0, 600);
+      const e = await d.store.delivery(id, addr, status, now, reason || undefined);
       if (!e && young) throw new Error(`SES message ${id} not recorded yet`);
       if (e?.kind !== "selftest") real = true;
       const line = ["email not delivered", status, e?.pk ?? "?", e?.sk ?? "?", e?.audience ?? "?", addr.replace(/^(.).*(@.*)$/, "$1…$2")];
-      // Why, in the words of SES and the client's mail provider, with any address in them shortened.
-      const reason = [why, ...(typeof r === "string" ? [] : [r.status, r.diagnosticCode])].filter(Boolean).join(" | ");
-      if (reason) line.push("reason:", reason.replace(/\s+/g, " ").replace(/([^\s<>"'@])[^\s<>"'@]*(@[^\s<>"'@]+)/g, "$1…$2").slice(0, 600));
+      if (reason) line.push("reason:", reason);
       if (status === "delayed" || e?.kind === "selftest") d.log.info(...line);
       else if (status !== "delivered") d.log.error(...line);
     }
@@ -594,6 +599,33 @@ export async function emailLog(d: Deps, key: string) {
   return (await d.store.emails(key))
     .sort((x, y) => x.createdAt.localeCompare(y.createdAt))
     .map((e) => ({ email: e.sk, to: e.to, subject: e.subject, status: e.status, attempts: e.attempts, sentAt: e.sentAt, delivery: e.delivery, lastError: e.lastError }));
+}
+
+/**
+ * Sends an email from the log again, as the studio asks on its Emails page (api/gift/emails-page.ts): the same
+ * email, to the address given (corrected, if it was wrong), with a line of theirs on top if they add one. It is
+ * logged and tracked as an email of its own beside the first. Pressed twice within a minute, it goes once.
+ */
+export async function resend(d: Deps, key: string, sk: string, to: string[], note = "", by = ""): Promise<{ ok: boolean; sk?: string; error?: "missing" | "address" | "twice" | "failed" }> {
+  const was = (await d.store.emails(key)).find((e) => e.sk === sk);
+  if (!was || was.audience === "ops") return { ok: false, error: "missing" };
+  const list = [...new Set(to.map((t) => String(t).trim()).filter(Boolean))];
+  if (!list.length || list.length > 5 || !list.every((t) => (was.audience === "client" ? clientOk(d, t) : isEmail(t)))) return { ok: false, error: "address" };
+  const words = note.trim().slice(0, 500);
+  const safe = words.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
+  const top = words ? `<div style="max-width:560px;margin:0 auto;padding:24px 20px 0;font-family:Arial,sans-serif;font-size:16px;line-height:24px;color:#06314e;">${safe}</div>` : "";
+  const now = iso(d.now());
+  const first = sk.split("#again#")[0];
+  const next = `${first}#again#${now.slice(0, 16)}`;
+  const made = await d.store.addEmail({
+    pk: key, sk: next, kind: was.kind, audience: was.audience, to: list, bcc: d.cfg.copyTo, replyTo: was.replyTo, subject: was.subject,
+    text: words ? `${words}\n\n${was.text}` : was.text, html: top ? was.html.replace(/<body[^>]*>/i, (b) => b + top) : was.html,
+    attachments: was.attachments, headers: was.headers, status: "due", attempts: 0, createdAt: now, again: sk, by: by.slice(0, 120) || undefined,
+  });
+  if (!made) return { ok: false, error: "twice", sk: next };
+  // One that doesn't go now is tried again by the 10-minute check, as any other.
+  const went = await sendItem(d, key, next);
+  return went === "failed" ? { ok: false, error: "failed", sk: next } : { ok: true, sk: next };
 }
 
 /* ─────────────── The daily summary ─────────────── */

@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { daily, followUp, FOLLOW_UP_SLACK_MS, processAppointment, unsubscribe, processOrder, reconcile, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
+import { daily, followUp, FOLLOW_UP_SLACK_MS, processAppointment, unsubscribe, processOrder, reconcile, resend, seed, sesEvent, webhook, webhookHealth, type Config, type Deps, type EmailItem, type Outgoing, type Store } from "./notify";
 import type { Appt } from "./rules";
 import { clientBooked, testMark } from "./emails";
 import { bookingToken, tokenMatches } from "../booking-token";
@@ -64,7 +64,7 @@ function memoryStore(): Store & { items: Map<string, any> } {
       Object.assign(e, { status: giveUp ? "given-up" : "failed", lastError: error, failedAt: now });
       if (giveUp) delete e.pending;
     },
-    async delivery(id, recipient, status) {
+    async delivery(id, recipient, status, at, reason) {
       const m = items.get(k(`msg#${id}`, "msg"));
       if (!m) return null;
       const e = items.get(k(m.epk, m.esk));
@@ -72,6 +72,7 @@ function memoryStore(): Store & { items: Map<string, any> } {
       const had = e.delivery[recipient];
       if ((status === "delivered" || status === "delayed") && had && had !== "delayed") return copy(e);
       e.delivery[recipient] = status;
+      (e.log ??= []).push({ at, to: recipient, status, reason });
       if (isTo && (status === "delivered" ? e.status === "sent" : status !== "delayed")) e.status = status;
       return copy(e);
     },
@@ -499,6 +500,34 @@ test("SES reports: the log says why an email bounced, with the address shortened
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^email not delivered soft-bounced appt#27 .* reason: Transient\/MailboxFull \| 5\.2\.2 \| smtp; 552 5\.2\.2 <s…@example\.com>: mailbox full$/);
   assert.ok(!lines[0].includes("studio@example.com"));
+  // Kept on the email too, for the studio's Emails page.
+  const e = w.store.items.get("appt#27|email#new#1#studio") as EmailItem;
+  assert.deepEqual(e.log?.map((l) => [l.status, l.reason]), [["soft-bounced", "Transient/MailboxFull | 5.2.2 | smtp; 552 5.2.2 <s…@example.com>: mailbox full"]]);
+});
+
+test("sent again from the Emails page: same email, corrected address, a line on top, tracked by itself, once a minute", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 29 });
+  await hook(w, "scheduled", 29);
+  const before = w.outbox.length;
+  const sk = "email#new#1#studio";
+  assert.deepEqual(await resend(w.d, "appt#29", "email#none", ["a@example.com"]), { ok: false, error: "missing" });
+  assert.deepEqual(await resend(w.d, "appt#29", sk, ["not an address"]), { ok: false, error: "address" });
+  assert.equal(w.outbox.length, before);
+  const r = await resend(w.d, "appt#29", sk, [" right@example.com "], "Sorry, we had <the wrong> address.", "info@example.com");
+  assert.equal(r.ok, true);
+  assert.equal(w.outbox.length, before + 1);
+  const was = w.store.items.get(`appt#29|${sk}`) as EmailItem, now = w.store.items.get(`appt#29|${r.sk}`) as EmailItem;
+  assert.deepEqual([now.to, now.subject, now.status, now.again, now.by], [["right@example.com"], was.subject, "sent", sk, "info@example.com"]);
+  assert.ok(now.html.includes("Sorry, we had &lt;the wrong&gt; address.") && now.text.startsWith("Sorry, we had <the wrong> address."));
+  assert.deepEqual(was.to, ["studio@example.com"]);
+  assert.equal((await resend(w.d, "appt#29", sk, ["right@example.com"])).error, "twice");
+  w.clock.now += 60_000;
+  // Sending the second one again still points back to the first.
+  const third = await resend(w.d, "appt#29", r.sk!, ["right@example.com"]);
+  assert.ok(third.ok && third.sk!.startsWith(`${sk}#again#`) && third.sk!.split("#again#").length === 2);
 });
 
 test("webhook health: missing or disabled webhooks are reported", async () => {

@@ -45,6 +45,7 @@ import { myBookings } from "./my-bookings";
 import { sweepUnanswered } from "./unanswered";
 import { saveArrival } from "./arrivals";
 import { saveDetails } from "./unfinished";
+import { alertUnfinished } from "./unfinished-alert";
 import { unfinishedRoute } from "./unfinished-page";
 import { LOGO_PNG } from "../notify/logo";
 import { acuityHook, alertJoins, checkMembers, memberRoute, paidFor, saveJoinVisit } from "./membership";
@@ -636,6 +637,13 @@ async function direct(event: HttpEvent, timeLeft: () => number) {
     } catch (e) {
       console.error("sweep joins", e);
     }
+    // The same for people who left a booking unfinished: everyone who newly shows under "To contact" (./unfinished-alert.ts).
+    let left: unknown = null;
+    try {
+      left = await alertUnfinished();
+    } catch (e) {
+      console.error("sweep unfinished", e);
+    }
     // Memberships paid for on Square whose buyer never came back to the Join page (nothing is asked of Square unless that is on).
     let paidOnSquare: unknown = null;
     try {
@@ -643,7 +651,7 @@ async function direct(event: HttpEvent, timeLeft: () => number) {
     } catch (e) {
       console.error("sweep square", e);
     }
-    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings, joins, paidOnSquare };
+    return { pending: pending.length, completed: done, delivered: sent, receipts, bookings, joins, left, paidOnSquare };
   }
   if (event.action === "unanswered") return await sweepUnanswered();
   if (event.action === "check") {

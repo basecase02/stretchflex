@@ -324,7 +324,26 @@ export type Unfinished = {
   /** The tag of the link they came in by (?source=instagram&campaign=…, src/lib/source.ts). */
   source?: string; campaign?: string;
   booked?: string; contacted?: string; updatedAt: string; expires: number;
+  /** When the studio was emailed about them (./unfinished-alert.ts). */
+  alerted?: string;
 };
+
+/** Marks a visit as emailed about, once: true only for the run that marks it. `at` "": taken off again (the email didn't go). */
+export async function alertedUnfinished(id: string, at: string): Promise<boolean> {
+  try {
+    await db.send(
+      new UpdateCommand({
+        TableName: env("UNFINISHED_TABLE"), Key: { id }, UpdateExpression: "SET #a = :a",
+        ConditionExpression: at ? "attribute_exists(#n) AND (attribute_not_exists(#a) OR #a = :none)" : "attribute_exists(#n)",
+        ExpressionAttributeNames: { "#a": "alerted", "#n": "n" }, ExpressionAttributeValues: at ? { ":a": at, ":none": "" } : { ":a": at },
+      }),
+    );
+    return true;
+  } catch (e) {
+    if ((e as Error).name === "ConditionalCheckFailedException") return false;
+    throw e;
+  }
+}
 
 /** Every row of typed details (not the sign-in rows, which have no `n`). */
 export async function allUnfinished(): Promise<Unfinished[]> {
