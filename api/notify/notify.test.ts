@@ -485,6 +485,22 @@ test("SES reports: delivered and bounced are recorded on the email", async () =>
   await sesEvent(w.d, { eventType: "Delivery", mail: { messageId: "unknown", timestamp: mail.timestamp }, delivery: { recipients: ["x@example.com"] } });
 });
 
+test("SES reports: the log says why an email bounced, with the address shortened", async () => {
+  const w = world();
+  await seed(w.d);
+  w.clock.now += 60_000;
+  w.book({ id: 27 });
+  await hook(w, "scheduled", 27);
+  const lines: string[] = [];
+  w.d.log.error = (...a: unknown[]) => void lines.push(a.join(" "));
+  const mail = { messageId: w.outbox[0].id, timestamp: new Date(w.clock.now).toISOString() };
+  const diagnosticCode = "smtp; 552 5.2.2 <studio@example.com>: mailbox full";
+  await sesEvent(w.d, { eventType: "Bounce", mail, bounce: { bounceType: "Transient", bounceSubType: "MailboxFull", bouncedRecipients: [{ emailAddress: "studio@example.com", status: "5.2.2", diagnosticCode }] } });
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^email not delivered soft-bounced appt#27 .* reason: Transient\/MailboxFull \| 5\.2\.2 \| smtp; 552 5\.2\.2 <s…@example\.com>: mailbox full$/);
+  assert.ok(!lines[0].includes("studio@example.com"));
+});
+
 test("webhook health: missing or disabled webhooks are reported", async () => {
   const w = world();
   assert.equal((await webhookHealth(w.d)).ok, false);

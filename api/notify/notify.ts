@@ -544,7 +544,7 @@ export async function sesEvent(d: Deps, message: any) {
   // A report can arrive before the send is recorded: if so, fail, and Lambda brings it back in a minute.
   const young = d.now() - Date.parse(String(message?.mail?.timestamp ?? "")) < 5 * 60_000;
   /** Records the status for each recipient; true if it was about a real email (not a self-test). */
-  const mark = async (list: { emailAddress?: string }[] | string[] | undefined, status: string) => {
+  const mark = async (list: { emailAddress?: string; status?: string; diagnosticCode?: string }[] | string[] | undefined, status: string, why = "") => {
     let real = false;
     for (const r of list ?? []) {
       const addr = typeof r === "string" ? r : String(r.emailAddress ?? "");
@@ -552,6 +552,9 @@ export async function sesEvent(d: Deps, message: any) {
       if (!e && young) throw new Error(`SES message ${id} not recorded yet`);
       if (e?.kind !== "selftest") real = true;
       const line = ["email not delivered", status, e?.pk ?? "?", e?.sk ?? "?", e?.audience ?? "?", addr.replace(/^(.).*(@.*)$/, "$1…$2")];
+      // Why, in the words of SES and the client's mail provider, with any address in them shortened.
+      const reason = [why, ...(typeof r === "string" ? [] : [r.status, r.diagnosticCode])].filter(Boolean).join(" | ");
+      if (reason) line.push("reason:", reason.replace(/\s+/g, " ").replace(/([^\s<>"'@])[^\s<>"'@]*(@[^\s<>"'@]+)/g, "$1…$2").slice(0, 600));
       if (status === "delayed" || e?.kind === "selftest") d.log.info(...line);
       else if (status !== "delivered") d.log.error(...line);
     }
@@ -560,12 +563,12 @@ export async function sesEvent(d: Deps, message: any) {
   if (type === "Delivery") await mark(message.delivery?.recipients, "delivered");
   else if (type === "Bounce") {
     const hard = message.bounce?.bounceType === "Permanent";
-    if (await mark(message.bounce?.bouncedRecipients, hard ? "bounced" : "soft-bounced")) d.metric("EmailBounced");
+    if (await mark(message.bounce?.bouncedRecipients, hard ? "bounced" : "soft-bounced", [message.bounce?.bounceType, message.bounce?.bounceSubType].filter(Boolean).join("/"))) d.metric("EmailBounced");
   } else if (type === "Complaint") {
-    if (await mark(message.complaint?.complainedRecipients, "complaint")) d.metric("EmailComplaint");
+    if (await mark(message.complaint?.complainedRecipients, "complaint", message.complaint?.complaintFeedbackType)) d.metric("EmailComplaint");
   } else if (type === "Reject" || type === "Rendering Failure" || type === "RenderingFailure") {
-    if (await mark(message.mail?.destination, "rejected")) d.metric("EmailFailed");
-  } else if (type === "DeliveryDelay") await mark(message.deliveryDelay?.delayedRecipients, "delayed");
+    if (await mark(message.mail?.destination, "rejected", message.reject?.reason ?? message.failure?.errorMessage)) d.metric("EmailFailed");
+  } else if (type === "DeliveryDelay") await mark(message.deliveryDelay?.delayedRecipients, "delayed", message.deliveryDelay?.delayType);
 }
 
 /* ─────────────── Checking it works ─────────────── */
